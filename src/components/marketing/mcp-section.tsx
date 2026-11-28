@@ -216,9 +216,9 @@ export function McpSection() {
                   <span>
                     Matched contract{" "}
                     <strong className="font-normal text-text-primary">
-                      order.paid@v2
+                      order.paid
                     </strong>{" "}
-                    · required: [orderId, amount]
+                    · variables: [amount, orderId]
                   </span>
                   <StatusBadge
                     status="STRICT"
@@ -252,8 +252,8 @@ export function McpSection() {
                   />
                   <span>
                     202 Accepted · eventId{" "}
-                    <span className="text-text-primary">evt_01J9K8M2</span> ·
-                    enqueued dlv_9bafef5c
+                    <span className="text-text-primary">01937a84-6c21...</span>{" "}
+                    · enqueued 9bafef5c-41d2...
                   </span>
                 </div>
               </div>
@@ -272,7 +272,7 @@ export function McpSection() {
                   </span>
                 </div>
                 <p className="overflow-x-auto font-mono text-[11px] text-text-muted">
-                  {`{ "deliveryId": "dlv_9bafef5c-41d2-4e89-9a0b" }`}
+                  {`{ "deliveryId": "9bafef5c-41d2-4e89-9a0b-3c14d78e02f1" }`}
                 </p>
                 <div className="flex flex-wrap items-center gap-2 rounded-[6px] border border-border bg-bg-elevated px-3 py-2 font-mono text-[11px] text-text-secondary">
                   <span
