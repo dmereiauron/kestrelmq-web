@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { Rss } from "lucide-react";
+import { siteConfig } from "@/config/site";
 import { KestrelLogo } from "./logo";
 
 interface FooterLink {
@@ -100,7 +101,7 @@ export function MarketingFooter() {
                 MIT License
               </span>
               <a
-                href="https://github.com"
+                href={siteConfig.coreRepoUrl}
                 target="_blank"
                 rel="noopener noreferrer"
                 aria-label="GitHub repository"

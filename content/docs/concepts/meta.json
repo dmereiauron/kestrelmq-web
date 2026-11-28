@@ -1,0 +1,11 @@
+{
+  "title": "Core Concepts",
+  "defaultOpen": true,
+  "pages": [
+    "integrations",
+    "event-schemas",
+    "routing-rules",
+    "inbound-gateways",
+    "security-and-rbac"
+  ]
+}

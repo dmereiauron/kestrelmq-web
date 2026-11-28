@@ -169,6 +169,7 @@ export function HeroSection() {
       `import { KestrelClient } from "@kestrelmq/sdk";
 
 const kestrel = new KestrelClient({
+  baseUrl: process.env.KESTRELMQ_BASE_URL!,
   apiKey: process.env.KESTRELMQ_API_KEY!,
 });
 
@@ -382,9 +383,16 @@ const receipt = await kestrel.events.send({
                   <span className="text-text-muted">({"{"}</span>
                   {"\n"}
                   {"  "}
+                  <span className="text-text-secondary">baseUrl:</span>{" "}
+                  <span className="text-text-primary">
+                    process.env.KESTRELMQ_BASE_URL!
+                  </span>
+                  <span className="text-text-muted">,</span>
+                  {"\n"}
+                  {"  "}
                   <span className="text-text-secondary">apiKey:</span>{" "}
                   <span className="text-text-primary">
-                    process.env.KESTRELMQ_API_KEY
+                    process.env.KESTRELMQ_API_KEY!
                   </span>
                   <span className="text-text-muted">,</span>
                   {"\n"}
