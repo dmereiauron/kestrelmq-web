@@ -112,10 +112,7 @@ export default function DocsLayout({
   return (
     <RootProvider
       theme={{
-        forcedTheme: "dark",
-        defaultTheme: "dark",
-        enableSystem: false,
-        hotKey: false,
+        enabled: false,
       }}
       search={{
         enabled: true,

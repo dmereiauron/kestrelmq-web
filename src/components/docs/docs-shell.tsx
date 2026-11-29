@@ -269,7 +269,7 @@ export function DocsHeader({ groups }: { groups: DocsNavGroup[] }) {
                   href={link.href}
                   aria-current={active ? "page" : undefined}
                   className={cn(
-                    "font-sans text-[13.5px] transition-colors outline-none focus-visible:ring-2 focus-visible:ring-ring rounded-[4px] px-0.5",
+                    "shrink-0 whitespace-nowrap font-sans text-[13.5px] transition-colors outline-none focus-visible:ring-2 focus-visible:ring-ring rounded-[4px] px-0.5",
                     active
                       ? link.accent === "cyan"
                         ? "text-[14px] font-semibold text-accent-agent"
