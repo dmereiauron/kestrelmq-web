@@ -11,17 +11,20 @@ export type DeliveryStatus =
   | "CANCELED"
   | "PAUSED";
 
-export type SourceStatus = "ACTIVE" | "PAUSED";
+export type SourceStatus = "ACTIVE" | "PAUSED" | "REVOKED";
 
 export type SchemaValidationMode = "DISABLED" | "WARN" | "STRICT";
 
 export type WorkspacePlan = "FREE" | "PRO" | "ENTERPRISE";
 
+export type WorkspaceMemberRoleBadge = "OWNER" | "ADMIN" | "VIEWER";
+
 export type StatusBadgeValue =
   | DeliveryStatus
   | SourceStatus
   | SchemaValidationMode
-  | WorkspacePlan;
+  | WorkspacePlan
+  | WorkspaceMemberRoleBadge;
 
 export type StatusTone = "emerald" | "amber" | "rose" | "cyan" | "zinc";
 
@@ -36,8 +39,9 @@ const STATUS_TONE_MAP: Record<StatusBadgeValue, StatusTone> = {
   CANCELED: "zinc",
   PAUSED: "amber",
 
-  // Inbound source statuses (inbound_sources)
+  // Inbound source & key statuses
   ACTIVE: "emerald",
+  REVOKED: "zinc",
 
   // Schema validation modes (event_schemas.validation_mode)
   DISABLED: "zinc",
@@ -48,6 +52,11 @@ const STATUS_TONE_MAP: Record<StatusBadgeValue, StatusTone> = {
   FREE: "zinc",
   PRO: "cyan",
   ENTERPRISE: "amber",
+
+  // RBAC member roles
+  OWNER: "amber",
+  ADMIN: "cyan",
+  VIEWER: "zinc",
 };
 
 const TONE_CLASSES: Record<
