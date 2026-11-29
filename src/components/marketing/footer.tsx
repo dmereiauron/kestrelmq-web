@@ -1,0 +1,173 @@
+import Link from "next/link";
+import { Rss } from "lucide-react";
+import { siteConfig } from "@/config/site";
+import { KestrelLogo } from "./logo";
+
+interface FooterLink {
+  label: string;
+  href: string;
+}
+
+interface FooterColumn {
+  title: string;
+  links: FooterLink[];
+}
+
+const FOOTER_COLUMNS: FooterColumn[] = [
+  {
+    title: "Product",
+    links: [
+      { label: "Architecture", href: "/#architecture" },
+      { label: "Delivery Pipeline", href: "/#pipeline" },
+      { label: "Connectors", href: "/#connectors" },
+      { label: "Pricing", href: "/#pricing" },
+    ],
+  },
+  {
+    title: "Developers",
+    links: [
+      { label: "Documentation", href: "/docs" },
+      { label: "@kestrelmq/sdk", href: "/docs" },
+      { label: "MCP Server", href: "/#mcp" },
+      { label: "UI Kit", href: "/ui-kit" },
+    ],
+  },
+  {
+    title: "Resources",
+    links: [
+      { label: "Self-Host Docker Guide", href: "/docs" },
+      { label: "Adapter Interface", href: "/#connectors" },
+      { label: "Changelog", href: "/docs" },
+      { label: "Get Started", href: "/register" },
+    ],
+  },
+  {
+    title: "Legal",
+    links: [
+      { label: "Privacy Policy", href: "/legal?tab=privacy" },
+      { label: "Terms of Service", href: "/legal?tab=terms" },
+      { label: "Security & Retention", href: "/legal?tab=security" },
+      { label: "Legal Overview", href: "/legal" },
+    ],
+  },
+];
+
+function GitHubIcon({ className }: { className?: string }) {
+  return (
+    <svg
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+      className={className}
+    >
+      <path d="M15 22v-4a4.8 4.8 0 0 0-1-3.5c3 0 6-2 6-5.5.08-1.25-.27-2.48-1-3.5.28-1.15.28-2.35 0-3.5 0 0-1 0-3 1.5-2.64-.5-5.36-.5-8 0C6 2 5 2 5 2c-.3 1.15-.3 2.35 0 3.5A5.403 5.403 0 0 0 4 9c0 3.5 3 5.5 6 5.5-.39.49-.68 1.05-.85 1.65-.17.6-.22 1.23-.15 1.85v4" />
+      <path d="M9 18c-4.51 2-5-2-7-2" />
+    </svg>
+  );
+}
+
+function XTwitterIcon({ className }: { className?: string }) {
+  return (
+    <svg
+      viewBox="0 0 24 24"
+      fill="currentColor"
+      aria-hidden="true"
+      className={className}
+    >
+      <path d="M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-5.214-6.817L4.99 21.75H1.68l7.73-8.835L1.254 2.25H8.08l4.713 6.231zm-1.161 17.52h1.833L7.084 4.126H5.117z" />
+    </svg>
+  );
+}
+
+export function MarketingFooter() {
+  return (
+    <footer className="border-t border-border bg-bg-base">
+      <div className="mx-auto flex w-full max-w-[1440px] flex-col gap-9 px-5 pt-12 pb-8 sm:px-8 lg:px-12 lg:pt-16 lg:pb-10">
+        {/* Top Row: Brand + 4 Link Columns */}
+        <div className="grid grid-cols-1 gap-10 lg:grid-cols-12 lg:gap-12">
+          {/* Brand Column */}
+          <div className="flex flex-col items-start gap-4 lg:col-span-4">
+            <KestrelLogo />
+            <p className="max-w-[340px] font-sans text-[13px] leading-[1.65] text-text-secondary">
+              Self-hosted notification orchestration and guaranteed webhook
+              delivery for teams that keep their own infrastructure.
+            </p>
+            <div className="flex items-center gap-2.5 pt-0.5">
+              <span className="inline-flex items-center rounded-[6px] border border-border bg-bg-elevated px-2.5 py-1 font-mono text-[10.5px] text-text-secondary">
+                MIT License
+              </span>
+              <a
+                href={siteConfig.coreRepoUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                aria-label="GitHub repository"
+                className="inline-flex size-[30px] items-center justify-center rounded-[6px] border border-border bg-bg-elevated text-text-secondary transition-colors hover:bg-bg-hover hover:text-text-primary"
+              >
+                <GitHubIcon className="size-3.5" />
+              </a>
+              <a
+                href="https://x.com"
+                target="_blank"
+                rel="noopener noreferrer"
+                aria-label="X (Twitter)"
+                className="inline-flex size-[30px] items-center justify-center rounded-[6px] border border-border bg-bg-elevated text-text-secondary transition-colors hover:bg-bg-hover hover:text-text-primary"
+              >
+                <XTwitterIcon className="size-3" />
+              </a>
+              <Link
+                href="/docs"
+                aria-label="Changelog RSS"
+                className="inline-flex size-[30px] items-center justify-center rounded-[6px] border border-border bg-bg-elevated text-text-secondary transition-colors hover:bg-bg-hover hover:text-text-primary"
+              >
+                <Rss className="size-3.5" />
+              </Link>
+            </div>
+          </div>
+
+          {/* 4 Columns: Product, Developers, Resources, Legal */}
+          <div className="grid grid-cols-2 gap-8 sm:grid-cols-4 lg:col-span-8">
+            {FOOTER_COLUMNS.map((col) => (
+              <div key={col.title} className="flex flex-col gap-3">
+                <h3 className="font-sans text-[13px] font-semibold text-text-primary">
+                  {col.title}
+                </h3>
+                <ul className="flex flex-col gap-2.5">
+                  {col.links.map((link) => (
+                    <li key={link.label}>
+                      <Link
+                        href={link.href}
+                        className="font-sans text-[13px] text-text-secondary transition-colors hover:text-text-primary"
+                      >
+                        {link.label}
+                      </Link>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            ))}
+          </div>
+        </div>
+
+        {/* Bottom Divider & Status */}
+        <div className="flex flex-col justify-between gap-3 border-t border-border pt-6 sm:flex-row sm:items-center">
+          <p className="font-sans text-xs text-text-muted">
+            © 2026 KestrelMQ · Released under the MIT License
+          </p>
+          <div className="inline-flex items-center gap-2">
+            <span
+              aria-hidden="true"
+              className="size-1.5 rounded-full bg-dot-ok"
+            />
+            <span className="font-sans text-xs text-text-muted">
+              All systems operational
+            </span>
+          </div>
+        </div>
+      </div>
+    </footer>
+  );
+}
