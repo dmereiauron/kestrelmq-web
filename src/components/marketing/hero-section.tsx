@@ -270,8 +270,8 @@ const receipt = await kestrel.events.send({
             MCP tools.
           </p>
 
-          {/* CTAs: Deploy with Docker & Read Docs */}
-          <div className="flex w-full flex-col gap-3 pt-1 sm:w-auto sm:flex-row sm:items-center">
+          {/* CTAs: Deploy with Docker, Live Demo & Read Docs */}
+          <div className="flex w-full flex-col gap-3 pt-1 sm:w-auto sm:flex-row sm:flex-wrap sm:items-center">
             <Button
               nativeButton={false}
               render={<Link href="/#pricing" />}
@@ -279,6 +279,16 @@ const receipt = await kestrel.events.send({
             >
               <Terminal className="size-4" />
               <span>Deploy with Docker</span>
+            </Button>
+
+            <Button
+              variant="outline"
+              nativeButton={false}
+              render={<Link href="/dashboard/deliveries?demo=1" />}
+              className="h-11 w-full justify-center gap-2 rounded-[8px] border-accent-primary/40 bg-state-warn-bg px-6 font-sans text-[14px] font-semibold text-accent-primary hover:border-accent-primary/70 hover:bg-accent-primary/20 hover:text-accent-primary sm:w-auto sm:text-[14.5px]"
+            >
+              <Play className="size-3.5 fill-accent-primary text-accent-primary" />
+              <span>Live Demo</span>
             </Button>
 
             <Button

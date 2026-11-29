@@ -13,6 +13,8 @@ export interface ProblemDetailsPayload {
   detail?: string;
   /** URI reference identifying the specific occurrence */
   instance?: string;
+  /** Optional validation / Ajv error items */
+  errors?: readonly string[];
 }
 
 export interface RateLimitHeaders {
@@ -60,6 +62,12 @@ export function ProblemDetailsBanner({
   const isExhausted =
     headers.remaining === 0 || headers.remaining === "0";
 
+  const hasAnyHeader =
+    headers.limit !== undefined ||
+    headers.remaining !== undefined ||
+    headers.reset !== undefined ||
+    headers.retryAfter !== undefined;
+
   return (
     <div
       role="alert"
@@ -92,41 +100,43 @@ export function ProblemDetailsBanner({
       )}
 
       {/* Rate-limit & Retry-After header chips */}
-      <div className="flex flex-wrap items-center gap-2.5">
-        {headers.limit !== undefined && (
-          <span className="inline-flex items-center gap-1.5 rounded-[6px] border border-border bg-bg-base/60 px-2.5 py-[5px] font-mono text-[11px]">
-            <span className="text-text-muted">X-RateLimit-Limit:</span>
-            <span className="text-text-secondary">{headers.limit}</span>
-          </span>
-        )}
-
-        {headers.remaining !== undefined && (
-          <span className="inline-flex items-center gap-1.5 rounded-[6px] border border-border bg-bg-base/60 px-2.5 py-[5px] font-mono text-[11px]">
-            <span className="text-text-muted">X-RateLimit-Remaining:</span>
-            <span
-              className={cn(
-                isExhausted ? "text-state-error" : "text-text-secondary"
-              )}
-            >
-              {headers.remaining}
+      {hasAnyHeader && (
+        <div className="flex flex-wrap items-center gap-2.5">
+          {headers.limit !== undefined && (
+            <span className="inline-flex items-center gap-1.5 rounded-[6px] border border-border bg-bg-base/60 px-2.5 py-[5px] font-mono text-[11px]">
+              <span className="text-text-muted">X-RateLimit-Limit:</span>
+              <span className="text-text-secondary">{headers.limit}</span>
             </span>
-          </span>
-        )}
+          )}
 
-        {headers.reset !== undefined && (
-          <span className="inline-flex items-center gap-1.5 rounded-[6px] border border-border bg-bg-base/60 px-2.5 py-[5px] font-mono text-[11px]">
-            <span className="text-text-muted">X-RateLimit-Reset:</span>
-            <span className="text-text-secondary">{headers.reset}</span>
-          </span>
-        )}
+          {headers.remaining !== undefined && (
+            <span className="inline-flex items-center gap-1.5 rounded-[6px] border border-border bg-bg-base/60 px-2.5 py-[5px] font-mono text-[11px]">
+              <span className="text-text-muted">X-RateLimit-Remaining:</span>
+              <span
+                className={cn(
+                  isExhausted ? "text-state-error" : "text-text-secondary"
+                )}
+              >
+                {headers.remaining}
+              </span>
+            </span>
+          )}
 
-        {headers.retryAfter !== undefined && (
-          <span className="inline-flex items-center gap-1.5 rounded-[6px] border border-border bg-bg-base/60 px-2.5 py-[5px] font-mono text-[11px]">
-            <span className="text-text-muted">Retry-After:</span>
-            <span className="text-accent-primary">{headers.retryAfter}</span>
-          </span>
-        )}
-      </div>
+          {headers.reset !== undefined && (
+            <span className="inline-flex items-center gap-1.5 rounded-[6px] border border-border bg-bg-base/60 px-2.5 py-[5px] font-mono text-[11px]">
+              <span className="text-text-muted">X-RateLimit-Reset:</span>
+              <span className="text-text-secondary">{headers.reset}</span>
+            </span>
+          )}
+
+          {headers.retryAfter !== undefined && (
+            <span className="inline-flex items-center gap-1.5 rounded-[6px] border border-border bg-bg-base/60 px-2.5 py-[5px] font-mono text-[11px]">
+              <span className="text-text-muted">Retry-After:</span>
+              <span className="text-accent-primary">{headers.retryAfter}</span>
+            </span>
+          )}
+        </div>
+      )}
 
       {/* RFC 9457 application/problem+json payload */}
       {showProblemJson && (
@@ -153,6 +163,16 @@ export function ProblemDetailsBanner({
               <span className="text-state-success">
                 &quot;{problem.instance}&quot;
               </span>
+            </div>
+          )}
+          {problem.errors && problem.errors.length > 0 && (
+            <div>
+              <span className="text-accent-agent">&quot;errors&quot;</span>
+              <span className="text-text-secondary">: [</span>
+              <span className="text-state-error">
+                {problem.errors.map((item) => `"${item}"`).join(", ")}
+              </span>
+              <span className="text-text-secondary">]</span>
             </div>
           )}
         </div>

@@ -4,6 +4,7 @@ import {
   CreditCard,
   DatabaseZap,
   Gauge,
+  Globe,
   KeyRound,
   Mail,
   Send,
@@ -19,7 +20,8 @@ export type KestrelInboundProvider =
   | "STRIPE"
   | "SHOPIFY"
   | "GITHUB"
-  | "CUSTOM_HMAC";
+  | "CUSTOM_HMAC"
+  | "NONE";
 
 export type KestrelSystemChip = "REDIS_CACHE" | "RATE_LIMIT";
 
@@ -104,6 +106,12 @@ const CHANNEL_SPECS: Record<ChannelBadgeType, ChannelSpec> = {
     meta: "sha256",
     icon: KeyRound,
     iconClassName: "text-text-secondary",
+  },
+  NONE: {
+    label: "No Signature",
+    meta: "NONE",
+    icon: Globe,
+    iconClassName: "text-text-muted",
   },
 
   // System chips from 03 Badges & Status Pills
