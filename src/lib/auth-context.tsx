@@ -1,6 +1,8 @@
 "use client";
 
 import * as React from "react";
+import { Suspense } from "react";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { toast } from "sonner";
 import {
   checkBackendHealth,
@@ -57,6 +59,7 @@ export interface AuthContextValue {
   selectWorkspace: (workspaceId: string) => void;
   createNewWorkspace: (input: CreateWorkspaceInput) => Promise<WorkspaceSummary>;
   patchActiveWorkspace: (patch: Partial<WorkspaceSummary>) => void;
+  enterDemoMode: () => void;
   enableDemoMode: (reason?: "manual" | "unreachable") => void;
   setDemoMode: (enabled: boolean) => Promise<boolean>;
   reloadWorkspaces: () => Promise<void>;
@@ -88,6 +91,42 @@ function writePersistedSession(session: PersistedSession | null): void {
   }
 }
 
+function DemoQueryObserver({
+  isDemoMode,
+  enterDemoMode,
+}: {
+  isDemoMode: boolean;
+  enterDemoMode: () => void;
+}) {
+  const pathname = usePathname();
+  const searchParams = useSearchParams();
+  const router = useRouter();
+  const demoParam = searchParams.get("demo");
+
+  React.useEffect(() => {
+    const normalizedPath = pathname?.replace(/\/+$/, "") ?? "";
+    if (normalizedPath !== "/dashboard/deliveries" || demoParam !== "1") {
+      return;
+    }
+    if (!isDemoMode) {
+      enterDemoMode();
+      toast.success("Demo Mode active", {
+        id: "kmq-demo-mode-toast",
+        description: "Exploring Acme Commerce with stateful mock data.",
+      });
+      return;
+    }
+    const nextParams = new URLSearchParams(searchParams.toString());
+    nextParams.delete("demo");
+    const nextQuery = nextParams.toString();
+    router.replace(nextQuery ? `${pathname}?${nextQuery}` : pathname, {
+      scroll: false,
+    });
+  }, [pathname, demoParam, searchParams, isDemoMode, enterDemoMode, router]);
+
+  return null;
+}
+
 export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [user, setUser] = React.useState<AuthUser | null>(null);
   const [accessToken, setAccessToken] = React.useState<string | null>(null);
@@ -99,6 +138,10 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [demoWorkspaces, setDemoWorkspaces] = React.useState<WorkspaceSummary[]>(
     INITIAL_DEMO_WORKSPACES
   );
+  const demoWorkspacesRef = React.useRef<WorkspaceSummary[]>(demoWorkspaces);
+  React.useEffect(() => {
+    demoWorkspacesRef.current = demoWorkspaces;
+  }, [demoWorkspaces]);
   const [activeWorkspaceId, setActiveWorkspaceId] = React.useState<
     string | null
   >(null);
@@ -218,7 +261,31 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     return promise;
   }, [refreshToken, applyAuthResponse]);
 
-  // Initial session hydration & automatic Demo Mode fallback if backend is unreachable
+  const enableDemoMode = React.useCallback(
+    (reason: "manual" | "unreachable" = "manual") => {
+      setIsDemoMode(true);
+      setUser((prev) => prev ?? DEMO_USER);
+      setActiveWorkspaceId((prev) => {
+        const currentDemoWorkspaces = demoWorkspacesRef.current;
+        const exists = currentDemoWorkspaces.some((w) => w.id === prev);
+        return exists
+          ? prev
+          : currentDemoWorkspaces[0]?.id ?? INITIAL_DEMO_WORKSPACES[0].id;
+      });
+      if (reason === "unreachable") {
+        toast.info("Backend unreachable — Demo Mode activated", {
+          description: `Exploring mock control plane data (${KESTREL_API_URL} offline).`,
+        });
+      }
+    },
+    []
+  );
+
+  const enterDemoMode = React.useCallback(() => {
+    enableDemoMode("manual");
+  }, [enableDemoMode]);
+
+  // Initial session hydration & automatic Demo Mode activation (?demo=1 or unreachable backend)
   React.useEffect(() => {
     let cancelled = false;
 
@@ -227,6 +294,35 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
       if (saved?.demoWorkspaces && saved.demoWorkspaces.length > 0) {
         setDemoWorkspaces(saved.demoWorkspaces);
+        demoWorkspacesRef.current = saved.demoWorkspaces;
+      }
+
+      const normalizedPathname =
+        typeof window !== "undefined"
+          ? window.location.pathname.replace(/\/+$/, "")
+          : "";
+      const isDemoQueryRequested =
+        typeof window !== "undefined" &&
+        normalizedPathname === "/dashboard/deliveries" &&
+        new URLSearchParams(window.location.search).get("demo") === "1";
+
+      if (isDemoQueryRequested) {
+        if (!cancelled) {
+          if (saved) {
+            setAccessToken(saved.accessToken);
+            setRefreshToken(saved.refreshToken);
+            setExpiresAt(saved.expiresAt);
+            if (saved.user) {
+              setUser(saved.user);
+            }
+            if (saved.liveWorkspaces && saved.liveWorkspaces.length > 0) {
+              setLiveWorkspaces(saved.liveWorkspaces);
+            }
+          }
+          enterDemoMode();
+          setIsLoading(false);
+        }
+        return;
       }
 
       if (saved?.demoMode) {
@@ -327,7 +423,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     return () => {
       cancelled = true;
     };
-  }, [applyAuthResponse, hydrateWorkspacesForToken]);
+  }, [applyAuthResponse, hydrateWorkspacesForToken, enterDemoMode]);
 
   // Proactive silent refresh 60s before access token expiry
   React.useEffect(() => {
@@ -448,27 +544,10 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     [isDemoMode, accessToken, user]
   );
 
-  const enableDemoMode = React.useCallback(
-    (reason: "manual" | "unreachable" = "manual") => {
-      setIsDemoMode(true);
-      setUser((prev) => prev ?? DEMO_USER);
-      setActiveWorkspaceId((prev) => {
-        const exists = demoWorkspaces.some((w) => w.id === prev);
-        return exists ? prev : demoWorkspaces[0]?.id ?? INITIAL_DEMO_WORKSPACES[0].id;
-      });
-      if (reason === "unreachable") {
-        toast.info("Backend unreachable — Demo Mode activated", {
-          description: `Exploring mock control plane data (${KESTREL_API_URL} offline).`,
-        });
-      }
-    },
-    [demoWorkspaces]
-  );
-
   const setDemoMode = React.useCallback(
     async (enabled: boolean): Promise<boolean> => {
       if (enabled) {
-        enableDemoMode("manual");
+        enterDemoMode();
         toast.success("Demo Mode enabled", {
           description: "All Control Plane actions now run against stateful mock data.",
         });
@@ -512,7 +591,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       user,
       activeWorkspaceId,
       liveWorkspaces,
-      enableDemoMode,
+      enterDemoMode,
       hydrateWorkspacesForToken,
     ]
   );
@@ -565,6 +644,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       selectWorkspace,
       createNewWorkspace,
       patchActiveWorkspace,
+      enterDemoMode,
       enableDemoMode,
       setDemoMode,
       reloadWorkspaces,
@@ -586,13 +666,24 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       selectWorkspace,
       createNewWorkspace,
       patchActiveWorkspace,
+      enterDemoMode,
       enableDemoMode,
       setDemoMode,
       reloadWorkspaces,
     ]
   );
 
-  return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
+  return (
+    <AuthContext.Provider value={value}>
+      <Suspense fallback={null}>
+        <DemoQueryObserver
+          isDemoMode={isDemoMode}
+          enterDemoMode={enterDemoMode}
+        />
+      </Suspense>
+      {children}
+    </AuthContext.Provider>
+  );
 }
 
 export function useAuth(): AuthContextValue {

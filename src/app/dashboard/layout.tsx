@@ -2,7 +2,7 @@
 
 import * as React from "react";
 import { Suspense } from "react";
-import { usePathname, useRouter } from "next/navigation";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { Building2, Loader2, Menu, Plus, Zap } from "lucide-react";
 import { toast } from "sonner";
 import { ProblemDetailsBanner } from "@/components/kestrel/problem-details-banner";
@@ -296,8 +296,14 @@ function DashboardTopBar({
 
 function DashboardShellInner({ children }: { children: React.ReactNode }) {
   const router = useRouter();
+  const pathname = usePathname();
+  const searchParams = useSearchParams();
   const { isLoading, isAuthenticated, isDemoMode, activeWorkspace } = useAuth();
   const [sendEventOpen, setSendEventOpen] = React.useState(false);
+
+  const isEnteringDemo =
+    pathname?.replace(/\/+$/, "") === "/dashboard/deliveries" &&
+    searchParams.get("demo") === "1";
 
   const handleOpenSendTestEvent = React.useCallback(() => {
     if (!isDemoMode && !activeWorkspace) {
@@ -320,10 +326,10 @@ function DashboardShellInner({ children }: { children: React.ReactNode }) {
   }, [handleOpenSendTestEvent]);
 
   React.useEffect(() => {
-    if (!isLoading && !isAuthenticated) {
+    if (!isLoading && !isAuthenticated && !isEnteringDemo) {
       router.replace("/login");
     }
-  }, [isLoading, isAuthenticated, router]);
+  }, [isLoading, isAuthenticated, isEnteringDemo, router]);
 
   const showBlockingState = isLoading || !isAuthenticated;
   const needsWorkspaceOnboarding =
