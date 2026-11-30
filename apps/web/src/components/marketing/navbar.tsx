@@ -284,20 +284,27 @@ export function MobileNavDrawer() {
   );
 }
 
+function resolveNavbarCrumb(pathname: string | null): string | undefined {
+  if (!pathname) return undefined;
+  if (pathname.startsWith("/about")) return "About";
+  if (pathname.startsWith("/security")) return "Security";
+  if (pathname.startsWith("/privacy")) return "Privacy";
+  if (pathname.startsWith("/terms")) return "Terms";
+  if (pathname.startsWith("/legal")) return "Legal";
+  return undefined;
+}
+
 export function Navbar() {
   const pathname = usePathname();
   const authenticated = useIsAuthenticated();
-  const isLegal = pathname?.startsWith("/legal");
+  const crumb = resolveNavbarCrumb(pathname);
 
   return (
     <header className="sticky top-0 z-40 w-full border-b border-border/80 bg-bg-base/85 backdrop-blur-md">
       <div className="mx-auto flex h-16 w-full max-w-[1440px] items-center justify-between gap-4 px-5 sm:px-8 lg:px-12">
         {/* Brand Logo */}
         <div className="flex items-center lg:min-w-[200px]">
-          <KestrelLogo
-            crumb={isLegal ? "Legal" : undefined}
-            className="shrink-0"
-          />
+          <KestrelLogo crumb={crumb} className="shrink-0" />
         </div>
 
         {/* Desktop Nav Links */}

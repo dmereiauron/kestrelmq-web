@@ -46,12 +46,12 @@ const FOOTER_COLUMNS: FooterColumn[] = [
     ],
   },
   {
-    title: "Legal",
+    title: "Trust & Legal",
     links: [
-      { label: "Privacy Policy", href: "/legal?tab=privacy" },
-      { label: "Terms of Service", href: "/legal?tab=terms" },
-      { label: "Security & Retention", href: "/legal?tab=security" },
-      { label: "Legal Overview", href: "/legal" },
+      { label: "About", href: "/about" },
+      { label: "Security", href: "/security" },
+      { label: "Privacy Policy", href: "/privacy" },
+      { label: "Terms of Service", href: "/terms" },
     ],
   },
 ];
