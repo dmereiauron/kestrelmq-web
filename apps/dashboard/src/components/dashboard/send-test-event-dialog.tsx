@@ -25,16 +25,17 @@ import { ProblemDetailsBanner } from "@kestrelmq/ui/components/kestrel/problem-d
 import { StatusBadge } from "@kestrelmq/ui/components/kestrel/status-badge";
 import { cn } from "@kestrelmq/ui/lib/utils";
 import {
-  fetchWorkspaceRules,
-  fetchWorkspaceSchemas,
   matchesRoutingPattern,
-  normalizeProblemError,
   type EventSchemaItem,
-  type NormalizedProblemError,
   type RoutingRuleItem,
   type SendEventResponse,
 } from "@kestrelmq/api-client";
 import { useAuth } from "@/lib/auth-context";
+import { useSendTestEvent } from "@/lib/queries/deliveries";
+import { useRulesQuery, useSchemasQuery } from "@/lib/queries/workspace-data";
+
+const EMPTY_SCHEMAS: EventSchemaItem[] = [];
+const EMPTY_RULES: RoutingRuleItem[] = [];
 
 export const KESTREL_EVENT_SENT_DOM_EVENT = "kmq:event-sent";
 
@@ -74,10 +75,12 @@ export function SendTestEventDialog({
   defaultEventName = "order.paid",
   onEventSent,
 }: SendTestEventDialogProps) {
-  const { accessToken, activeWorkspace, isDemoMode, kestrel } = useAuth();
+  const { isDemoMode } = useAuth();
 
-  const [schemas, setSchemas] = React.useState<EventSchemaItem[]>([]);
-  const [rules, setRules] = React.useState<RoutingRuleItem[]>([]);
+  // Workspace schemas & routing rules, only fetched while the dialog is open
+  const schemas = useSchemasQuery({ enabled: open }).data ?? EMPTY_SCHEMAS;
+  const rules = useRulesQuery({ enabled: open }).data ?? EMPTY_RULES;
+  const sendEvent = useSendTestEvent();
 
   const [selectedPreset, setSelectedPreset] =
     React.useState<string>(defaultEventName);
@@ -98,34 +101,10 @@ export function SendTestEventDialog({
   const [deliverAtInput, setDeliverAtInput] = React.useState<string>("");
   const [simulate500, setSimulate500] = React.useState<boolean>(false);
 
-  const [isSending, setIsSending] = React.useState<boolean>(false);
-  const [apiError, setApiError] =
-    React.useState<NormalizedProblemError | null>(null);
-  const [receipt, setReceipt] = React.useState<SendEventResponse | null>(null);
+  const isSending = sendEvent.isPending;
+  const apiError = sendEvent.problemError;
+  const receipt = sendEvent.data ?? null;
   const [copiedEventId, setCopiedEventId] = React.useState<boolean>(false);
-
-  // Load workspace schemas & routing rules whenever dialog opens
-  React.useEffect(() => {
-    if (!open || !activeWorkspace) return;
-    let cancelled = false;
-
-    async function loadMetadata() {
-      const [loadedSchemas, loadedRules] = await Promise.all([
-        fetchWorkspaceSchemas(accessToken, activeWorkspace!.id, isDemoMode),
-        fetchWorkspaceRules(accessToken, activeWorkspace!.id, isDemoMode),
-      ]);
-
-      if (!cancelled) {
-        setSchemas(loadedSchemas);
-        setRules(loadedRules);
-      }
-    }
-
-    void loadMetadata();
-    return () => {
-      cancelled = true;
-    };
-  }, [open, accessToken, activeWorkspace, isDemoMode]);
 
   // Live JSON syntax & object validation
   const payloadValidation = React.useMemo(() => {
@@ -166,7 +145,7 @@ export function SendTestEventDialog({
   }, [payloadText]);
 
   // DeliverAt ISO validation
-  const deliverAtValidation = React.useMemo(() => {
+  const deliverAtValidation = (() => {
     if (deliverAtMode === "immediate") {
       return { valid: true, iso: undefined as string | undefined, error: null };
     }
@@ -191,34 +170,29 @@ export function SendTestEventDialog({
       iso: parsedDate.toISOString(),
       error: null,
     };
-  }, [deliverAtMode, deliverAtInput]);
+  })();
 
-  const activeSchema = React.useMemo(
-    () => schemas.find((s) => s.eventName === eventName.trim()) ?? null,
-    [schemas, eventName]
-  );
+  const activeSchema =
+    schemas.find((s) => s.eventName === eventName.trim()) ?? null;
 
-  const matchedRulesCount = React.useMemo(() => {
-    const target = eventName.trim();
-    if (!target) return 0;
-    return rules.filter(
-      (r) => r.isActive && matchesRoutingPattern(r.eventName, target)
-    ).length;
-  }, [rules, eventName]);
+  const matchedRulesCount = eventName.trim()
+    ? rules.filter(
+        (r) =>
+          r.isActive && matchesRoutingPattern(r.eventName, eventName.trim())
+      ).length
+    : 0;
 
   function handleSelectSchema(schema: EventSchemaItem) {
     setSelectedPreset(schema.eventName);
     setEventName(schema.eventName);
     setPayloadText(JSON.stringify(schema.samplePayload, null, 2));
     setIdempotencyKey(makeSuggestedIdempotencyKey(schema.eventName));
-    setApiError(null);
-    setReceipt(null);
+    sendEvent.reset();
   }
 
   function handleCustomPreset() {
     setSelectedPreset("__custom__");
-    setApiError(null);
-    setReceipt(null);
+    sendEvent.reset();
   }
 
   function handleFormatJson() {
@@ -244,14 +218,13 @@ export function SendTestEventDialog({
   }
 
   function handleResetForAnother() {
-    setReceipt(null);
-    setApiError(null);
+    sendEvent.reset();
     setIdempotencyKey(makeSuggestedIdempotencyKey(eventName));
   }
 
-  async function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
+  function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    setApiError(null);
+    sendEvent.reset();
 
     const trimmedEvent = eventName.trim();
     if (!trimmedEvent) {
@@ -291,9 +264,8 @@ export function SendTestEventDialog({
       ...(isDemoMode && simulate500 ? { __simulate500: true } : {}),
     };
 
-    setIsSending(true);
-    try {
-      const response = await kestrel.events.send({
+    sendEvent.mutate(
+      {
         event: trimmedEvent,
         payload: finalPayload,
         ...(Object.keys(recipientObj).length > 0
@@ -305,33 +277,25 @@ export function SendTestEventDialog({
         ...(idempotencyKey.trim()
           ? { idempotencyKey: idempotencyKey.trim() }
           : {}),
-      });
+      },
+      {
+        onSuccess: (response) => {
+          const deliveriesCreated =
+            response.deliveries?.length ?? response.deliveryIds?.length ?? 0;
 
-      setReceipt(response);
-      const deliveriesCreated =
-        response.deliveries?.length ?? response.deliveryIds?.length ?? 0;
+          toast.success("202 Accepted · Event ingested", {
+            description: `${trimmedEvent} (${deliveriesCreated} ${
+              deliveriesCreated === 1 ? "delivery" : "deliveries"
+            } created)`,
+          });
 
-      toast.success("202 Accepted · Event ingested", {
-        description: `${trimmedEvent} (${deliveriesCreated} ${
-          deliveriesCreated === 1 ? "delivery" : "deliveries"
-        } created)`,
-      });
-
-      onEventSent?.(response);
-      if (typeof window !== "undefined") {
-        window.dispatchEvent(
-          new CustomEvent(KESTREL_EVENT_SENT_DOM_EVENT, { detail: response })
-        );
+          onEventSent?.(response);
+          window.dispatchEvent(
+            new CustomEvent(KESTREL_EVENT_SENT_DOM_EVENT, { detail: response })
+          );
+        },
       }
-    } catch (err) {
-      const normalized = normalizeProblemError(err, "/v1/events");
-      setApiError(normalized);
-      toast.error(normalized.problem.title, {
-        description: normalized.problem.detail,
-      });
-    } finally {
-      setIsSending(false);
-    }
+    );
   }
 
   const deliveriesCreatedCount =

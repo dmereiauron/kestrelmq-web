@@ -32,28 +32,29 @@ import {
 } from "@kestrelmq/ui/components/ui/table";
 import { cn } from "@kestrelmq/ui/lib/utils";
 import {
-  changeWorkspaceMemberRole,
-  fetchWorkspaceMembers,
-  inviteWorkspaceMember,
   KESTREL_API_URL,
-  normalizeProblemError,
   PLAN_SPECIFICATIONS,
-  removeWorkspaceMember,
   slugifyWorkspaceName,
-  updateWorkspaceSettings,
-  type NormalizedProblemError,
   type WorkspaceMemberItem,
   type WorkspacePlan,
   type WorkspaceRole,
 } from "@kestrelmq/api-client";
 import { useAuth } from "@/lib/auth-context";
+import {
+  useChangeMemberRole,
+  useInviteMember,
+  useMembersQuery,
+  useRemoveMember,
+  useUpdateWorkspaceSettings,
+} from "@/lib/queries/workspace-data";
+
+const EMPTY_MEMBERS: WorkspaceMemberItem[] = [];
 
 const ALL_PLANS: readonly WorkspacePlan[] = ["FREE", "PRO", "ENTERPRISE"];
 const ALL_ROLES: readonly WorkspaceRole[] = ["OWNER", "ADMIN", "VIEWER"];
 
 export default function WorkspaceSettingsPage() {
   const {
-    accessToken,
     activeWorkspace,
     user,
     isDemoMode,
@@ -74,7 +75,6 @@ export default function WorkspaceSettingsPage() {
   const [wsPlan, setWsPlan] = React.useState<WorkspacePlan>(
     () => activeWorkspace?.plan ?? "FREE"
   );
-  const [isSavingWs, setIsSavingWs] = React.useState(false);
   const [copiedId, setCopiedId] = React.useState(false);
 
   const currentWsKey = `${activeWorkspace?.id ?? ""}:${activeWorkspace?.name ?? ""}:${activeWorkspace?.slug ?? ""}:${activeWorkspace?.plan ?? ""}`;
@@ -85,56 +85,31 @@ export default function WorkspaceSettingsPage() {
     setWsPlan(activeWorkspace.plan);
   }
 
-  const [members, setMembers] = React.useState<WorkspaceMemberItem[]>([]);
-  const [isLoadingMembers, setIsLoadingMembers] = React.useState(true);
-  const [busyMemberId, setBusyMemberId] = React.useState<string | null>(null);
-  const [apiError, setApiError] =
-    React.useState<NormalizedProblemError | null>(null);
+  const membersQuery = useMembersQuery();
+  const members = membersQuery.data ?? EMPTY_MEMBERS;
+  const isLoadingMembers = membersQuery.isLoading;
+  const updateSettings = useUpdateWorkspaceSettings();
+  const inviteMember = useInviteMember();
+  const changeRole = useChangeMemberRole();
+  const removeMember = useRemoveMember();
+
+  const isSavingWs = updateSettings.isPending;
+  const apiError =
+    updateSettings.problemError ??
+    changeRole.problemError ??
+    removeMember.problemError ??
+    membersQuery.problemError;
+  const busyMemberId =
+    (changeRole.isPending && changeRole.variables?.member.id) ||
+    (removeMember.isPending && removeMember.variables?.id) ||
+    null;
 
   // Invite Member Dialog state
   const [inviteOpen, setInviteOpen] = React.useState(false);
   const [inviteEmail, setInviteEmail] = React.useState("");
   const [inviteRole, setInviteRole] = React.useState<WorkspaceRole>("ADMIN");
-  const [isInviting, setIsInviting] = React.useState(false);
-  const [inviteError, setInviteError] =
-    React.useState<NormalizedProblemError | null>(null);
-
-  React.useEffect(() => {
-    if (!activeWorkspace) return;
-    let cancelled = false;
-
-    async function loadMembers() {
-      try {
-        const list = await fetchWorkspaceMembers(
-          accessToken,
-          activeWorkspace!.id,
-          isDemoMode,
-          user
-        );
-        if (!cancelled) {
-          setMembers(list);
-        }
-      } catch (err) {
-        if (!cancelled) {
-          setApiError(
-            normalizeProblemError(
-              err,
-              `/v1/workspaces/${activeWorkspace!.id}/members`
-            )
-          );
-        }
-      } finally {
-        if (!cancelled) {
-          setIsLoadingMembers(false);
-        }
-      }
-    }
-
-    void loadMembers();
-    return () => {
-      cancelled = true;
-    };
-  }, [accessToken, activeWorkspace, isDemoMode, user]);
+  const isInviting = inviteMember.isPending;
+  const inviteError = inviteMember.problemError;
 
   async function handleCopyWorkspaceId() {
     if (!activeWorkspace) return;
@@ -148,10 +123,16 @@ export default function WorkspaceSettingsPage() {
     }
   }
 
-  async function handleSaveWorkspace(e: React.FormEvent<HTMLFormElement>) {
+  function resetActionErrors() {
+    updateSettings.reset();
+    changeRole.reset();
+    removeMember.reset();
+  }
+
+  function handleSaveWorkspace(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
     if (!activeWorkspace) return;
-    setApiError(null);
+    resetActionErrors();
 
     const trimmedName = wsName.trim();
     const cleanedSlug = slugifyWorkspaceName(wsSlug || trimmedName);
@@ -160,46 +141,28 @@ export default function WorkspaceSettingsPage() {
       return;
     }
 
-    setIsSavingWs(true);
-    try {
-      const updated = await updateWorkspaceSettings(
-        accessToken,
-        activeWorkspace.id,
-        {
-          name: trimmedName,
-          slug: cleanedSlug,
-          plan: wsPlan,
+    updateSettings.mutate(
+      { name: trimmedName, slug: cleanedSlug, plan: wsPlan },
+      {
+        onSuccess: (updated) => {
+          patchActiveWorkspace({
+            id: activeWorkspace.id,
+            name: updated.name ?? trimmedName,
+            slug: updated.slug ?? cleanedSlug,
+            plan: updated.plan ?? wsPlan,
+            updatedAt: updated.updatedAt ?? new Date().toISOString(),
+          });
+          toast.success("Workspace settings saved", {
+            description: `${trimmedName} · ${wsPlan} (${PLAN_SPECIFICATIONS[wsPlan].rateLimitPerMin.toLocaleString()} req/min)`,
+          });
         },
-        isDemoMode
-      );
-      patchActiveWorkspace({
-        id: activeWorkspace.id,
-        name: updated.name ?? trimmedName,
-        slug: updated.slug ?? cleanedSlug,
-        plan: updated.plan ?? wsPlan,
-        updatedAt: updated.updatedAt ?? new Date().toISOString(),
-      });
-      toast.success("Workspace settings saved", {
-        description: `${trimmedName} · ${wsPlan} (${PLAN_SPECIFICATIONS[wsPlan].rateLimitPerMin.toLocaleString()} req/min)`,
-      });
-    } catch (err) {
-      const normalized = normalizeProblemError(
-        err,
-        `/v1/workspaces/${activeWorkspace.id}`
-      );
-      setApiError(normalized);
-      toast.error(normalized.problem.title, {
-        description: normalized.problem.detail,
-      });
-    } finally {
-      setIsSavingWs(false);
-    }
+      }
+    );
   }
 
-  async function handleInviteSubmit(e: React.FormEvent<HTMLFormElement>) {
+  function handleInviteSubmit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
-    if (!activeWorkspace) return;
-    setInviteError(null);
+    inviteMember.reset();
 
     const email = inviteEmail.trim();
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
@@ -207,86 +170,36 @@ export default function WorkspaceSettingsPage() {
       return;
     }
 
-    setIsInviting(true);
-    try {
-      const added = await inviteWorkspaceMember(
-        accessToken,
-        activeWorkspace.id,
-        { email, role: inviteRole },
-        isDemoMode
-      );
-      setMembers((prev) => [...prev, added]);
-      toast.success(`Added ${added.email} as ${added.role}`);
-      setInviteOpen(false);
-      setInviteEmail("");
-    } catch (err) {
-      const normalized = normalizeProblemError(
-        err,
-        `/v1/workspaces/${activeWorkspace.id}/members`
-      );
-      setInviteError(normalized);
-      toast.error(normalized.problem.title, {
-        description: normalized.problem.detail,
-      });
-    } finally {
-      setIsInviting(false);
-    }
+    inviteMember.mutate(
+      { email, role: inviteRole },
+      {
+        onSuccess: (added) => {
+          toast.success(`Added ${added.email} as ${added.role}`);
+          setInviteOpen(false);
+          setInviteEmail("");
+        },
+      }
+    );
   }
 
-  async function handleRoleChange(
-    member: WorkspaceMemberItem,
-    nextRole: WorkspaceRole
-  ) {
-    if (!activeWorkspace || member.role === nextRole) return;
-    setBusyMemberId(member.id);
-    try {
-      const updated = await changeWorkspaceMemberRole(
-        accessToken,
-        activeWorkspace.id,
-        member,
-        nextRole,
-        isDemoMode
-      );
-      setMembers((prev) =>
-        prev.map((m) => (m.id === member.id ? updated : m))
-      );
-      toast.success(`Updated ${member.fullName} to ${nextRole}`);
-    } catch (err) {
-      const normalized = normalizeProblemError(
-        err,
-        `/v1/workspaces/${activeWorkspace.id}/members/${member.userId}`
-      );
-      toast.error(normalized.problem.title, {
-        description: normalized.problem.detail,
-      });
-    } finally {
-      setBusyMemberId(null);
-    }
+  function handleRoleChange(member: WorkspaceMemberItem, nextRole: WorkspaceRole) {
+    if (member.role === nextRole) return;
+    resetActionErrors();
+    changeRole.mutate(
+      { member, role: nextRole },
+      {
+        onSuccess: () =>
+          toast.success(`Updated ${member.fullName} to ${nextRole}`),
+      }
+    );
   }
 
-  async function handleRemoveMember(member: WorkspaceMemberItem) {
-    if (!activeWorkspace) return;
-    setBusyMemberId(member.id);
-    try {
-      await removeWorkspaceMember(
-        accessToken,
-        activeWorkspace.id,
-        member,
-        isDemoMode
-      );
-      setMembers((prev) => prev.filter((m) => m.id !== member.id));
-      toast.success(`Removed ${member.email} from workspace`);
-    } catch (err) {
-      const normalized = normalizeProblemError(
-        err,
-        `/v1/workspaces/${activeWorkspace.id}/members/${member.userId}`
-      );
-      toast.error(normalized.problem.title, {
-        description: normalized.problem.detail,
-      });
-    } finally {
-      setBusyMemberId(null);
-    }
+  function handleRemoveMember(member: WorkspaceMemberItem) {
+    resetActionErrors();
+    removeMember.mutate(member, {
+      onSuccess: () =>
+        toast.success(`Removed ${member.email} from workspace`),
+    });
   }
 
   const activeSpec = PLAN_SPECIFICATIONS[wsPlan];
@@ -499,7 +412,7 @@ export default function WorkspaceSettingsPage() {
               <button
                 type="button"
                 onClick={() => {
-                  setInviteError(null);
+                  inviteMember.reset();
                   setInviteEmail("");
                   setInviteRole("ADMIN");
                   setInviteOpen(true);

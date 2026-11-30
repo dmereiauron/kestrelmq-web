@@ -15,17 +15,18 @@ import { EmptyStateCard } from "@kestrelmq/ui/components/kestrel/empty-state-car
 import { ProblemDetailsBanner } from "@kestrelmq/ui/components/kestrel/problem-details-banner";
 import { StatusBadge } from "@kestrelmq/ui/components/kestrel/status-badge";
 import { cn } from "@kestrelmq/ui/lib/utils";
-import {
-  deleteWorkspaceSchema,
-  fetchWorkspaceSchemas,
-  inferWorkspaceSchema,
-  normalizeProblemError,
-  upsertWorkspaceSchema,
-  type EventSchemaItem,
-  type NormalizedProblemError,
-  type SchemaValidationMode,
+import type {
+  EventSchemaItem,
+  SchemaValidationMode,
 } from "@kestrelmq/api-client";
-import { useAuth } from "@/lib/auth-context";
+import {
+  useDeleteSchema,
+  useInferSchema,
+  useSchemasQuery,
+  useUpsertSchema,
+} from "@/lib/queries/workspace-data";
+
+const EMPTY_SCHEMAS: EventSchemaItem[] = [];
 
 const VALIDATION_MODES: readonly SchemaValidationMode[] = [
   "DISABLED",
@@ -100,11 +101,26 @@ function extractVariableDetails(
 }
 
 export default function EventSchemasPage() {
-  const { accessToken, activeWorkspace, isDemoMode } = useAuth();
+  const schemasQuery = useSchemasQuery();
+  const schemas = schemasQuery.data ?? EMPTY_SCHEMAS;
+  const isLoading = schemasQuery.isLoading;
+  const inferSchema = useInferSchema();
+  const upsertSchema = useUpsertSchema();
+  const deleteSchema = useDeleteSchema();
+  const apiError =
+    upsertSchema.problemError ??
+    deleteSchema.problemError ??
+    inferSchema.problemError ??
+    schemasQuery.problemError;
+  const isInferring = inferSchema.isPending;
+  const isSaving = upsertSchema.isPending;
+  const isDeleting = deleteSchema.isPending;
 
-  const [schemas, setSchemas] = React.useState<EventSchemaItem[]>([]);
-  const [isLoading, setIsLoading] = React.useState(true);
-  const [reloadTick, setReloadTick] = React.useState(0);
+  function resetActionErrors() {
+    inferSchema.reset();
+    upsertSchema.reset();
+    deleteSchema.reset();
+  }
 
   // Selected schema ID or "__new__" for drafting a new contract
   const [selectedId, setSelectedId] = React.useState<string | null>(null);
@@ -115,12 +131,6 @@ export default function EventSchemasPage() {
   const [schemaText, setSchemaText] = React.useState("{}");
   const [variables, setVariables] = React.useState<string[]>([]);
 
-  const [isInferring, setIsInferring] = React.useState(false);
-  const [isSaving, setIsSaving] = React.useState(false);
-  const [isDeleting, setIsDeleting] = React.useState(false);
-  const [apiError, setApiError] =
-    React.useState<NormalizedProblemError | null>(null);
-
   const applySchemaToEditor = React.useCallback((item: EventSchemaItem) => {
     setSelectedId(item.id);
     setEventName(item.eventName);
@@ -128,45 +138,21 @@ export default function EventSchemasPage() {
     setSampleText(JSON.stringify(item.samplePayload ?? {}, null, 2));
     setSchemaText(JSON.stringify(item.jsonSchema ?? {}, null, 2));
     setVariables(item.variables ?? []);
-    setApiError(null);
   }, []);
 
-  React.useEffect(() => {
-    if (!activeWorkspace) return;
-    let cancelled = false;
-
-    async function loadSchemas() {
-      try {
-        const list = await fetchWorkspaceSchemas(
-          accessToken,
-          activeWorkspace!.id,
-          isDemoMode
-        );
-        if (!cancelled) {
-          setSchemas(list);
-          if (list.length > 0) {
-            const current =
-              list.find((s) => s.id === selectedId) ?? list[0];
-            applySchemaToEditor(current);
-          }
-        }
-      } catch (err) {
-        if (!cancelled) {
-          setApiError(normalizeProblemError(err, "/v1/schemas"));
-        }
-      } finally {
-        if (!cancelled) {
-          setIsLoading(false);
-        }
-      }
-    }
-
-    void loadSchemas();
-    return () => {
-      cancelled = true;
-    };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [accessToken, activeWorkspace, isDemoMode, reloadTick]);
+  // Seed the editor from the server list when nothing valid is selected.
+  // Background refetches never clobber an in-progress edit: the selection is
+  // only replaced when it is unset or no longer exists. (State adjusted during
+  // render; it converges because applySchemaToEditor selects list[0].)
+  const seedList = schemasQuery.data;
+  if (
+    seedList &&
+    seedList.length > 0 &&
+    selectedId !== "__new__" &&
+    !(selectedId && seedList.some((item) => item.id === selectedId))
+  ) {
+    applySchemaToEditor(seedList[0]);
+  }
 
   function startNewContract() {
     setSelectedId("__new__");
@@ -189,7 +175,7 @@ export default function EventSchemasPage() {
       )
     );
     setVariables(["amount", "invoiceId"]);
-    setApiError(null);
+    resetActionErrors();
   }
 
   const parsedSample = React.useMemo(() => {
@@ -237,8 +223,7 @@ export default function EventSchemasPage() {
     [variables, parsedJsonSchema.data]
   );
 
-  async function handleInferFromSample() {
-    if (!activeWorkspace) return;
+  function handleInferFromSample() {
     if (!parsedSample.ok || !parsedSample.data) {
       toast.error("Invalid Sample Payload JSON", {
         description: parsedSample.error ?? "Fix sample JSON syntax first.",
@@ -246,33 +231,19 @@ export default function EventSchemasPage() {
       return;
     }
 
-    setApiError(null);
-    setIsInferring(true);
-    try {
-      const inferred = await inferWorkspaceSchema(
-        accessToken,
-        activeWorkspace.id,
-        parsedSample.data,
-        isDemoMode
-      );
-      setSchemaText(JSON.stringify(inferred.jsonSchema, null, 2));
-      setVariables(inferred.variables);
-      toast.success("Draft-07 JSON Schema inferred", {
-        description: `Extracted ${inferred.variables.length} dot-path variables.`,
-      });
-    } catch (err) {
-      const normalized = normalizeProblemError(err, "/v1/schemas/infer");
-      setApiError(normalized);
-      toast.error(normalized.problem.title, {
-        description: normalized.problem.detail,
-      });
-    } finally {
-      setIsInferring(false);
-    }
+    resetActionErrors();
+    inferSchema.mutate(parsedSample.data, {
+      onSuccess: (inferred) => {
+        setSchemaText(JSON.stringify(inferred.jsonSchema, null, 2));
+        setVariables(inferred.variables);
+        toast.success("Draft-07 JSON Schema inferred", {
+          description: `Extracted ${inferred.variables.length} dot-path variables.`,
+        });
+      },
+    });
   }
 
-  async function handleSaveSchema() {
-    if (!activeWorkspace) return;
+  function handleSaveSchema() {
     if (!eventName.trim()) {
       toast.error("Event name is required");
       return;
@@ -286,62 +257,34 @@ export default function EventSchemasPage() {
       return;
     }
 
-    setApiError(null);
-    setIsSaving(true);
-    try {
-      const saved = await upsertWorkspaceSchema(
-        accessToken,
-        activeWorkspace.id,
-        {
-          eventName: eventName.trim(),
-          samplePayload: parsedSample.data,
-          jsonSchema: parsedJsonSchema.data,
-          validationMode,
+    resetActionErrors();
+    upsertSchema.mutate(
+      {
+        eventName: eventName.trim(),
+        samplePayload: parsedSample.data,
+        jsonSchema: parsedJsonSchema.data,
+        validationMode,
+      },
+      {
+        onSuccess: (saved) => {
+          toast.success(`Saved schema "${saved.eventName}"`, {
+            description: `Validation mode: ${saved.validationMode}`,
+          });
+          applySchemaToEditor(saved);
         },
-        isDemoMode
-      );
-      toast.success(`Saved schema "${saved.eventName}"`, {
-        description: `Validation mode: ${saved.validationMode}`,
-      });
-      setSelectedId(saved.id);
-      setReloadTick((t) => t + 1);
-    } catch (err) {
-      const normalized = normalizeProblemError(err, "/v1/schemas");
-      setApiError(normalized);
-      toast.error(normalized.problem.title, {
-        description: normalized.problem.detail,
-      });
-    } finally {
-      setIsSaving(false);
-    }
+      }
+    );
   }
 
-  async function handleDeleteCurrentSchema() {
-    if (!activeWorkspace || !selectedId || selectedId === "__new__") return;
-    setIsDeleting(true);
-    setApiError(null);
-    try {
-      await deleteWorkspaceSchema(
-        accessToken,
-        activeWorkspace.id,
-        selectedId,
-        isDemoMode
-      );
-      toast.success(`Deleted schema "${eventName}"`);
-      setSelectedId(null);
-      setReloadTick((t) => t + 1);
-    } catch (err) {
-      const normalized = normalizeProblemError(
-        err,
-        `/v1/schemas/${selectedId}`
-      );
-      setApiError(normalized);
-      toast.error(normalized.problem.title, {
-        description: normalized.problem.detail,
-      });
-    } finally {
-      setIsDeleting(false);
-    }
+  function handleDeleteCurrentSchema() {
+    if (!selectedId || selectedId === "__new__") return;
+    resetActionErrors();
+    deleteSchema.mutate(selectedId, {
+      onSuccess: () => {
+        toast.success(`Deleted schema "${eventName}"`);
+        setSelectedId(null);
+      },
+    });
   }
 
   return (
@@ -435,7 +378,10 @@ export default function EventSchemasPage() {
                   <button
                     key={item.id}
                     type="button"
-                    onClick={() => applySchemaToEditor(item)}
+                    onClick={() => {
+                      resetActionErrors();
+                      applySchemaToEditor(item);
+                    }}
                     className={cn(
                       "flex w-full flex-col gap-2 px-4 py-3 text-left transition-colors",
                       isSelected

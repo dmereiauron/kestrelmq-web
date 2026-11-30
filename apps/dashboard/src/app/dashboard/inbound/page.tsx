@@ -41,25 +41,27 @@ import {
 } from "@kestrelmq/ui/components/ui/table";
 import { cn } from "@kestrelmq/ui/lib/utils";
 import {
-  createInboundSource,
-  createWorkspaceApiKey,
-  deleteInboundSource,
-  fetchInboundSources,
-  fetchWorkspaceApiKeys,
   KESTREL_API_URL,
-  normalizeProblemError,
-  pauseInboundSource,
-  resumeInboundSource,
-  revokeWorkspaceApiKey,
-  rotateWorkspaceWebhookSecret,
   slugifyWorkspaceName,
   type ApiKeyItem,
   type CreatedApiKeyResponse,
   type InboundProviderType,
   type InboundSourceItem,
-  type NormalizedProblemError,
 } from "@kestrelmq/api-client";
 import { useAuth } from "@/lib/auth-context";
+import {
+  useApiKeysQuery,
+  useCreateApiKey,
+  useCreateInboundSource,
+  useDeleteInboundSource,
+  useInboundSourcesQuery,
+  useRevokeApiKey,
+  useRotateWebhookSecret,
+  useToggleInboundSourcePause,
+} from "@/lib/queries/workspace-data";
+
+const EMPTY_SOURCES: InboundSourceItem[] = [];
+const EMPTY_KEYS: ApiKeyItem[] = [];
 
 const INBOUND_PROVIDERS: readonly {
   value: InboundProviderType;
@@ -106,18 +108,42 @@ function formatRelativeDate(iso?: string | null): string {
 }
 
 export default function InboundAndKeysPage() {
-  const {
-    accessToken,
-    activeWorkspace,
-    isDemoMode,
-    patchActiveWorkspace,
-  } = useAuth();
+  const { activeWorkspace, patchActiveWorkspace } = useAuth();
 
-  const [sources, setSources] = React.useState<InboundSourceItem[]>([]);
-  const [apiKeys, setApiKeys] = React.useState<ApiKeyItem[]>([]);
-  const [isLoading, setIsLoading] = React.useState(true);
-  const [reloadTick, setReloadTick] = React.useState(0);
-  const [busyId, setBusyId] = React.useState<string | null>(null);
+  const sourcesQuery = useInboundSourcesQuery();
+  const apiKeysQuery = useApiKeysQuery();
+  const sources = sourcesQuery.data ?? EMPTY_SOURCES;
+  const apiKeys = apiKeysQuery.data ?? EMPTY_KEYS;
+  const isLoading = sourcesQuery.isLoading || apiKeysQuery.isLoading;
+  const loadError = sourcesQuery.problemError ?? apiKeysQuery.problemError;
+
+  const createSource = useCreateInboundSource();
+  const togglePause = useToggleInboundSourcePause();
+  const deleteSource = useDeleteInboundSource();
+  const createKey = useCreateApiKey();
+  const revokeKey = useRevokeApiKey();
+  const rotateSecret = useRotateWebhookSecret();
+
+  React.useEffect(() => {
+    if (!loadError) return;
+    toast.error(loadError.problem.title, {
+      description: loadError.problem.detail,
+    });
+  }, [loadError]);
+
+  const isCreatingSource = createSource.isPending;
+  const sourceError = createSource.problemError;
+  const isMintingKey = createKey.isPending;
+  const keyError = createKey.problemError;
+  const mintedKey: CreatedApiKeyResponse | null = createKey.data ?? null;
+  const isRotatingSecret = rotateSecret.isPending;
+  const rotateError = rotateSecret.problemError;
+  const busySourceId =
+    (togglePause.isPending && togglePause.variables?.id) ||
+    (deleteSource.isPending && deleteSource.variables) ||
+    null;
+  const busyKeyId = (revokeKey.isPending && revokeKey.variables) || null;
+
   const [copiedTokenKey, setCopiedTokenKey] = React.useState<string | null>(
     null
   );
@@ -132,67 +158,17 @@ export default function InboundAndKeysPage() {
   const [srcSecret, setSrcSecret] = React.useState("");
   const [srcTargetUrl, setSrcTargetUrl] = React.useState("");
   const [srcMaxRate, setSrcMaxRate] = React.useState("10");
-  const [isCreatingSource, setIsCreatingSource] = React.useState(false);
-  const [sourceError, setSourceError] =
-    React.useState<NormalizedProblemError | null>(null);
 
   // Generate API Key Dialog state
   const [keyDialogOpen, setKeyDialogOpen] = React.useState(false);
   const [newKeyName, setNewKeyName] = React.useState(
     "Production Checkout Service"
   );
-  const [isMintingKey, setIsMintingKey] = React.useState(false);
-  const [mintedKey, setMintedKey] =
-    React.useState<CreatedApiKeyResponse | null>(null);
-  const [keyError, setKeyError] =
-    React.useState<NormalizedProblemError | null>(null);
 
   // Webhook Signing Secret & Rotation Dialog state
   const [showSigningSecret, setShowSigningSecret] = React.useState(false);
   const [rotateDialogOpen, setRotateDialogOpen] = React.useState(false);
   const [confirmWorkspaceName, setConfirmWorkspaceName] = React.useState("");
-  const [isRotatingSecret, setIsRotatingSecret] = React.useState(false);
-  const [rotateError, setRotateError] =
-    React.useState<NormalizedProblemError | null>(null);
-
-  const triggerReload = React.useCallback(() => {
-    setIsLoading(true);
-    setReloadTick((t) => t + 1);
-  }, []);
-
-  React.useEffect(() => {
-    if (!activeWorkspace) return;
-    let cancelled = false;
-
-    async function loadSourcesAndKeys() {
-      try {
-        const [loadedSources, loadedKeys] = await Promise.all([
-          fetchInboundSources(accessToken, activeWorkspace!.id, isDemoMode),
-          fetchWorkspaceApiKeys(accessToken, activeWorkspace!.id, isDemoMode),
-        ]);
-        if (!cancelled) {
-          setSources(loadedSources);
-          setApiKeys(loadedKeys);
-        }
-      } catch (err) {
-        if (!cancelled) {
-          const normalized = normalizeProblemError(err, "/v1/inbound-sources");
-          toast.error(normalized.problem.title, {
-            description: normalized.problem.detail,
-          });
-        }
-      } finally {
-        if (!cancelled) {
-          setIsLoading(false);
-        }
-      }
-    }
-
-    void loadSourcesAndKeys();
-    return () => {
-      cancelled = true;
-    };
-  }, [accessToken, activeWorkspace, isDemoMode, reloadTick]);
 
   async function copyText(id: string, value: string, label: string) {
     try {
@@ -206,7 +182,7 @@ export default function InboundAndKeysPage() {
   }
 
   function openCreateSourceModal() {
-    setSourceError(null);
+    createSource.reset();
     setSrcName("");
     setSrcSlug("");
     setSrcSlugTouched(false);
@@ -217,10 +193,9 @@ export default function InboundAndKeysPage() {
     setSourceDialogOpen(true);
   }
 
-  async function handleCreateSourceSubmit(e: React.FormEvent<HTMLFormElement>) {
+  function handleCreateSourceSubmit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
-    if (!activeWorkspace) return;
-    setSourceError(null);
+    createSource.reset();
 
     if (!srcName.trim()) {
       toast.error("Source name is required");
@@ -240,184 +215,90 @@ export default function InboundAndKeysPage() {
       Math.max(1, Number.parseInt(srcMaxRate, 10) || 10)
     );
 
-    setIsCreatingSource(true);
-    try {
-      const created = await createInboundSource(
-        accessToken,
-        activeWorkspace.id,
-        {
-          name: srcName.trim(),
-          sourceSlug: srcSlug.trim() || undefined,
-          providerType: srcProvider,
-          signingSecret:
-            srcProvider === "NONE" ? undefined : srcSecret.trim(),
-          targetUrl: srcTargetUrl.trim(),
-          maxRatePerSec: parsedRate,
+    createSource.mutate(
+      {
+        name: srcName.trim(),
+        sourceSlug: srcSlug.trim() || undefined,
+        providerType: srcProvider,
+        signingSecret: srcProvider === "NONE" ? undefined : srcSecret.trim(),
+        targetUrl: srcTargetUrl.trim(),
+        maxRatePerSec: parsedRate,
+      },
+      {
+        onSuccess: (created) => {
+          toast.success(`Inbound gateway "${created.name}" created`, {
+            description: `Receiver live at POST /v1/inbound/${created.sourceSlug}`,
+          });
+          setSourceDialogOpen(false);
         },
-        isDemoMode
-      );
-      toast.success(`Inbound gateway "${created.name}" created`, {
-        description: `Receiver live at POST /v1/inbound/${created.sourceSlug}`,
-      });
-      setSourceDialogOpen(false);
-      triggerReload();
-    } catch (err) {
-      const normalized = normalizeProblemError(err, "/v1/inbound-sources");
-      setSourceError(normalized);
-      toast.error(normalized.problem.title, {
-        description: normalized.problem.detail,
-      });
-    } finally {
-      setIsCreatingSource(false);
-    }
-  }
-
-  async function handleTogglePause(source: InboundSourceItem) {
-    if (!activeWorkspace) return;
-    setBusyId(source.id);
-    try {
-      if (source.isPaused) {
-        const res = await resumeInboundSource(
-          accessToken,
-          activeWorkspace.id,
-          source.id,
-          isDemoMode
-        );
-        setSources((prev) =>
-          prev.map((s) => (s.id === source.id ? res.source : s))
-        );
-        toast.success(`Resumed "${source.name}"`, {
-          description: `Draining ${res.resumedDeliveriesCount} buffered deliveries at ${source.maxRatePerSec} req/s.`,
-        });
-      } else {
-        const updated = await pauseInboundSource(
-          accessToken,
-          activeWorkspace.id,
-          source.id,
-          isDemoMode
-        );
-        setSources((prev) =>
-          prev.map((s) => (s.id === source.id ? updated : s))
-        );
-        toast.info(`Paused "${source.name}"`, {
-          description:
-            "Incoming webhooks will verify HMAC and buffer in PAUSED state.",
-        });
       }
-    } catch (err) {
-      const normalized = normalizeProblemError(
-        err,
-        `/v1/inbound-sources/${source.id}`
-      );
-      toast.error(normalized.problem.title, {
-        description: normalized.problem.detail,
-      });
-    } finally {
-      setBusyId(null);
-    }
+    );
   }
 
-  async function handleDeleteSource(source: InboundSourceItem) {
-    if (!activeWorkspace) return;
-    setBusyId(source.id);
-    try {
-      await deleteInboundSource(
-        accessToken,
-        activeWorkspace.id,
-        source.id,
-        isDemoMode
-      );
-      setSources((prev) => prev.filter((s) => s.id !== source.id));
-      toast.success(`Deleted inbound source "${source.name}"`);
-    } catch (err) {
-      const normalized = normalizeProblemError(
-        err,
-        `/v1/inbound-sources/${source.id}`
-      );
-      toast.error(normalized.problem.title, {
-        description: normalized.problem.detail,
-      });
-    } finally {
-      setBusyId(null);
-    }
+  function handleTogglePause(source: InboundSourceItem) {
+    togglePause.mutate(
+      { id: source.id, isPaused: source.isPaused },
+      {
+        onSuccess: (res) => {
+          if (res.action === "resumed") {
+            toast.success(`Resumed "${source.name}"`, {
+              description: `Draining ${res.resumedDeliveriesCount} buffered deliveries at ${source.maxRatePerSec} req/s.`,
+            });
+          } else {
+            toast.info(`Paused "${source.name}"`, {
+              description:
+                "Incoming webhooks will verify HMAC and buffer in PAUSED state.",
+            });
+          }
+        },
+      }
+    );
+  }
+
+  function handleDeleteSource(source: InboundSourceItem) {
+    deleteSource.mutate(source.id, {
+      onSuccess: () =>
+        toast.success(`Deleted inbound source "${source.name}"`),
+    });
   }
 
   function openGenerateKeyModal() {
-    setKeyError(null);
-    setMintedKey(null);
+    createKey.reset();
     setNewKeyName("Production Checkout Service");
     setKeyDialogOpen(true);
   }
 
-  async function handleGenerateKeySubmit(e: React.FormEvent<HTMLFormElement>) {
+  function handleGenerateKeySubmit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
-    if (!activeWorkspace) return;
-    setKeyError(null);
+    createKey.reset();
 
     if (!newKeyName.trim()) {
       toast.error("Key name is required");
       return;
     }
 
-    setIsMintingKey(true);
-    try {
-      const created = await createWorkspaceApiKey(
-        accessToken,
-        activeWorkspace.id,
-        newKeyName.trim(),
-        isDemoMode
-      );
-      setMintedKey(created);
-      toast.success("API key minted", {
-        description: "Copy your kmq_live_ key now — it will not be shown again.",
-      });
-      triggerReload();
-    } catch (err) {
-      const normalized = normalizeProblemError(
-        err,
-        `/v1/workspaces/${activeWorkspace.id}/api-keys`
-      );
-      setKeyError(normalized);
-      toast.error(normalized.problem.title, {
-        description: normalized.problem.detail,
-      });
-    } finally {
-      setIsMintingKey(false);
-    }
+    createKey.mutate(newKeyName.trim(), {
+      onSuccess: () =>
+        toast.success("API key minted", {
+          description:
+            "Copy your kmq_live_ key now — it will not be shown again.",
+        }),
+    });
   }
 
-  async function handleRevokeKey(item: ApiKeyItem) {
-    if (!activeWorkspace) return;
-    setBusyId(item.id);
-    try {
-      await revokeWorkspaceApiKey(
-        accessToken,
-        activeWorkspace.id,
-        item.id,
-        isDemoMode
-      );
-      setApiKeys((prev) => prev.filter((k) => k.id !== item.id));
-      toast.success(`Revoked API key "${item.name}"`);
-    } catch (err) {
-      const normalized = normalizeProblemError(
-        err,
-        `/v1/workspaces/${activeWorkspace.id}/api-keys/${item.id}`
-      );
-      toast.error(normalized.problem.title, {
-        description: normalized.problem.detail,
-      });
-    } finally {
-      setBusyId(null);
-    }
+  function handleRevokeKey(item: ApiKeyItem) {
+    revokeKey.mutate(item.id, {
+      onSuccess: () => toast.success(`Revoked API key "${item.name}"`),
+    });
   }
 
   function openRotateSecretModal() {
-    setRotateError(null);
+    rotateSecret.reset();
     setConfirmWorkspaceName("");
     setRotateDialogOpen(true);
   }
 
-  async function handleRotateSecretSubmit(e: React.FormEvent<HTMLFormElement>) {
+  function handleRotateSecretSubmit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
     if (!activeWorkspace) return;
     if (confirmWorkspaceName.trim() !== activeWorkspace.name) {
@@ -427,37 +308,21 @@ export default function InboundAndKeysPage() {
       return;
     }
 
-    setIsRotatingSecret(true);
-    setRotateError(null);
-    try {
-      const rotated = await rotateWorkspaceWebhookSecret(
-        accessToken,
-        activeWorkspace.id,
-        isDemoMode
-      );
-      patchActiveWorkspace({
-        id: activeWorkspace.id,
-        webhookSigningSecret: rotated.webhookSigningSecret,
-        updatedAt: rotated.updatedAt,
-      });
-      setShowSigningSecret(true);
-      setRotateDialogOpen(false);
-      toast.success("Webhook signing secret rotated", {
-        description:
-          "Update downstream webhook consumers with the new whsec_ secret.",
-      });
-    } catch (err) {
-      const normalized = normalizeProblemError(
-        err,
-        `/v1/workspaces/${activeWorkspace.id}/rotate-secret`
-      );
-      setRotateError(normalized);
-      toast.error(normalized.problem.title, {
-        description: normalized.problem.detail,
-      });
-    } finally {
-      setIsRotatingSecret(false);
-    }
+    rotateSecret.mutate(undefined, {
+      onSuccess: (rotated) => {
+        patchActiveWorkspace({
+          id: activeWorkspace.id,
+          webhookSigningSecret: rotated.webhookSigningSecret,
+          updatedAt: rotated.updatedAt,
+        });
+        setShowSigningSecret(true);
+        setRotateDialogOpen(false);
+        toast.success("Webhook signing secret rotated", {
+          description:
+            "Update downstream webhook consumers with the new whsec_ secret.",
+        });
+      },
+    });
   }
 
   const currentSecret =
@@ -515,7 +380,7 @@ export default function InboundAndKeysPage() {
             {sources.map((src) => {
               const receiverUrl = `${KESTREL_API_URL}/v1/inbound/${src.sourceSlug}`;
               const copyKey = `src-${src.id}`;
-              const isBusy = busyId === src.id;
+              const isBusy = busySourceId === src.id;
 
               return (
                 <div
@@ -794,7 +659,7 @@ export default function InboundAndKeysPage() {
                         <TableCell className="px-4 py-3 text-right">
                           <button
                             type="button"
-                            disabled={busyId === key.id}
+                            disabled={busyKeyId === key.id}
                             onClick={() => void handleRevokeKey(key)}
                             className="inline-flex h-7 items-center gap-1 rounded-[6px] border border-[#242429] bg-[#18181B] px-2.5 font-sans text-xs font-medium text-dot-err transition-colors hover:border-state-error-border hover:bg-state-error-bg disabled:opacity-40"
                           >
@@ -829,7 +694,7 @@ export default function InboundAndKeysPage() {
                       </span>
                       <button
                         type="button"
-                        disabled={busyId === key.id}
+                        disabled={busyKeyId === key.id}
                         onClick={() => void handleRevokeKey(key)}
                         className="rounded-[6px] border border-[#242429] bg-[#18181B] px-2.5 py-1 font-sans text-xs font-medium text-dot-err"
                       >

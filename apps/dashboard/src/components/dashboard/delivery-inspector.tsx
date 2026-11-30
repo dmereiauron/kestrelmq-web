@@ -28,18 +28,17 @@ import {
   SheetHeader,
   SheetTitle,
 } from "@kestrelmq/ui/components/ui/sheet";
+import type { DeliveryDetailResponse } from "@kestrelmq/api-client";
 import {
-  normalizeProblemError,
-  type DeliveryDetailResponse,
-  type NormalizedProblemError,
-} from "@kestrelmq/api-client";
-import { useAuth } from "@/lib/auth-context";
+  useCancelDelivery,
+  useDeliveryDetail,
+  useReplayDelivery,
+} from "@/lib/queries/deliveries";
 
 export interface DeliveryInspectorProps {
   deliveryId: string | null;
   open: boolean;
   onOpenChange: (open: boolean) => void;
-  onMutated?: () => void;
 }
 
 function useIsMobileViewport(): boolean {
@@ -148,50 +147,21 @@ export function DeliveryInspector({
   deliveryId,
   open,
   onOpenChange,
-  onMutated,
 }: DeliveryInspectorProps) {
   const isMobile = useIsMobileViewport();
-  const { kestrel } = useAuth();
-
-  const [detail, setDetail] = React.useState<DeliveryDetailResponse | null>(
-    null
-  );
-  const [isLoading, setIsLoading] = React.useState(false);
-  const [isActing, setIsActing] = React.useState(false);
-  const [error, setError] = React.useState<NormalizedProblemError | null>(null);
   const [copiedId, setCopiedId] = React.useState(false);
-  const [reloadNonce, setReloadNonce] = React.useState(0);
 
-  React.useEffect(() => {
-    if (!open || !deliveryId) return;
-    let cancelled = false;
+  // Polls every 4s while the inspector is open so status transitions
+  // (PENDING -> RETRYING -> DELIVERED / FAILED) appear without a manual refresh.
+  const detailQuery = useDeliveryDetail(deliveryId, open);
+  const replayDelivery = useReplayDelivery();
+  const cancelDelivery = useCancelDelivery();
 
-    async function loadDetail() {
-      setIsLoading(true);
-      setError(null);
-      try {
-        const res = await kestrel.deliveries.get(deliveryId!);
-        if (!cancelled) {
-          setDetail(res);
-        }
-      } catch (err) {
-        if (!cancelled) {
-          setError(
-            normalizeProblemError(err, `/v1/deliveries/${deliveryId}`)
-          );
-        }
-      } finally {
-        if (!cancelled) {
-          setIsLoading(false);
-        }
-      }
-    }
-
-    void loadDetail();
-    return () => {
-      cancelled = true;
-    };
-  }, [open, deliveryId, kestrel, reloadNonce]);
+  const detail = detailQuery.data ?? null;
+  const isLoading = detailQuery.isLoading;
+  // A failed background poll must not replace an already-rendered delivery.
+  const error = detail ? null : detailQuery.problemError;
+  const isActing = replayDelivery.isPending || cancelDelivery.isPending;
 
   async function handleCopyId(id: string) {
     try {
@@ -204,50 +174,24 @@ export function DeliveryInspector({
     }
   }
 
-  async function handleReplay() {
+  function handleReplay() {
     if (!detail) return;
-    setIsActing(true);
-    try {
-      const res = await kestrel.deliveries.replay(detail.id);
-      toast.success("Delivery re-queued", {
-        description: `Job ${res.jobId} · budget ${res.attemptCount}/${res.maxAttempts}.`,
-      });
-      setReloadNonce((n) => n + 1);
-      onMutated?.();
-    } catch (err) {
-      const normalized = normalizeProblemError(
-        err,
-        `/v1/deliveries/${detail.id}/replay`
-      );
-      toast.error(normalized.problem.title, {
-        description: normalized.problem.detail,
-      });
-    } finally {
-      setIsActing(false);
-    }
+    replayDelivery.mutate(detail.id, {
+      onSuccess: (res) =>
+        toast.success("Delivery re-queued", {
+          description: `Job ${res.jobId} · budget ${res.attemptCount}/${res.maxAttempts}.`,
+        }),
+    });
   }
 
-  async function handleCancel() {
+  function handleCancel() {
     if (!detail) return;
-    setIsActing(true);
-    try {
-      await kestrel.deliveries.cancel(detail.id);
-      toast.success("Delivery canceled", {
-        description: "Removed uncompleted job from BullMQ queue.",
-      });
-      setReloadNonce((n) => n + 1);
-      onMutated?.();
-    } catch (err) {
-      const normalized = normalizeProblemError(
-        err,
-        `/v1/deliveries/${detail.id}/cancel`
-      );
-      toast.error(normalized.problem.title, {
-        description: normalized.problem.detail,
-      });
-    } finally {
-      setIsActing(false);
-    }
+    cancelDelivery.mutate(detail.id, {
+      onSuccess: () =>
+        toast.success("Delivery canceled", {
+          description: "Removed uncompleted job from BullMQ queue.",
+        }),
+    });
   }
 
   const canCancel =

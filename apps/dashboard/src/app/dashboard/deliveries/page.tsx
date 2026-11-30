@@ -1,6 +1,7 @@
 "use client";
 
 import * as React from "react";
+import { useQueryClient } from "@tanstack/react-query";
 import {
   Activity,
   Ban,
@@ -32,17 +33,21 @@ import {
 } from "@kestrelmq/ui/components/ui/table";
 import { cn } from "@kestrelmq/ui/lib/utils";
 import {
-  fetchWorkspaceIntegrations,
-  isNetworkUnreachableError,
-  normalizeProblemError,
-  type AnalyticsSummaryResponse,
   type AnalyticsWindow,
   type DeliveryListItem,
   type DeliveryStatus,
   type IntegrationItem,
-  type NormalizedProblemError,
 } from "@kestrelmq/api-client";
 import { useAuth } from "@/lib/auth-context";
+import {
+  useAnalyticsSummary,
+  useCancelDelivery,
+  useDeliveriesList,
+  useReplayDelivery,
+} from "@/lib/queries/deliveries";
+import { kestrelKeys, type DeliveryListFilters } from "@/lib/queries/keys";
+import { useKestrelScope } from "@/lib/queries/use-kestrel-scope";
+import { useIntegrationsQuery } from "@/lib/queries/workspace-data";
 
 const DELIVERY_STATUS_FILTERS: readonly ("ALL" | DeliveryStatus)[] = [
   "ALL",
@@ -56,6 +61,8 @@ const DELIVERY_STATUS_FILTERS: readonly ("ALL" | DeliveryStatus)[] = [
 ];
 
 const PAGE_LIMIT = 6;
+const EMPTY_DELIVERIES: DeliveryListItem[] = [];
+const EMPTY_INTEGRATIONS: IntegrationItem[] = [];
 
 function formatDeliveryLatency(item: DeliveryListItem): string {
   if (item.deliveredAt) {
@@ -77,13 +84,7 @@ function formatDeliveryLatency(item: DeliveryListItem): string {
 }
 
 export default function DeliveriesPage() {
-  const {
-    accessToken,
-    kestrel,
-    activeWorkspace,
-    isDemoMode,
-    enableDemoMode,
-  } = useAuth();
+  const { isDemoMode, enableDemoMode } = useAuth();
 
   const [windowRange, setWindowRange] = React.useState<AnalyticsWindow>("24h");
   const [statusFilter, setStatusFilter] = React.useState<
@@ -98,125 +99,61 @@ export default function DeliveriesPage() {
   >([undefined]);
   const currentCursor = cursorHistory[cursorHistory.length - 1];
 
-  const [integrations, setIntegrations] = React.useState<IntegrationItem[]>([]);
-  const [summary, setSummary] =
-    React.useState<AnalyticsSummaryResponse | null>(null);
-  const [deliveries, setDeliveries] = React.useState<DeliveryListItem[]>([]);
-  const [nextCursor, setNextCursor] = React.useState<string | null>(null);
-  const [hasMore, setHasMore] = React.useState<boolean>(false);
-
-  const [isLoadingData, setIsLoadingData] = React.useState(true);
-  const [actionId, setActionId] = React.useState<string | null>(null);
-  const [error, setError] = React.useState<NormalizedProblemError | null>(null);
-  const [reloadTick, setReloadTick] = React.useState(0);
-
   // Slide-out / bottom-sheet DeliveryInspector state
   const [inspectedDeliveryId, setInspectedDeliveryId] = React.useState<
     string | null
   >(null);
   const [inspectorOpen, setInspectorOpen] = React.useState(false);
 
-  const triggerReload = React.useCallback(() => {
-    setIsLoadingData(true);
-    setError(null);
-    setReloadTick((t) => t + 1);
-  }, []);
+  const filters: DeliveryListFilters = {
+    limit: PAGE_LIMIT,
+    cursor: currentCursor,
+    ...(statusFilter !== "ALL" ? { status: statusFilter } : {}),
+    ...(eventNameFilter.trim() ? { eventName: eventNameFilter.trim() } : {}),
+    ...(integrationIdFilter ? { integrationId: integrationIdFilter } : {}),
+  };
 
-  // Load integrations for the integrationId filter
+  const queryClient = useQueryClient();
+  const { workspaceId } = useKestrelScope();
+  const integrationsQuery = useIntegrationsQuery();
+  const summaryQuery = useAnalyticsSummary(windowRange);
+  const deliveriesQuery = useDeliveriesList(filters);
+  const replayDelivery = useReplayDelivery();
+  const cancelDelivery = useCancelDelivery();
+
+  const integrations = integrationsQuery.data ?? EMPTY_INTEGRATIONS;
+  const summary = summaryQuery.data ?? null;
+  const deliveries = deliveriesQuery.data?.data ?? EMPTY_DELIVERIES;
+  const nextCursor = deliveriesQuery.data?.nextCursor ?? null;
+  const hasMore = deliveriesQuery.data?.hasMore ?? false;
+
+  // Show the loading state on first load and on filter/page transitions, but
+  // not on background polling refetches.
+  const isLoadingData =
+    deliveriesQuery.isLoading ||
+    summaryQuery.isLoading ||
+    deliveriesQuery.isPlaceholderData;
+
+  const error = deliveriesQuery.problemError ?? summaryQuery.problemError;
+
   React.useEffect(() => {
-    if (!activeWorkspace) return;
-    let cancelled = false;
-    void fetchWorkspaceIntegrations(
-      accessToken,
-      activeWorkspace.id,
-      isDemoMode
-    ).then((items) => {
-      if (!cancelled) {
-        setIntegrations(items);
-      }
-    });
-    return () => {
-      cancelled = true;
-    };
-  }, [accessToken, activeWorkspace, isDemoMode]);
-
-  // Fetch analytics summary + cursor-paginated deliveries
-  React.useEffect(() => {
-    let cancelled = false;
-
-    async function fetchTelemetryAndDeliveries() {
-      if (!activeWorkspace) {
-        await Promise.resolve();
-        if (!cancelled) {
-          setIsLoadingData(false);
-        }
-        return;
-      }
-
-      try {
-        const [analyticsRes, deliveriesRes] = await Promise.all([
-          kestrel.analytics.summary(windowRange),
-          kestrel.deliveries.list({
-            limit: PAGE_LIMIT,
-            cursor: currentCursor,
-            ...(statusFilter !== "ALL" ? { status: statusFilter } : {}),
-            ...(eventNameFilter.trim()
-              ? { eventName: eventNameFilter.trim() }
-              : {}),
-            ...(integrationIdFilter
-              ? { integrationId: integrationIdFilter }
-              : {}),
-          }),
-        ]);
-
-        if (!cancelled) {
-          setSummary(analyticsRes);
-          setDeliveries([...deliveriesRes.data]);
-          setNextCursor(deliveriesRes.nextCursor);
-          setHasMore(deliveriesRes.hasMore);
-          setError(null);
-        }
-      } catch (err) {
-        if (cancelled) return;
-        if (!isDemoMode && isNetworkUnreachableError(err)) {
-          enableDemoMode("unreachable");
-          return;
-        }
-        setError(normalizeProblemError(err, "/v1/deliveries"));
-      } finally {
-        if (!cancelled) {
-          setIsLoadingData(false);
-        }
-      }
+    if (error?.isNetworkError && !isDemoMode) {
+      enableDemoMode("unreachable");
     }
-
-    void fetchTelemetryAndDeliveries();
-    return () => {
-      cancelled = true;
-    };
-  }, [
-    activeWorkspace,
-    kestrel,
-    windowRange,
-    currentCursor,
-    statusFilter,
-    eventNameFilter,
-    integrationIdFilter,
-    isDemoMode,
-    enableDemoMode,
-    reloadTick,
-  ]);
+  }, [error, isDemoMode, enableDemoMode]);
 
   // Refresh automatically when a test event is sent via SendTestEventDialog
   React.useEffect(() => {
     let followUpTimer: number | null = null;
+    const refresh = () =>
+      queryClient.invalidateQueries({
+        queryKey: kestrelKeys.deliveries.all(workspaceId, isDemoMode),
+      });
     const onSent = () => {
       setCursorHistory([undefined]);
-      triggerReload();
+      void refresh();
       // Re-fetch once BullMQ worker finishes async outbound delivery
-      followUpTimer = window.setTimeout(() => {
-        setReloadTick((t) => t + 1);
-      }, 900);
+      followUpTimer = window.setTimeout(() => void refresh(), 900);
     };
     window.addEventListener(KESTREL_EVENT_SENT_DOM_EVENT, onSent);
     return () => {
@@ -225,28 +162,24 @@ export default function DeliveriesPage() {
         window.clearTimeout(followUpTimer);
       }
     };
-  }, [triggerReload]);
+  }, [queryClient, workspaceId, isDemoMode]);
 
   function handleStatusChange(next: "ALL" | DeliveryStatus) {
-    setIsLoadingData(true);
     setStatusFilter(next);
     setCursorHistory([undefined]);
   }
 
   function handleEventSearchChange(val: string) {
-    setIsLoadingData(true);
     setEventNameFilter(val);
     setCursorHistory([undefined]);
   }
 
   function handleIntegrationChange(val: string) {
-    setIsLoadingData(true);
     setIntegrationIdFilter(val);
     setCursorHistory([undefined]);
   }
 
   function clearAllFilters() {
-    setIsLoadingData(true);
     setStatusFilter("ALL");
     setEventNameFilter("");
     setIntegrationIdFilter("");
@@ -255,13 +188,11 @@ export default function DeliveriesPage() {
 
   function handleNextPage() {
     if (!hasMore || !nextCursor) return;
-    setIsLoadingData(true);
     setCursorHistory((prev) => [...prev, nextCursor]);
   }
 
   function handlePreviousPage() {
     if (cursorHistory.length <= 1) return;
-    setIsLoadingData(true);
     setCursorHistory((prev) => prev.slice(0, -1));
   }
 
@@ -270,47 +201,28 @@ export default function DeliveriesPage() {
     setInspectorOpen(true);
   }
 
-  async function handleReplay(id: string) {
-    setActionId(id);
-    try {
-      const res = await kestrel.deliveries.replay(id);
-      toast.success("Delivery re-queued", {
-        description: `${id.slice(0, 12)}… reset to PENDING (${res.attemptCount}/${res.maxAttempts}).`,
-      });
-      triggerReload();
-    } catch (err) {
-      const normalized = normalizeProblemError(
-        err,
-        `/v1/deliveries/${id}/replay`
-      );
-      toast.error(normalized.problem.title, {
-        description: normalized.problem.detail,
-      });
-    } finally {
-      setActionId(null);
-    }
+  function handleReplay(id: string) {
+    replayDelivery.mutate(id, {
+      onSuccess: (res) =>
+        toast.success("Delivery re-queued", {
+          description: `${id.slice(0, 12)}… reset to PENDING (${res.attemptCount}/${res.maxAttempts}).`,
+        }),
+    });
   }
 
-  async function handleCancel(id: string) {
-    setActionId(id);
-    try {
-      await kestrel.deliveries.cancel(id);
-      toast.success("Delivery canceled", {
-        description: `${id.slice(0, 12)}… removed from BullMQ queue.`,
-      });
-      triggerReload();
-    } catch (err) {
-      const normalized = normalizeProblemError(
-        err,
-        `/v1/deliveries/${id}/cancel`
-      );
-      toast.error(normalized.problem.title, {
-        description: normalized.problem.detail,
-      });
-    } finally {
-      setActionId(null);
-    }
+  function handleCancel(id: string) {
+    cancelDelivery.mutate(id, {
+      onSuccess: () =>
+        toast.success("Delivery canceled", {
+          description: `${id.slice(0, 12)}… removed from BullMQ queue.`,
+        }),
+    });
   }
+
+  const actionId =
+    (replayDelivery.isPending && replayDelivery.variables) ||
+    (cancelDelivery.isPending && cancelDelivery.variables) ||
+    null;
 
   const hasActiveFilters =
     statusFilter !== "ALL" ||
@@ -342,10 +254,7 @@ export default function DeliveriesPage() {
             <button
               key={w}
               type="button"
-              onClick={() => {
-                setIsLoadingData(true);
-                setWindowRange(w);
-              }}
+              onClick={() => setWindowRange(w)}
               className={cn(
                 "rounded-[7px] px-3 py-1.5 font-mono text-[11.5px] transition-colors",
                 windowRange === w
@@ -840,7 +749,6 @@ export default function DeliveriesPage() {
         deliveryId={inspectedDeliveryId}
         open={inspectorOpen}
         onOpenChange={setInspectorOpen}
-        onMutated={triggerReload}
       />
     </div>
   );

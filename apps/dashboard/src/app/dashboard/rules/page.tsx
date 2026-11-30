@@ -32,25 +32,28 @@ import { Switch } from "@kestrelmq/ui/components/ui/switch";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@kestrelmq/ui/components/ui/tabs";
 import { cn } from "@kestrelmq/ui/lib/utils";
 import {
-  createWorkspaceIntegration,
-  createWorkspaceRule,
-  createWorkspaceTemplate,
-  deleteWorkspaceIntegration,
-  deleteWorkspaceRule,
-  fetchWorkspaceIntegrations,
-  fetchWorkspaceRules,
-  fetchWorkspaceTemplates,
-  normalizeProblemError,
-  testWorkspaceIntegration,
-  updateWorkspaceRule,
   type CreateIntegrationInput,
   type IntegrationItem,
-  type NormalizedProblemError,
   type RoutingRuleItem,
   type TemplateItem,
-  type TestIntegrationResponse,
 } from "@kestrelmq/api-client";
 import { useAuth } from "@/lib/auth-context";
+import {
+  useCreateIntegration,
+  useCreateRule,
+  useCreateTemplate,
+  useDeleteIntegration,
+  useDeleteRule,
+  useIntegrationsQuery,
+  useRulesQuery,
+  useTemplatesQuery,
+  useTestIntegration,
+  useUpdateRule,
+} from "@/lib/queries/workspace-data";
+
+const EMPTY_RULES: RoutingRuleItem[] = [];
+const EMPTY_INTEGRATIONS: IntegrationItem[] = [];
+const EMPTY_TEMPLATES: TemplateItem[] = [];
 
 type ProviderChoice = "CUSTOM_WEBHOOK" | "MAILGUN" | "TELEGRAM_BOT";
 
@@ -63,14 +66,51 @@ const WILDCARD_PRESETS = [
 ] as const;
 
 export default function RoutingRulesAndIntegrationsPage() {
-  const { accessToken, activeWorkspace, isDemoMode, user } = useAuth();
+  const { activeWorkspace, user } = useAuth();
 
   const [activeTab, setActiveTab] = React.useState<string>("rules");
-  const [rules, setRules] = React.useState<RoutingRuleItem[]>([]);
-  const [integrations, setIntegrations] = React.useState<IntegrationItem[]>([]);
-  const [templates, setTemplates] = React.useState<TemplateItem[]>([]);
-  const [isLoading, setIsLoading] = React.useState(true);
-  const [reloadTick, setReloadTick] = React.useState(0);
+  const rulesQuery = useRulesQuery();
+  const integrationsQuery = useIntegrationsQuery();
+  const templatesQuery = useTemplatesQuery();
+  const rules = rulesQuery.data ?? EMPTY_RULES;
+  const integrations = integrationsQuery.data ?? EMPTY_INTEGRATIONS;
+  const templates = templatesQuery.data ?? EMPTY_TEMPLATES;
+  const isLoading =
+    rulesQuery.isLoading ||
+    integrationsQuery.isLoading ||
+    templatesQuery.isLoading;
+  const loadError =
+    rulesQuery.problemError ??
+    integrationsQuery.problemError ??
+    templatesQuery.problemError;
+
+  const createTemplate = useCreateTemplate();
+  const createRule = useCreateRule();
+  const updateRule = useUpdateRule();
+  const deleteRule = useDeleteRule();
+  const createIntegration = useCreateIntegration();
+  const testIntegration = useTestIntegration();
+  const deleteIntegration = useDeleteIntegration();
+
+  React.useEffect(() => {
+    if (!loadError) return;
+    toast.error(loadError.problem.title, {
+      description: loadError.problem.detail,
+    });
+  }, [loadError]);
+
+  const isSavingRule = createTemplate.isPending || createRule.isPending;
+  const ruleFormError = createRule.problemError ?? createTemplate.problemError;
+  const isSavingInt = createIntegration.isPending;
+  const intFormError = createIntegration.problemError;
+  const testResult = testIntegration.data ?? null;
+  const testError = testIntegration.problemError;
+  const busyRuleId =
+    (updateRule.isPending && updateRule.variables?.ruleId) ||
+    (deleteRule.isPending && deleteRule.variables) ||
+    null;
+  const busyIntegrationId =
+    (deleteIntegration.isPending && deleteIntegration.variables) || null;
 
   // Create Rule Dialog state
   const [ruleDialogOpen, setRuleDialogOpen] = React.useState(false);
@@ -85,9 +125,6 @@ export default function RoutingRulesAndIntegrationsPage() {
   const [newTplBody, setNewTplBody] = React.useState(
     "Order {{orderId}} settled for ${{amount}} {{currency}}"
   );
-  const [isSavingRule, setIsSavingRule] = React.useState(false);
-  const [ruleFormError, setRuleFormError] =
-    React.useState<NormalizedProblemError | null>(null);
 
   // Add Integration Dialog state
   const [intDialogOpen, setIntDialogOpen] = React.useState(false);
@@ -110,74 +147,15 @@ export default function RoutingRulesAndIntegrationsPage() {
   const [tgBotToken, setTgBotToken] = React.useState("");
   const [tgDefaultChatId, setTgDefaultChatId] = React.useState("");
   const [tgBaseUrl, setTgBaseUrl] = React.useState("");
-  const [isSavingInt, setIsSavingInt] = React.useState(false);
-  const [intFormError, setIntFormError] =
-    React.useState<NormalizedProblemError | null>(null);
 
   // Test Connection Dialog state
   const [testDialogInt, setTestDialogInt] =
     React.useState<IntegrationItem | null>(null);
   const [testTarget, setTestTarget] = React.useState("");
-  const [isTestingInt, setIsTestingInt] = React.useState(false);
-  const [testResult, setTestResult] =
-    React.useState<TestIntegrationResponse | null>(null);
-  const [testError, setTestError] =
-    React.useState<NormalizedProblemError | null>(null);
-
-  const [busyItemId, setBusyItemId] = React.useState<string | null>(null);
-
-  const triggerReload = React.useCallback(() => {
-    setIsLoading(true);
-    setReloadTick((t) => t + 1);
-  }, []);
-
-  React.useEffect(() => {
-    if (!activeWorkspace) return;
-    let cancelled = false;
-
-    async function loadAll() {
-      try {
-        const [loadedRules, loadedIntegrations, loadedTemplates] =
-          await Promise.all([
-            fetchWorkspaceRules(accessToken, activeWorkspace!.id, isDemoMode),
-            fetchWorkspaceIntegrations(
-              accessToken,
-              activeWorkspace!.id,
-              isDemoMode
-            ),
-            fetchWorkspaceTemplates(
-              accessToken,
-              activeWorkspace!.id,
-              isDemoMode
-            ),
-          ]);
-        if (!cancelled) {
-          setRules(loadedRules);
-          setIntegrations(loadedIntegrations);
-          setTemplates(loadedTemplates);
-        }
-      } catch (err) {
-        if (!cancelled) {
-          const normalized = normalizeProblemError(err, "/v1/rules");
-          toast.error(normalized.problem.title, {
-            description: normalized.problem.detail,
-          });
-        }
-      } finally {
-        if (!cancelled) {
-          setIsLoading(false);
-        }
-      }
-    }
-
-    void loadAll();
-    return () => {
-      cancelled = true;
-    };
-  }, [accessToken, activeWorkspace, isDemoMode, reloadTick]);
 
   function openCreateRuleDialog() {
-    setRuleFormError(null);
+    createRule.reset();
+    createTemplate.reset();
     setRuleEventName("order.*");
     setRuleIntegrationId(integrations[0]?.id ?? "");
     setRuleTargetOverride("");
@@ -188,7 +166,7 @@ export default function RoutingRulesAndIntegrationsPage() {
   }
 
   function openAddIntegrationDialog(preset: ProviderChoice = "CUSTOM_WEBHOOK") {
-    setIntFormError(null);
+    createIntegration.reset();
     setIntProvider(preset);
     setIntName("");
     setWhUrl("");
@@ -207,17 +185,17 @@ export default function RoutingRulesAndIntegrationsPage() {
 
   function openTestConnectionModal(intg: IntegrationItem) {
     setTestDialogInt(intg);
-    setTestResult(null);
-    setTestError(null);
+    testIntegration.reset();
     setTestTarget(
       intg.provider === "MAILGUN" ? user?.email || "ops@acme.io" : ""
     );
   }
 
-  async function handleCreateRuleSubmit(e: React.FormEvent<HTMLFormElement>) {
+  function handleCreateRuleSubmit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
     if (!activeWorkspace) return;
-    setRuleFormError(null);
+    createRule.reset();
+    createTemplate.reset();
 
     if (!ruleEventName.trim()) {
       toast.error("Event pattern is required");
@@ -228,121 +206,67 @@ export default function RoutingRulesAndIntegrationsPage() {
       return;
     }
 
-    setIsSavingRule(true);
-    try {
-      let resolvedTemplateId: string | null =
-        ruleTemplateId === "__byot__" ? null : ruleTemplateId;
-
-      if (showNewTemplateForm) {
-        if (!newTplName.trim() || !newTplBody.trim()) {
-          toast.error("Template name and Handlebars body are required");
-          setIsSavingRule(false);
-          return;
-        }
-        const createdTpl = await createWorkspaceTemplate(
-          accessToken,
-          activeWorkspace.id,
-          {
-            name: newTplName.trim(),
-            subjectTemplate: newTplSubject.trim() || undefined,
-            bodyTemplate: newTplBody,
-          },
-          isDemoMode
-        );
-        resolvedTemplateId = createdTpl.id;
-      }
-
-      const created = await createWorkspaceRule(
-        accessToken,
-        activeWorkspace.id,
+    const submitRule = (templateId: string | null) =>
+      createRule.mutate(
         {
           eventName: ruleEventName.trim(),
           integrationId: ruleIntegrationId,
-          templateId: resolvedTemplateId,
+          templateId,
           targetOverride: ruleTargetOverride.trim() || null,
           isActive: ruleIsActive,
         },
-        isDemoMode
+        {
+          onSuccess: (created) => {
+            toast.success("Routing rule created", {
+              description: `Pattern ${created.eventName} is now active.`,
+            });
+            setRuleDialogOpen(false);
+          },
+        }
       );
 
-      toast.success("Routing rule created", {
-        description: `Pattern ${created.eventName} is now active.`,
-      });
-      setRuleDialogOpen(false);
-      triggerReload();
-    } catch (err) {
-      const normalized = normalizeProblemError(err, "/v1/rules");
-      setRuleFormError(normalized);
-      toast.error(normalized.problem.title, {
-        description: normalized.problem.detail,
-      });
-    } finally {
-      setIsSavingRule(false);
+    if (!showNewTemplateForm) {
+      submitRule(ruleTemplateId === "__byot__" ? null : ruleTemplateId);
+      return;
     }
+    if (!newTplName.trim() || !newTplBody.trim()) {
+      toast.error("Template name and Handlebars body are required");
+      return;
+    }
+    createTemplate.mutate(
+      {
+        name: newTplName.trim(),
+        subjectTemplate: newTplSubject.trim() || undefined,
+        bodyTemplate: newTplBody,
+      },
+      { onSuccess: (tpl) => submitRule(tpl.id) }
+    );
   }
 
-  async function handleToggleRuleActive(
-    rule: RoutingRuleItem,
-    nextActive: boolean
-  ) {
-    if (!activeWorkspace) return;
-    setBusyItemId(rule.id);
-    try {
-      await updateWorkspaceRule(
-        accessToken,
-        activeWorkspace.id,
-        rule.id,
-        { isActive: nextActive },
-        isDemoMode
-      );
-      setRules((prev) =>
-        prev.map((r) =>
-          r.id === rule.id ? { ...r, isActive: nextActive } : r
-        )
-      );
-      toast.success(
-        nextActive
-          ? `Rule ${rule.eventName} enabled`
-          : `Rule ${rule.eventName} paused`
-      );
-    } catch (err) {
-      const normalized = normalizeProblemError(err, `/v1/rules/${rule.id}`);
-      toast.error(normalized.problem.title, {
-        description: normalized.problem.detail,
-      });
-    } finally {
-      setBusyItemId(null);
-    }
+  function handleToggleRuleActive(rule: RoutingRuleItem, nextActive: boolean) {
+    updateRule.mutate(
+      { ruleId: rule.id, patch: { isActive: nextActive } },
+      {
+        onSuccess: () =>
+          toast.success(
+            nextActive
+              ? `Rule ${rule.eventName} enabled`
+              : `Rule ${rule.eventName} paused`
+          ),
+      }
+    );
   }
 
-  async function handleDeleteRule(rule: RoutingRuleItem) {
-    if (!activeWorkspace) return;
-    setBusyItemId(rule.id);
-    try {
-      await deleteWorkspaceRule(
-        accessToken,
-        activeWorkspace.id,
-        rule.id,
-        isDemoMode
-      );
-      setRules((prev) => prev.filter((r) => r.id !== rule.id));
-      toast.success(`Deleted rule ${rule.eventName}`);
-    } catch (err) {
-      const normalized = normalizeProblemError(err, `/v1/rules/${rule.id}`);
-      toast.error(normalized.problem.title, {
-        description: normalized.problem.detail,
-      });
-    } finally {
-      setBusyItemId(null);
-    }
+  function handleDeleteRule(rule: RoutingRuleItem) {
+    deleteRule.mutate(rule.id, {
+      onSuccess: () => toast.success(`Deleted rule ${rule.eventName}`),
+    });
   }
 
-  async function handleCreateIntegrationSubmit(
-    e: React.FormEvent<HTMLFormElement>
-  ) {
+  function handleCreateIntegrationSubmit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
     if (!activeWorkspace) return;
-    setIntFormError(null);
+    createIntegration.reset();
 
     if (!intName.trim()) {
       toast.error("Integration name is required");
@@ -416,97 +340,42 @@ export default function RoutingRulesAndIntegrationsPage() {
       };
     }
 
-    setIsSavingInt(true);
-    try {
-      const created = await createWorkspaceIntegration(
-        accessToken,
-        activeWorkspace.id,
-        payload,
-        isDemoMode
-      );
-      toast.success(`Connected ${created.name}`, {
-        description: "Credentials sealed with AES-256-GCM.",
-      });
-      setIntDialogOpen(false);
-      triggerReload();
-    } catch (err) {
-      const normalized = normalizeProblemError(err, "/v1/integrations");
-      setIntFormError(normalized);
-      toast.error(normalized.problem.title, {
-        description: normalized.problem.detail,
-      });
-    } finally {
-      setIsSavingInt(false);
-    }
+    createIntegration.mutate(payload, {
+      onSuccess: (created) => {
+        toast.success(`Connected ${created.name}`, {
+          description: "Credentials sealed with AES-256-GCM.",
+        });
+        setIntDialogOpen(false);
+      },
+    });
   }
 
-  async function handleRunTestPing(e: React.FormEvent<HTMLFormElement>) {
+  function handleRunTestPing(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
-    if (!activeWorkspace || !testDialogInt) return;
-    setTestResult(null);
-    setTestError(null);
-    setIsTestingInt(true);
-
-    try {
-      const res = await testWorkspaceIntegration(
-        accessToken,
-        activeWorkspace.id,
-        testDialogInt.id,
-        testTarget.trim() || undefined,
-        isDemoMode
-      );
-      setTestResult(res);
-      toast.success("Connectivity check passed", {
-        description: `${res.provider} responded HTTP ${res.statusCode} in ${res.durationMs}ms.`,
-      });
-    } catch (err) {
-      const normalized = normalizeProblemError(
-        err,
-        `/v1/integrations/${testDialogInt.id}/test`
-      );
-      setTestError(normalized);
-      toast.error(normalized.problem.title, {
-        description: normalized.problem.detail,
-      });
-    } finally {
-      setIsTestingInt(false);
-    }
+    if (!testDialogInt) return;
+    testIntegration.mutate(
+      {
+        integrationId: testDialogInt.id,
+        target: testTarget.trim() || undefined,
+      },
+      {
+        onSuccess: (res) =>
+          toast.success("Connectivity check passed", {
+            description: `${res.provider} responded HTTP ${res.statusCode} in ${res.durationMs}ms.`,
+          }),
+      }
+    );
   }
 
-  async function handleDeleteIntegration(intg: IntegrationItem) {
-    if (!activeWorkspace) return;
-    setBusyItemId(intg.id);
-    try {
-      await deleteWorkspaceIntegration(
-        accessToken,
-        activeWorkspace.id,
-        intg.id,
-        isDemoMode
-      );
-      toast.success(`Removed integration "${intg.name}"`);
-      triggerReload();
-    } catch (err) {
-      const normalized = normalizeProblemError(
-        err,
-        `/v1/integrations/${intg.id}`
-      );
-      toast.error(normalized.problem.title, {
-        description: normalized.problem.detail,
-      });
-    } finally {
-      setBusyItemId(null);
-    }
+  function handleDeleteIntegration(intg: IntegrationItem) {
+    deleteIntegration.mutate(intg.id, {
+      onSuccess: () => toast.success(`Removed integration "${intg.name}"`),
+    });
   }
 
-  const integrationById = React.useMemo(
-    () => new Map(integrations.map((i) => [i.id, i])),
-    [integrations]
-  );
+  const integrationById = new Map(integrations.map((i) => [i.id, i]));
 
-  const templateById = React.useMemo(
-    () => new Map(templates.map((t) => [t.id, t])),
-    [templates]
-  );
+  const templateById = new Map(templates.map((t) => [t.id, t]));
 
   return (
     <div className="flex flex-col gap-5">
@@ -662,14 +531,14 @@ export default function RoutingRulesAndIntegrationsPage() {
                         size="sm"
                         aria-label={`Toggle rule ${rule.eventName}`}
                         checked={rule.isActive}
-                        disabled={busyItemId === rule.id}
+                        disabled={busyRuleId === rule.id}
                         onCheckedChange={(checked) =>
                           void handleToggleRuleActive(rule, checked)
                         }
                       />
                       <button
                         type="button"
-                        disabled={busyItemId === rule.id}
+                        disabled={busyRuleId === rule.id}
                         onClick={() => void handleDeleteRule(rule)}
                         aria-label={`Delete rule ${rule.eventName}`}
                         className="inline-flex size-8 items-center justify-center rounded-[7px] border border-[#242429] bg-[#18181B] text-text-muted transition-colors hover:border-state-error-border hover:text-dot-err disabled:opacity-40"
@@ -756,7 +625,7 @@ export default function RoutingRulesAndIntegrationsPage() {
 
                       <button
                         type="button"
-                        disabled={busyItemId === intg.id}
+                        disabled={busyIntegrationId === intg.id}
                         onClick={() => void handleDeleteIntegration(intg)}
                         aria-label={`Delete integration ${intg.name}`}
                         className="inline-flex size-8 items-center justify-center rounded-[7px] border border-[#242429] bg-[#18181B] text-text-muted transition-colors hover:border-state-error-border hover:text-dot-err disabled:opacity-40"
@@ -1535,10 +1404,10 @@ export default function RoutingRulesAndIntegrationsPage() {
               </DialogClose>
               <button
                 type="submit"
-                disabled={isTestingInt}
+                disabled={testIntegration.isPending}
                 className="inline-flex h-9 items-center gap-2 rounded-[8px] bg-accent-primary px-4 font-sans text-[12.5px] font-semibold text-[#09090B] hover:bg-accent-primary-hover disabled:opacity-50"
               >
-                {isTestingInt ? (
+                {testIntegration.isPending ? (
                   <>
                     <Loader2 className="size-3.5 animate-spin" />
                     <span>Pinging…</span>
