@@ -1,0 +1,203 @@
+@import "tailwindcss";
+@import "tw-animate-css";
+@import "shadcn/tailwind.css";
+
+@source "../**/*.{ts,tsx}";
+
+@custom-variant dark (&:is(.dark *));
+
+@theme inline {
+  /* Core shadcn/ui semantic mappings */
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --font-sans: var(--font-geist-sans), ui-sans-serif, system-ui, sans-serif;
+  --font-mono: var(--font-jetbrains-mono), ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  --font-mono--font-feature-settings: "tnum" 1, "liga" 0, "calt" 0;
+  --font-heading: var(--font-geist-sans), ui-sans-serif, system-ui, sans-serif;
+
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-destructive-foreground: var(--destructive-foreground);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+
+  --color-sidebar: var(--sidebar);
+  --color-sidebar-foreground: var(--sidebar-foreground);
+  --color-sidebar-primary: var(--sidebar-primary);
+  --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
+  --color-sidebar-accent: var(--sidebar-accent);
+  --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
+  --color-sidebar-border: var(--sidebar-border);
+  --color-sidebar-ring: var(--sidebar-ring);
+
+  --color-chart-1: var(--chart-1);
+  --color-chart-2: var(--chart-2);
+  --color-chart-3: var(--chart-3);
+  --color-chart-4: var(--chart-4);
+  --color-chart-5: var(--chart-5);
+
+  /* KestrelMQ surface & hierarchy tokens */
+  --color-bg-base: var(--bg-base);
+  --color-bg-elevated: var(--bg-elevated);
+  --color-bg-card: var(--bg-card);
+  --color-bg-hover: var(--bg-hover);
+  --color-border-subtle: var(--border-subtle);
+
+  /* KestrelMQ text hierarchy tokens */
+  --color-text-primary: var(--text-primary);
+  --color-text-secondary: var(--text-secondary);
+  --color-text-muted: var(--text-muted);
+
+  /* KestrelMQ brand & agent accents */
+  --color-accent-primary: var(--accent-primary);
+  --color-accent-primary-hover: var(--accent-primary-hover);
+  --color-accent-agent: var(--accent-agent);
+  --color-accent-agent-bg: var(--accent-agent-bg);
+  --color-accent-agent-border: var(--accent-agent-border);
+
+  /* KestrelMQ semantic delivery & system status tokens */
+  --color-state-success: var(--state-success);
+  --color-state-success-bg: var(--state-success-bg);
+  --color-state-success-border: var(--state-success-border);
+  --color-state-warn: var(--state-warn);
+  --color-state-warn-bg: var(--state-warn-bg);
+  --color-state-warn-border: var(--state-warn-border);
+  --color-state-error: var(--state-error);
+  --color-state-error-bg: var(--state-error-bg);
+  --color-state-error-border: var(--state-error-border);
+  --color-state-neutral: var(--state-neutral);
+  --color-state-neutral-bg: var(--state-neutral-bg);
+  --color-state-neutral-border: var(--state-neutral-border);
+
+  --color-dot-ok: var(--dot-ok);
+  --color-dot-err: var(--dot-err);
+  --color-dot-idle: var(--dot-idle);
+
+  --radius-sm: calc(var(--radius) * 0.75);
+  --radius-md: var(--radius);
+  --radius-lg: calc(var(--radius) * 1.25);
+  --radius-xl: calc(var(--radius) * 1.5);
+  --radius-2xl: calc(var(--radius) * 2);
+  --radius-3xl: calc(var(--radius) * 2.5);
+  --radius-4xl: calc(var(--radius) * 3);
+}
+
+:root,
+.dark {
+  color-scheme: dark;
+
+  /* KestrelMQ Design System Tokens (dark-only operational palette) */
+  --bg-base: #09090b;
+  --bg-elevated: #111114;
+  --bg-card: #101012;
+  --bg-hover: #18181b;
+  --border: #27272a;
+  --border-subtle: #242429;
+  --ring: #3f3f46;
+
+  --accent-primary: #f59e0b;
+  --accent-primary-hover: #d97706;
+  --accent-agent: #38bdf8;
+  --accent-agent-bg: rgba(12, 74, 110, 0.3);
+  --accent-agent-border: rgba(56, 189, 248, 0.35);
+
+  --text-primary: #fafafa;
+  --text-secondary: #a1a1aa;
+  --text-muted: #71717a;
+
+  --state-success: #10b981;
+  --state-success-bg: rgba(6, 78, 59, 0.3);
+  --state-success-border: rgba(16, 185, 129, 0.35);
+
+  --state-warn: #f59e0b;
+  --state-warn-bg: rgba(120, 53, 15, 0.3);
+  --state-warn-border: rgba(245, 158, 11, 0.35);
+
+  --state-error: #f43f5e;
+  --state-error-bg: rgba(136, 19, 55, 0.3);
+  --state-error-border: rgba(244, 63, 94, 0.35);
+
+  --state-neutral: #71717a;
+  --state-neutral-bg: rgba(39, 39, 42, 0.5);
+  --state-neutral-border: rgba(113, 113, 122, 0.35);
+
+  --dot-ok: #34d399;
+  --dot-err: #fb7185;
+  --dot-idle: #71717a;
+
+  /* Mapped shadcn/ui tokens */
+  --background: var(--bg-base);
+  --foreground: var(--text-primary);
+  --card: var(--bg-card);
+  --card-foreground: var(--text-primary);
+  --popover: var(--bg-elevated);
+  --popover-foreground: var(--text-primary);
+  --primary: var(--accent-primary);
+  --primary-foreground: #09090b;
+  --secondary: var(--bg-hover);
+  --secondary-foreground: var(--text-primary);
+  --muted: var(--bg-hover);
+  --muted-foreground: var(--text-muted);
+  --accent: var(--bg-hover);
+  --accent-foreground: var(--text-primary);
+  --destructive: var(--state-error);
+  --destructive-foreground: var(--text-primary);
+  --input: #27272a;
+  --radius: 0.5rem;
+
+  /* Charts */
+  --chart-1: #f59e0b;
+  --chart-2: #38bdf8;
+  --chart-3: #10b981;
+  --chart-4: #f43f5e;
+  --chart-5: #71717a;
+
+  /* Sidebar */
+  --sidebar: var(--bg-elevated);
+  --sidebar-foreground: var(--text-primary);
+  --sidebar-primary: var(--accent-primary);
+  --sidebar-primary-foreground: #09090b;
+  --sidebar-accent: var(--bg-hover);
+  --sidebar-accent-foreground: var(--text-primary);
+  --sidebar-border: var(--border-subtle);
+  --sidebar-ring: var(--ring);
+}
+
+@layer base {
+  * {
+    @apply border-border outline-ring/50;
+  }
+
+  html {
+    @apply font-sans antialiased;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+  }
+
+  body {
+    @apply bg-background text-foreground;
+  }
+
+  code,
+  pre,
+  kbd,
+  samp,
+  .font-mono {
+    font-family: var(--font-jetbrains-mono), ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    font-variant-numeric: tabular-nums;
+    font-variant-ligatures: none;
+    font-feature-settings: "tnum" 1, "liga" 0, "calt" 0;
+  }
+}

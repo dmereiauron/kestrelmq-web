@@ -1,0 +1,20 @@
+{
+  "name": "@kestrelmq/api-client",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "typecheck": "tsc --noEmit"
+  },
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "dependencies": {
+    "@kestrelmq/sdk": "^0.1.0"
+  },
+  "devDependencies": {
+    "@kestrelmq/config": "*",
+    "@types/node": "^20",
+    "typescript": "^5"
+  }
+}
