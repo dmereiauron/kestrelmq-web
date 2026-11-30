@@ -7,6 +7,7 @@ import {
   ArrowRight,
   BookOpen,
   Bot,
+  Newspaper,
   ChevronRight,
   CreditCard,
   Layers,
@@ -74,6 +75,11 @@ const NAV_ITEMS: NavItem[] = [
     label: "Docs",
     href: "/docs",
     icon: BookOpen,
+  },
+  {
+    label: "Blog",
+    href: "/blog",
+    icon: Newspaper,
   },
 ];
 
@@ -177,8 +183,8 @@ export function MobileNavDrawer() {
           {NAV_ITEMS.map((item) => {
             const Icon = item.icon;
             const isActive =
-              item.href === "/docs" &&
-              (pathname === "/docs" || pathname?.startsWith("/docs/"));
+              (item.href === "/docs" || item.href === "/blog") &&
+              (pathname === item.href || pathname?.startsWith(`${item.href}/`));
 
             return (
               <Link
@@ -314,8 +320,8 @@ export function Navbar() {
         >
           {NAV_ITEMS.map((item) => {
             const isActive =
-              item.href === "/docs" &&
-              (pathname === "/docs" || pathname?.startsWith("/docs/"));
+              (item.href === "/docs" || item.href === "/blog") &&
+              (pathname === item.href || pathname?.startsWith(`${item.href}/`));
 
             return (
               <Link

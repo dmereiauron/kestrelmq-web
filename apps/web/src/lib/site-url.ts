@@ -5,3 +5,8 @@ export const PUBLIC_SITE_URL = (
 ).replace(/\/+$/, "");
 
 export const NPM_SDK_URL = "https://www.npmjs.com/package/@kestrelmq/sdk";
+
+/** Canonical public origin without a trailing slash. */
+export function getSiteUrl(): string {
+  return PUBLIC_SITE_URL;
+}

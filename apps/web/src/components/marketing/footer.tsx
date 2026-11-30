@@ -28,6 +28,7 @@ const FOOTER_COLUMNS: FooterColumn[] = [
     title: "Developers",
     links: [
       { label: "Documentation", href: "/docs" },
+      { label: "Blog", href: "/blog" },
       { label: "@kestrelmq/sdk", href: "/docs" },
       { label: "MCP Server", href: "/#mcp" },
     ],

@@ -1,0 +1,86 @@
+---
+title: "KestrelMQ vs Svix vs Hookdeck: Self-Hosted Open-Source Webhook Infrastructure in 2026"
+description: An even-handed comparison of KestrelMQ, Svix, and Hookdeck — licensing, hosting model, delivery features, and when each is the right choice for sending or receiving webhooks.
+date: "2026-11-28"
+author: KestrelMQ Engineering
+tags: [comparison, self-hosted, open-source]
+faq:
+  - question: Is KestrelMQ a replacement for Svix?
+    answer: They overlap on outbound webhook delivery with retries and signatures. Svix is a mature product built around sending webhooks to your customers, with a hosted offering and an open-source server. KestrelMQ is MIT-licensed and self-hosted, and also covers multi-channel notification routing and an MCP server. Choose based on whether you need a managed service or full control.
+  - question: Is Hookdeck self-hostable?
+    answer: Hookdeck is primarily a managed cloud service focused on receiving, queueing and routing inbound webhooks. Check its current documentation for self-hosting options, as offerings change.
+  - question: Which is cheapest at high volume?
+    answer: Self-hosting trades per-event fees for infrastructure and operations cost. At high, steady volume this is often cheaper, but you must account for engineering time, monitoring and on-call.
+  - question: Do I need to pick only one?
+    answer: No. Some teams use a managed service for inbound ingestion and a self-hosted system for outbound delivery. The tools are not mutually exclusive.
+---
+
+Webhook infrastructure is a category where "build it yourself" quietly turns into a multi-quarter project: retries, signatures, replay, observability, tenant isolation. Three options come up often — **KestrelMQ**, **Svix**, and **Hookdeck**. The author maintains KestrelMQ, so this comparison tries to be explicit about where the others are stronger.
+
+<Callout type="warn" title="Verify before you decide">
+  Pricing, limits, and features change. The table reflects our understanding at publication time; confirm against each vendor's current documentation.
+</Callout>
+
+## What each tool is for
+
+- **KestrelMQ** — MIT-licensed, self-hosted notification orchestration and webhook delivery. Events are ingested, routed by rules, and delivered to webhooks, email, and Telegram, with an MCP server for agents. You run PostgreSQL, Redis, an API and a worker.
+- **Svix** — webhooks-as-a-service focused on *sending* webhooks to your customers: endpoint management, a consumer-facing portal, signing and retries. Offered as a managed cloud and as an open-source server.
+- **Hookdeck** — an event gateway focused on *receiving* and reliably processing inbound webhooks, with queueing, rate limiting, filtering and replay, delivered primarily as a managed cloud service.
+
+## Comparison
+
+| Dimension | KestrelMQ | Svix | Hookdeck |
+| --- | --- | --- | --- |
+| Primary use case | Outbound events and notifications you operate | Outbound webhooks to your customers | Inbound webhook ingestion and routing |
+| License / source | MIT, open source | Open-source server plus managed cloud | Managed service (check for OSS components) |
+| Hosting | Self-hosted (Docker Compose) | Managed or self-hosted | Managed cloud |
+| Data location | Your infrastructure | Yours if self-hosted, otherwise vendor | Vendor cloud |
+| Retries and backoff | Yes — 5 attempts, 10s to 30m with jitter | Yes — configurable schedule | Yes — configurable |
+| Signatures | HMAC-signed outbound webhooks | Standard Webhooks signatures | Verification for inbound sources |
+| Replay / DLQ | Replay endpoint and `deliveries-dlq` | Message replay | Replay and issue tracking |
+| Multi-channel (email, Telegram) | Yes | Not the focus | Not the focus |
+| Agent integration | Built-in MCP server (6 tools) | Check current docs | Check current docs |
+| Customer-facing portal | No | Yes | No |
+| Ops burden | You run it | Low on cloud, yours if self-hosted | Low |
+
+## Self-hosted MIT vs managed cloud: the trade-offs
+
+**Reasons to self-host (KestrelMQ's model):**
+
+- **Data control.** Payloads and credentials stay in your network. Credentials are encrypted at rest with AES-256-GCM using your key.
+- **No per-event pricing.** Cost is infrastructure plus operations.
+- **No lock-in.** MIT license, standard PostgreSQL and Redis, and a plain REST API.
+- **Customization.** You can read and patch the delivery pipeline.
+
+**Reasons to prefer managed cloud (Svix, Hookdeck):**
+
+- **No on-call for the pipeline.** Someone else owns uptime and scaling.
+- **Product maturity.** Consumer portals, deep dashboards, and years of edge-case fixes.
+- **Faster start.** An API key instead of an infrastructure project.
+- **Compliance paperwork.** Vendors may already hold certifications you would otherwise need to obtain.
+
+## Which should you choose?
+
+- You need to **give your customers** a webhook feature with a polished portal and want minimal ops → **Svix**.
+- You are **receiving** high-volume third-party webhooks and need buffering, filtering and replay → **Hookdeck**.
+- You want to **own the stack**, deliver to several channels, and let AI agents operate it → **KestrelMQ**.
+
+If you pick KestrelMQ, understand the guarantees first: [how at-least-once delivery works](/blog/at-least-once-webhook-delivery-postgres-bullmq) and [how outbound requests are protected from SSRF](/blog/preventing-ssrf-dns-rebinding-webhook-workers). Then boot it with the [Docker quickstart](/docs/getting-started/docker-quickstart).
+
+## FAQ
+
+### Is KestrelMQ a replacement for Svix?
+
+They overlap on outbound delivery. Svix is more mature and customer-portal oriented; KestrelMQ is self-hosted under MIT and adds multi-channel routing and MCP.
+
+### Is Hookdeck self-hostable?
+
+It is primarily a managed service; verify current options in its docs.
+
+### Which is cheapest at high volume?
+
+Self-hosting usually wins on marginal cost at steady high volume, but you pay in operations.
+
+### Can I combine them?
+
+Yes. Inbound and outbound are different problems, and mixing tools is common.

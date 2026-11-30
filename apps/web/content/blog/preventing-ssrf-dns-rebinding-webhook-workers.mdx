@@ -1,0 +1,177 @@
+---
+title: Preventing SSRF and DNS Rebinding in Outbound Webhook Workers
+description: Why validating a webhook URL at save time isn't enough, and how IPv4/IPv6 CIDR filtering plus socket-level IP pinning closes SSRF and DNS rebinding holes in delivery workers.
+date: "2026-11-27"
+author: KestrelMQ Engineering
+tags: [security, ssrf, networking]
+faq:
+  - question: What is SSRF in the context of webhooks?
+    answer: Server-side request forgery. A user supplies a webhook URL, and your worker makes the request from inside your network. If the URL points at 127.0.0.1, a private range, or a cloud metadata address such as 169.254.169.254, the worker can be tricked into reaching internal services.
+  - question: What is DNS rebinding?
+    answer: An attacker controls a DNS name that first resolves to a public IP (passing validation) and then resolves to an internal IP when the worker actually connects. Validating the hostname string or an earlier lookup does not stop this.
+  - question: How do you prevent DNS rebinding?
+    answer: Resolve the hostname once, check every returned address against a deny list, and then connect to that exact validated IP address (pinning), while keeping the original hostname for TLS SNI, certificate verification and the Host header.
+  - question: Is an egress firewall enough?
+    answer: A network egress policy is an excellent second layer, but application-level checks give clear errors, protect deployments you do not control, and prevent mistakes when the firewall is misconfigured. Use both.
+---
+
+A webhook platform is, by design, a machine that makes HTTP requests to URLs strangers give it. That is a textbook **Server-Side Request Forgery (SSRF)** setup. If your worker can reach `http://169.254.169.254/latest/meta-data/` or `http://redis:6379`, an attacker with a free account has a foothold.
+
+This post explains the defenses an outbound webhook worker needs, and why each piece exists.
+
+<Callout type="info" title="Illustrative code">
+  The snippets show the technique in Node.js. Adapt them to your runtime and test them against your own threat model.
+</Callout>
+
+## Layer 0: why URL validation at save time fails
+
+The tempting fix is to check the hostname when the endpoint is created. It fails for three reasons:
+
+1. **DNS changes.** The name can resolve to a public IP today and a private one tomorrow.
+2. **Redirects.** A public URL can respond `302 Location: http://10.0.0.5/`.
+3. **Rebinding.** A hostile DNS server returns a public IP for the validation lookup and an internal IP for the connection lookup, with a TTL of zero.
+
+So validation must happen at **connection time**, against the address actually used.
+
+## Layer 1: deny-list CIDR filtering (IPv4 and IPv6)
+
+After resolving a hostname, every address must be checked. The ranges to block include:
+
+| Family | Range | Why |
+| --- | --- | --- |
+| IPv4 | `0.0.0.0/8` | "This network" |
+| IPv4 | `10.0.0.0/8`, `172.16.0.0/12`, `192.168.0.0/16` | RFC 1918 private |
+| IPv4 | `100.64.0.0/10` | Carrier-grade NAT |
+| IPv4 | `127.0.0.0/8` | Loopback |
+| IPv4 | `169.254.0.0/16` | Link-local, cloud metadata |
+| IPv4 | `192.0.0.0/24`, `192.0.2.0/24`, `198.51.100.0/24`, `203.0.113.0/24` | Reserved and documentation |
+| IPv4 | `224.0.0.0/4`, `240.0.0.0/4` | Multicast and reserved |
+| IPv6 | `::1/128`, `::/128` | Loopback, unspecified |
+| IPv6 | `fc00::/7` | Unique local |
+| IPv6 | `fe80::/10` | Link-local |
+| IPv6 | `ff00::/8` | Multicast |
+| IPv6 | `::ffff:0:0/96` | IPv4-mapped — must be unwrapped and re-checked as IPv4 |
+
+The IPv4-mapped row is the classic bypass: `::ffff:127.0.0.1` is loopback, but a naive IPv6 check sees an address outside every private IPv6 range. Always normalize first.
+
+```ts title="ip-guard.ts"
+import { BlockList, isIP } from "node:net";
+
+const blocked = new BlockList();
+const v4 = [
+  ["0.0.0.0", 8], ["10.0.0.0", 8], ["100.64.0.0", 10], ["127.0.0.0", 8],
+  ["169.254.0.0", 16], ["172.16.0.0", 12], ["192.0.0.0", 24],
+  ["192.168.0.0", 16], ["198.18.0.0", 15], ["224.0.0.0", 4], ["240.0.0.0", 4],
+] as const;
+for (const [net, prefix] of v4) blocked.addSubnet(net, prefix, "ipv4");
+
+const v6 = [["::", 128], ["::1", 128], ["fc00::", 7], ["fe80::", 10], ["ff00::", 8]] as const;
+for (const [net, prefix] of v6) blocked.addSubnet(net, prefix, "ipv6");
+
+export function isBlockedAddress(address: string): boolean {
+  const mapped = /^::ffff:(\d+\.\d+\.\d+\.\d+)$/i.exec(address);
+  if (mapped) return blocked.check(mapped[1], "ipv4");
+  const family = isIP(address);
+  if (family === 0) return true; // unparseable: fail closed
+  return blocked.check(address, family === 4 ? "ipv4" : "ipv6");
+}
+```
+
+Note the **fail-closed** default: anything that doesn't parse is rejected. Also beware of alternate IPv4 notations (`2130706433`, `0x7f.1`). Resolve hostnames through the DNS resolver and only ever hand parsed, canonical addresses to the checker; reject URLs whose host is a literal that `isIP` does not recognise.
+
+## Layer 2: socket-level IP pinning
+
+Checking the DNS answer is not enough if the HTTP client then performs its *own* lookup. That second lookup is the rebinding window. The fix is to perform the lookup once, validate, and make the socket connect to **that exact IP**.
+
+In Node.js you can hook the `lookup` option, which is called when the socket resolves the host:
+
+```ts title="pinned-request.ts"
+import dns from "node:dns";
+import https from "node:https";
+import { isBlockedAddress } from "./ip-guard";
+
+function safeLookup(
+  hostname: string,
+  options: dns.LookupOptions,
+  cb: (err: Error | null, address?: string | dns.LookupAddress[], family?: number) => void
+) {
+  dns.lookup(hostname, { ...options, all: true }, (err, addresses) => {
+    if (err) return cb(err);
+    const list = addresses as dns.LookupAddress[];
+    if (list.length === 0 || list.some((a) => isBlockedAddress(a.address))) {
+      return cb(new Error(`Blocked destination for ${hostname}`));
+    }
+    // Pin: hand back exactly the addresses we just validated.
+    if (options.all) return cb(null, list);
+    cb(null, list[0].address, list[0].family);
+  });
+}
+
+export function postWebhook(url: URL, body: string, headers: Record<string, string>) {
+  return new Promise<{ status: number }>((resolve, reject) => {
+    const req = https.request(
+      url,
+      { method: "POST", headers, lookup: safeLookup, timeout: 10_000 },
+      (res) => {
+        res.resume();
+        resolve({ status: res.statusCode ?? 0 });
+      }
+    );
+    req.on("error", reject);
+    req.on("timeout", () => req.destroy(new Error("timeout")));
+    req.end(body);
+  });
+}
+```
+
+Because the validation and the connection share one resolution, there is no gap for the attacker to flip the DNS answer. The hostname stays in the URL, so **TLS SNI, certificate verification, and the `Host` header remain correct** — which is why pinning at the socket layer is preferable to rewriting the URL to a bare IP.
+
+Reject a destination if **any** returned address is blocked, not only the first. Otherwise an attacker returns one public and one private record and hopes for round-robin.
+
+## Layer 3: redirects and ports
+
+- **Disable automatic redirects**, or re-run the full check (including the pinned lookup) for every hop and cap the hop count.
+- **Restrict schemes** to `https` (and `http` only where explicitly allowed for development). Reject `file:`, `gopher:` and friends.
+- **Consider a port allow-list** — internal services listen on odd ports (`6379`, `5432`, `9200`).
+- **Cap response size and time.** KestrelMQ stores truncated response bodies and enforces a 10-second timeout, which also limits slow-loris style abuse.
+
+## Layer 4: defense in depth
+
+Application checks should not be the only wall:
+
+- Run workers in a network segment with egress rules that deny RFC 1918 ranges and the metadata address.
+- Enforce IMDSv2 (or equivalent) on cloud hosts.
+- Never put secrets in places a worker's response logging could echo back. KestrelMQ masks credentials and PII in stored attempts.
+
+## Testing it
+
+Write tests with hostile fixtures rather than only happy paths:
+
+- `http://127.0.0.1`, `http://[::1]`, `http://[::ffff:127.0.0.1]`, `http://2130706433`
+- A DNS name returning one public and one private record
+- A name that flips from public to private between two lookups
+- A public URL that redirects to `http://169.254.169.254/`
+
+## Summary
+
+1. Validate at **connection time**, never only at save time.
+2. Deny IPv4 and IPv6 special-purpose ranges, unwrapping IPv4-mapped IPv6.
+3. **Pin** the connection to the validated IP at the socket layer.
+4. Control redirects, schemes, ports, and response size.
+5. Back it all with network egress policy.
+
+For how the worker fits into the delivery pipeline, see [at-least-once delivery](/blog/at-least-once-webhook-delivery-postgres-bullmq). Deployment-level controls are covered in the [security and RBAC docs](/docs/concepts/security-and-rbac).
+
+## FAQ
+
+### What is SSRF in webhooks?
+
+A user-supplied URL makes your worker call internal addresses.
+
+### What is DNS rebinding?
+
+A hostname that resolves to a public IP at validation time and to a private IP at connection time.
+
+### How do you prevent it?
+
+Resolve once, deny-list check all addresses, and connect to the pinned IP.

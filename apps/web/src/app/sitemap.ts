@@ -1,5 +1,5 @@
 import type { MetadataRoute } from "next";
-import { source } from "@/lib/source";
+import { blogSource, source } from "@/lib/source";
 import { PUBLIC_SITE_URL } from "@/lib/site-url";
 
 const DEFAULT_LAST_MODIFIED = "2026-11-30";
@@ -51,5 +51,21 @@ export default function sitemap(): MetadataRoute.Sitemap {
     priority: page.url === "/docs" ? 0.9 : 0.7,
   }));
 
-  return [...marketingRoutes, ...docRoutes];
+  const blogPages = blogSource.getPages();
+  const blogRoutes: MetadataRoute.Sitemap = [
+    {
+      url: `${PUBLIC_SITE_URL}/blog`,
+      lastModified: blogPages.map((p) => p.data.updated ?? p.data.date).sort().at(-1) ?? DEFAULT_LAST_MODIFIED,
+      changeFrequency: "weekly",
+      priority: 0.8,
+    },
+    ...blogPages.map((page) => ({
+      url: `${PUBLIC_SITE_URL}${page.url}`,
+      lastModified: parseUpdatedDate(page.data.updated ?? page.data.date),
+      changeFrequency: "monthly" as const,
+      priority: 0.7,
+    })),
+  ];
+
+  return [...marketingRoutes, ...docRoutes, ...blogRoutes];
 }

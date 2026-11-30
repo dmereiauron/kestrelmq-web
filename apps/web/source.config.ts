@@ -17,6 +17,24 @@ export const docs = defineDocs({
   },
 });
 
+export const blog = defineDocs({
+  dir: "content/blog",
+  docs: {
+    schema: pageSchema.extend({
+      date: z.string(),
+      updated: z.string().optional(),
+      author: z.string().default("KestrelMQ Engineering"),
+      tags: z.array(z.string()).default([]),
+      faq: z
+        .array(z.object({ question: z.string(), answer: z.string() }))
+        .default([]),
+    }),
+  },
+  meta: {
+    schema: metaSchema,
+  },
+});
+
 export default defineConfig({
   mdxOptions: {
     rehypeCodeOptions: {
