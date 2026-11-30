@@ -1,7 +1,23 @@
 import path from "node:path";
 import type { NextConfig } from "next";
 
+const indexingDisabled = process.env.DISABLE_INDEXING !== "false";
+
 const nextConfig: NextConfig = {
+  async headers() {
+    if (!indexingDisabled) return [];
+    return [
+      {
+        source: "/:path*",
+        headers: [
+          {
+            key: "X-Robots-Tag",
+            value: "noindex, nofollow, noarchive, nosnippet",
+          },
+        ],
+      },
+    ];
+  },
   cacheComponents: true,
   partialPrefetching: true,
   transpilePackages: ["@kestrelmq/ui", "@kestrelmq/api-client"],

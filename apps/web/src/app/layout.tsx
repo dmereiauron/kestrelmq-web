@@ -13,7 +13,17 @@ const jetbrainsMono = JetBrains_Mono({
   subsets: ["latin"],
 });
 
+const indexingDisabled = process.env.DISABLE_INDEXING !== "false";
+
 export const metadata: Metadata = {
+  ...(indexingDisabled && {
+    robots: {
+      index: false,
+      follow: false,
+      nocache: true,
+      googleBot: { index: false, follow: false },
+    },
+  }),
   title: "KestrelMQ — Guaranteed Event & Webhook Delivery",
   description:
     "Self-hosted notification orchestration and guaranteed webhook, email, Telegram, and MCP event delivery.",

@@ -15,7 +15,17 @@ const jetbrainsMono = JetBrains_Mono({
   subsets: ["latin"],
 });
 
+const indexingDisabled = process.env.DISABLE_INDEXING !== "false";
+
 export const metadata: Metadata = {
+  ...(indexingDisabled && {
+    robots: {
+      index: false,
+      follow: false,
+      nocache: true,
+      googleBot: { index: false, follow: false },
+    },
+  }),
   title: "KestrelMQ Control Plane",
   description:
     "Operational control plane for guaranteed webhook, email, Telegram, and MCP event delivery.",

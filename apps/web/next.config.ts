@@ -4,7 +4,23 @@ import { createMDX } from "fumadocs-mdx/next";
 
 const withMDX = createMDX();
 
+const indexingDisabled = process.env.DISABLE_INDEXING !== "false";
+
 const nextConfig: NextConfig = {
+  async headers() {
+    if (!indexingDisabled) return [];
+    return [
+      {
+        source: "/:path*",
+        headers: [
+          {
+            key: "X-Robots-Tag",
+            value: "noindex, nofollow, noarchive, nosnippet",
+          },
+        ],
+      },
+    ];
+  },
   cacheComponents: true,
   partialPrefetching: true,
   transpilePackages: ["@kestrelmq/ui"],
