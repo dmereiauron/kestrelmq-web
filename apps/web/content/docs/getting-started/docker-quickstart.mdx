@@ -57,8 +57,8 @@ JWT_REFRESH_TTL_SEC=604800
 # Optional Rate-Limit & Backoff Tuning
 RATE_LIMIT_WINDOW_MS=60000
 RATE_LIMIT_FREE_MAX=60
-RATE_LIMIT_PRO_MAX=600
-RATE_LIMIT_ENTERPRISE_MAX=3000
+RATE_LIMIT_PRO_MAX=3000
+BILLING_MODE=self-hosted
 BACKOFF_SCALE_FACTOR=1
 ```
 
@@ -72,7 +72,8 @@ BACKOFF_SCALE_FACTOR=1
 | `JWT_REFRESH_SECRET` | Yes | — | Min `32` chars, **must differ** from `JWT_ACCESS_SECRET`; signs refresh JWTs (`JWT_REFRESH_TTL_SEC`, default `604800`s / 7d). |
 | `CORS_ORIGINS` | No | `http://localhost:3001` | Comma-separated list of allowed browser origins. |
 | `RATE_LIMIT_WINDOW_MS` | No | `60000` | Sliding-window duration in milliseconds. |
-| `RATE_LIMIT_FREE_MAX` | No | `60` | Max requests per window for `FREE` workspaces (`PRO`: `600`, `ENTERPRISE`: `3000`). |
+| `RATE_LIMIT_FREE_MAX` | No | `60` | Max requests per window for `FREE` workspaces (`PRO`: `3000`). |
+| `BILLING_MODE` | No | `self-hosted` | `self-hosted` lets operators switch a workspace between `FREE` (`60` req/min, `10k` deliveries/mo, 7-day retention) and `PRO` (`3,000` req/min, `500k` deliveries/mo, 30-day retention) from the dashboard; `cloud` disables self-serve plan switching (`canSelfManagePlan: false`) and defers to Cloud Billing. |
 | `BACKOFF_SCALE_FACTOR` | No | `1` | Multiplier applied to the `10s -> 1m -> 5m -> 30m -> 2h` retry schedule. |
 
 ## 3. Start the Stack & Apply Migrations

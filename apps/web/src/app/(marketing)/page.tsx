@@ -1,7 +1,6 @@
 import Link from "next/link";
 import {
   ArrowUpRight,
-  Check,
   ChevronDown,
   ChevronRight,
   Download,
@@ -19,9 +18,9 @@ import {
 
 import { Button } from "@kestrelmq/ui/components/ui/button";
 import { ChannelBadge, StatusBadge } from "@kestrelmq/ui/components/kestrel";
-import { DASHBOARD_URL } from "@kestrelmq/ui/config/site";
 import { HeroSection } from "@/components/marketing/hero-section";
 import { McpSection } from "@/components/marketing/mcp-section";
+import { PricingSection } from "@/components/marketing/pricing-section";
 
 const PIPELINE_STEPS = [
   {
@@ -59,69 +58,6 @@ const PIPELINE_STEPS = [
     ],
   },
 ] as const;
-
-const PRICING_TIERS = [
-  {
-    name: "Community / Self-Hosted",
-    plan: "FREE" as const,
-    deploymentBadge: "Self-Hosted · MIT",
-    price: "$0",
-    period: "forever · Self-Hosted",
-    description:
-      "MIT licensed — run KestrelMQ on your own Docker or Kubernetes stack with unlimited workers.",
-    features: [
-      "Unlimited BullMQ workers on your own infra",
-      "60 req / 60s default rate limit (.env override)",
-      "7-day delivery_attempts audit retention",
-      "Full MCP server & @kestrelmq/sdk",
-      "Community support on GitHub",
-    ],
-    ctaLabel: "Deploy with Docker",
-    ctaHref: "/docs",
-    external: false,
-    highlighted: false,
-  },
-  {
-    name: "Pro",
-    plan: "PRO" as const,
-    deploymentBadge: "Early Access · Cloud & Self-Hosted",
-    price: "$29",
-    period: "/ month · Early Access",
-    description:
-      "Managed control plane or self-hosted license with higher quotas, 30-day audit history, and DLQ alerting.",
-    features: [
-      "600 req / 60s workspace rate limit",
-      "30-day delivery_attempts audit retention",
-      "Priority DLQ alerts & incident webhooks",
-      "Multi-workspace RBAC & key rotation",
-      "Email support, 1 business day",
-    ],
-    ctaLabel: "Join Early Access",
-    ctaHref: `${DASHBOARD_URL}/register`,
-    external: true,
-    highlighted: true,
-  },
-  {
-    name: "Enterprise",
-    plan: "ENTERPRISE" as const,
-    deploymentBadge: "Early Access · Self-Hosted / VPC",
-    price: "Custom",
-    period: "Dedicated or Self-Hosted",
-    description:
-      "For regulated engineering teams running KestrelMQ as shared internal event infrastructure.",
-    features: [
-      "3,000+ req / 60s sustained rate limit",
-      "90-day delivery_attempts audit retention",
-      "Custom HMAC schemes, SAML SSO & KMS",
-      "Dedicated SLA & architecture onboarding",
-      "Private deployment & security review",
-    ],
-    ctaLabel: "Contact Sales",
-    ctaHref: `${DASHBOARD_URL}/register`,
-    external: true,
-    highlighted: false,
-  },
-];
 
 export default function LandingPage() {
   return (
@@ -735,127 +671,8 @@ export default function LandingPage() {
         </div>
       </section>
 
-      {/* 6. Open Source & Plans */}
-      <section
-        id="pricing"
-        className="scroll-mt-16 bg-bg-base py-14 md:py-20 lg:py-22"
-      >
-        <div className="mx-auto flex w-full max-w-[1440px] flex-col gap-8 px-5 sm:px-8 lg:gap-10 lg:px-12">
-          <div className="flex flex-col justify-between gap-4 lg:flex-row lg:items-end">
-            <div className="flex max-w-[740px] flex-col gap-3.5">
-              <span className="font-mono text-[11px] tracking-[0.08em] text-accent-primary uppercase sm:text-[11.5px]">
-                OPEN SOURCE &amp; PLANS
-              </span>
-              <h2 className="font-sans text-[25px] leading-[1.2] font-bold tracking-[-0.025em] text-text-primary sm:text-[32px] lg:text-[36px]">
-                Self-host it free, forever. Pay only for managed convenience.
-              </h2>
-              <p className="font-sans text-[14px] leading-[1.65] text-text-secondary sm:text-[15.5px]">
-                Plans map 1:1 to the{" "}
-                <code className="font-mono text-xs text-text-primary">
-                  workspaces.plan
-                </code>{" "}
-                enum — the same rate limits and retention windows you can
-                override in{" "}
-                <code className="font-mono text-xs text-text-primary">
-                  .env
-                </code>{" "}
-                when self-hosting.
-              </p>
-            </div>
-
-            <div className="inline-flex w-fit items-center gap-2 rounded-[6px] border border-state-warn-border bg-state-warn-bg px-3 py-1.5 font-mono text-[11px] text-accent-primary">
-              <span
-                aria-hidden="true"
-                className="size-1.5 rounded-full bg-accent-primary"
-              />
-              <span>Self-Hosted Ready · Cloud Early Access</span>
-            </div>
-          </div>
-
-          {/* 3 Plan Cards */}
-          <div className="grid grid-cols-1 gap-5 lg:grid-cols-3">
-            {PRICING_TIERS.map((tier) => (
-              <div
-                key={tier.plan}
-                className={
-                  tier.highlighted
-                    ? "flex flex-col justify-between gap-6 rounded-[10px] border border-accent-primary/45 bg-bg-card p-6 ring-1 ring-accent-primary/15 sm:p-7"
-                    : "flex flex-col justify-between gap-6 rounded-[10px] border border-border bg-bg-card p-6 sm:p-7"
-                }
-              >
-                <div className="flex flex-col gap-5">
-                  {/* Card Top */}
-                  <div className="flex flex-col gap-2">
-                    <div className="flex items-center justify-between gap-2">
-                      <h3 className="font-sans text-[17px] font-semibold text-text-primary">
-                        {tier.name}
-                      </h3>
-                      <StatusBadge status={tier.plan} size="sm" />
-                    </div>
-                    <span className="font-mono text-[11px] text-text-muted">
-                      {tier.deploymentBadge}
-                    </span>
-                  </div>
-
-                  {/* Price */}
-                  <div className="flex items-baseline gap-2.5">
-                    <span className="font-sans text-[34px] leading-none font-bold tracking-[-0.03em] text-text-primary sm:text-[38px]">
-                      {tier.price}
-                    </span>
-                    <span className="font-sans text-xs text-text-muted">
-                      {tier.period}
-                    </span>
-                  </div>
-
-                  <p className="font-sans text-[13.5px] leading-[1.6] text-text-secondary">
-                    {tier.description}
-                  </p>
-
-                  <div className="h-px w-full bg-border" />
-
-                  {/* Feature List */}
-                  <ul className="flex flex-col gap-2.5">
-                    {tier.features.map((feat) => (
-                      <li key={feat} className="flex items-start gap-2.5">
-                        <Check
-                          className={
-                            tier.highlighted
-                              ? "mt-0.5 size-3.5 shrink-0 text-accent-primary"
-                              : "mt-0.5 size-3.5 shrink-0 text-text-muted"
-                          }
-                        />
-                        <span className="font-sans text-[13px] leading-[1.5] text-text-secondary">
-                          {feat}
-                        </span>
-                      </li>
-                    ))}
-                  </ul>
-                </div>
-
-                {/* Tier Action */}
-                <Button
-                  variant={tier.highlighted ? "default" : "outline"}
-                  nativeButton={false}
-                  render={
-                    tier.external ? (
-                      <a href={tier.ctaHref} />
-                    ) : (
-                      <Link href={tier.ctaHref} />
-                    )
-                  }
-                  className={
-                    tier.highlighted
-                      ? "h-11 w-full justify-center rounded-[8px] bg-accent-primary font-sans text-[13.5px] font-semibold text-[#09090B] hover:bg-accent-primary-hover"
-                      : "h-11 w-full justify-center rounded-[8px] border-border bg-bg-elevated font-sans text-[13.5px] font-semibold text-text-primary hover:bg-bg-hover"
-                  }
-                >
-                  {tier.ctaLabel}
-                </Button>
-              </div>
-            ))}
-          </div>
-        </div>
-      </section>
+      {/* 6. Pricing */}
+      <PricingSection />
     </div>
   );
 }

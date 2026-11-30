@@ -50,9 +50,10 @@ curl -s -X POST http://localhost:3000/v1/workspaces/${WORKSPACE_ID}/members \
 
 High-throughput ingestion and MCP endpoints (`/v1/events`, `/v1/events/bulk`, `/mcp`) enforce per-workspace quotas in Redis (`ratelimit:workspace:{workspaceId}`) over `RATE_LIMIT_WINDOW_MS` (default `60,000ms`):
 
-- **`FREE`:** `60` requests / 60s (`RATE_LIMIT_FREE_MAX`)
-- **`PRO`:** `600` requests / 60s (`RATE_LIMIT_PRO_MAX`)
-- **`ENTERPRISE`:** `3,000` requests / 60s (`RATE_LIMIT_ENTERPRISE_MAX`)
+- **`FREE`:** `60` requests / 60s (`RATE_LIMIT_FREE_MAX`), `10k` deliveries / month
+- **`PRO`:** `3,000` requests / 60s (`RATE_LIMIT_PRO_MAX`), `500k` deliveries / month
+
+With `BILLING_MODE=cloud`, plan changes are managed through Cloud Billing and self-serve switching in the dashboard is disabled.
 
 Every response includes standard rate-limit headers:
 
@@ -79,4 +80,3 @@ When the quota is exhausted, KestrelMQ responds with `429 Too Many Requests` (`a
 | --- | --- |
 | **`FREE`** | `7 days` |
 | **`PRO`** | `30 days` |
-| **`ENTERPRISE`** | `90 days` |

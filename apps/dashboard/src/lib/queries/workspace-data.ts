@@ -1,5 +1,6 @@
 "use client";
 
+import * as React from "react";
 import { queryOptions } from "@tanstack/react-query";
 import {
   changeWorkspaceMemberRole,
@@ -19,6 +20,7 @@ import {
   fetchWorkspaceRules,
   fetchWorkspaceSchemas,
   fetchWorkspaceTemplates,
+  getWorkspaceDetails,
   inferWorkspaceSchema,
   inviteWorkspaceMember,
   pauseInboundSource,
@@ -41,6 +43,7 @@ import {
   type WorkspaceMemberItem,
   type WorkspaceRole,
 } from "@kestrelmq/api-client";
+import { useAuth } from "@/lib/auth-context";
 import { kestrelKeys } from "./keys";
 import { useKestrelMutation, useKestrelQuery } from "./problem";
 import { useKestrelScope, type KestrelScope } from "./use-kestrel-scope";
@@ -147,6 +150,51 @@ export function useApiKeysQuery() {
   );
 }
 
+export function useWorkspaceDetailsQuery() {
+  const scope = useKestrelScope();
+  const { activeWorkspace, patchActiveWorkspace } = useAuth();
+  const query = useKestrelQuery(
+    queryOptions({
+      queryKey: kestrelKeys.workspace.detail(scope.workspaceId, scope.isDemo),
+      queryFn: () =>
+        getWorkspaceDetails(
+          scope.accessToken,
+          scope.workspaceId!,
+          scope.isDemo,
+          activeWorkspace
+        ),
+      enabled: scope.enabled,
+    }),
+    `/v1/workspaces/${scope.workspaceId}`
+  );
+
+  // Sync plan/billing details into AuthProvider (sidebar quota badge etc.).
+  const d = query.data;
+  React.useEffect(() => {
+    if (!d || !activeWorkspace || d.id !== activeWorkspace.id) return;
+    if (
+      activeWorkspace.plan === d.plan &&
+      activeWorkspace.billingMode === d.billingMode &&
+      activeWorkspace.canSelfManagePlan === d.canSelfManagePlan &&
+      activeWorkspace.rateLimitPerMinute === d.rateLimitPerMinute &&
+      activeWorkspace.retentionDays === d.retentionDays &&
+      activeWorkspace.monthlyDeliveries === d.monthlyDeliveries
+    )
+      return;
+    patchActiveWorkspace({
+      id: d.id,
+      plan: d.plan,
+      billingMode: d.billingMode,
+      canSelfManagePlan: d.canSelfManagePlan,
+      rateLimitPerMinute: d.rateLimitPerMinute,
+      retentionDays: d.retentionDays,
+      monthlyDeliveries: d.monthlyDeliveries,
+    });
+  }, [d, activeWorkspace, patchActiveWorkspace]);
+
+  return query;
+}
+
 export function useMembersQuery() {
   const scope = useKestrelScope();
   return useKestrelQuery(
@@ -160,6 +208,12 @@ export function useMembersQuery() {
 // ---------------------------------------------------------------------------
 
 /** Binds workspace context for a mutation; throws if none is selected. */
+function definedEntries<T extends object>(obj: T): Partial<T> {
+  return Object.fromEntries(
+    Object.entries(obj).filter(([, v]) => v !== undefined)
+  ) as Partial<T>;
+}
+
 function useMutationContext() {
   const { accessToken, workspaceId, isDemo } = useKestrelScope();
   return {
@@ -367,10 +421,24 @@ export function useRotateWebhookSecret() {
 
 export function useUpdateWorkspaceSettings() {
   const c = useMutationContext();
+  const { patchActiveWorkspace } = useAuth();
   return useKestrelMutation({
     mutationFn: (input: UpdateWorkspaceInput) =>
       c.run((token, ws) => updateWorkspaceSettings(token, ws, input, c.isDemo)),
     instance: `/v1/workspaces/${c.workspaceId}`,
+    // Sync the active workspace in AuthProvider so the sidebar quota badge,
+    // plan label and settings form reflect the change without a reload.
+    onSuccess: (updated, input) => {
+      if (!c.workspaceId) return;
+      patchActiveWorkspace({
+        id: c.workspaceId,
+        ...(input.name ? { name: input.name } : {}),
+        ...(input.slug ? { slug: input.slug } : {}),
+        ...(input.plan ? { plan: input.plan } : {}),
+        ...definedEntries(updated),
+        updatedAt: updated.updatedAt ?? new Date().toISOString(),
+      });
+    },
   });
 }
 

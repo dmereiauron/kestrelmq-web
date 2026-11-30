@@ -30,7 +30,6 @@ const FOOTER_COLUMNS: FooterColumn[] = [
       { label: "Documentation", href: "/docs" },
       { label: "@kestrelmq/sdk", href: "/docs" },
       { label: "MCP Server", href: "/#mcp" },
-      { label: "UI Kit", href: "/ui-kit" },
     ],
   },
   {

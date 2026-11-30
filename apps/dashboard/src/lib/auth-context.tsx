@@ -479,7 +479,10 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   const patchActiveWorkspace = React.useCallback(
-    (patch: Partial<WorkspaceSummary>) => {
+    (rawPatch: Partial<WorkspaceSummary>) => {
+      const patch = Object.fromEntries(
+        Object.entries(rawPatch).filter(([, v]) => v !== undefined)
+      ) as Partial<WorkspaceSummary>;
       const targetId = patch.id ?? activeWorkspace?.id;
       if (!targetId) return;
       if (isDemoMode) {

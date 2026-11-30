@@ -45,6 +45,8 @@ interface KestrelMutationConfig<TData, TVars> {
   instance: string | ((vars: TVars) => string);
   /** Query keys (hierarchical, narrow) to invalidate after success. */
   invalidates?: readonly QueryKey[];
+  /** Runs after a successful mutation, before invalidations settle. */
+  onSuccess?: (data: TData, vars: TVars) => void;
 }
 
 /**
@@ -56,6 +58,7 @@ export function useKestrelMutation<TData, TVars = void>({
   mutationFn,
   instance,
   invalidates = [],
+  onSuccess,
 }: KestrelMutationConfig<TData, TVars>) {
   const queryClient = useQueryClient();
   // Dynamic instances are only resolved once variables exist (i.e. after
@@ -67,12 +70,14 @@ export function useKestrelMutation<TData, TVars = void>({
 
   const mutation = useMutation<TData, Error, TVars>({
     mutationFn,
-    onSuccess: () =>
-      Promise.all(
+    onSuccess: (data, vars) => {
+      onSuccess?.(data, vars);
+      return Promise.all(
         invalidates.map((queryKey) =>
           queryClient.invalidateQueries({ queryKey })
         )
-      ),
+      );
+    },
     onError: (error, vars) => {
       const { problem } = normalizeProblemError(error, resolveInstance(vars));
       toast.error(problem.title, { description: problem.detail });

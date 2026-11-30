@@ -1,17 +1,20 @@
 "use client";
 
 import * as React from "react";
+import Link from "next/link";
 import { useQueryClient } from "@tanstack/react-query";
 import {
   Activity,
   Ban,
   ChevronLeft,
   ChevronRight,
+  Check,
   CircleCheck,
   FilterX,
   Loader2,
   RotateCcw,
   Search,
+  Send,
   SlidersHorizontal,
   Timer,
   TriangleAlert,
@@ -47,7 +50,10 @@ import {
 } from "@/lib/queries/deliveries";
 import { kestrelKeys, type DeliveryListFilters } from "@/lib/queries/keys";
 import { useKestrelScope } from "@/lib/queries/use-kestrel-scope";
-import { useIntegrationsQuery } from "@/lib/queries/workspace-data";
+import {
+  useIntegrationsQuery,
+  useRulesQuery,
+} from "@/lib/queries/workspace-data";
 
 const DELIVERY_STATUS_FILTERS: readonly ("ALL" | DeliveryStatus)[] = [
   "ALL",
@@ -83,6 +89,119 @@ function formatDeliveryLatency(item: DeliveryListItem): string {
   return "—";
 }
 
+interface OnboardingStep {
+  title: string;
+  description: string;
+  done: boolean;
+  cta: React.ReactNode;
+}
+
+function OnboardingChecklist({
+  hasIntegrations,
+  hasRules,
+}: {
+  hasIntegrations: boolean;
+  hasRules: boolean;
+}) {
+  const steps: OnboardingStep[] = [
+    {
+      title: "Add an Integration",
+      description:
+        "Connect a Webhook, Mailgun, or Telegram destination for your events.",
+      done: hasIntegrations,
+      cta: (
+        <Link
+          href="/dashboard/rules?tab=integrations"
+          className="inline-flex h-8 items-center rounded-[7px] border border-[#242429] bg-[#18181B] px-3 font-sans text-xs font-semibold text-text-primary transition-colors hover:bg-[#1F1F23]"
+        >
+          {hasIntegrations ? "Manage integrations" : "Add integration"}
+        </Link>
+      ),
+    },
+    {
+      title: "Create a Routing Rule",
+      description:
+        "Map an event pattern like order.* to the integration you connected.",
+      done: hasRules,
+      cta: (
+        <Link
+          href="/dashboard/rules"
+          className="inline-flex h-8 items-center rounded-[7px] border border-[#242429] bg-[#18181B] px-3 font-sans text-xs font-semibold text-text-primary transition-colors hover:bg-[#1F1F23]"
+        >
+          {hasRules ? "Manage rules" : "Create rule"}
+        </Link>
+      ),
+    },
+    {
+      title: "Send a Test Event",
+      description:
+        "Fire a sample event and watch the delivery appear here with every attempt.",
+      done: false,
+      cta: (
+        <button
+          type="button"
+          onClick={() =>
+            window.dispatchEvent(new CustomEvent("kmq:open-send-test-event"))
+          }
+          className="inline-flex h-8 items-center gap-1.5 rounded-[7px] bg-accent-primary px-3 font-sans text-xs font-semibold text-[#09090B] transition-colors hover:bg-accent-primary-hover"
+        >
+          <Send className="size-3.5" />
+          <span>Send test event</span>
+        </button>
+      ),
+    },
+  ];
+  const completed = steps.filter((s) => s.done).length;
+
+  return (
+    <div className="flex flex-col gap-4 p-5 sm:p-6">
+      <div className="flex flex-col gap-1">
+        <div className="flex items-center justify-between gap-3">
+          <h3 className="font-sans text-[15px] font-semibold text-text-primary">
+            Get your first delivery flowing
+          </h3>
+          <span className="font-mono text-[11px] text-text-muted">
+            {completed}/{steps.length} complete
+          </span>
+        </div>
+        <p className="font-sans text-[12.5px] text-text-muted">
+          Three steps from an empty workspace to a signed, audited delivery.
+        </p>
+      </div>
+      <ol className="flex flex-col gap-2.5">
+        {steps.map((step, index) => (
+          <li
+            key={step.title}
+            className="flex flex-wrap items-center gap-3 rounded-[10px] border border-[#242429] bg-[#18181B] p-3.5"
+          >
+            <span
+              aria-hidden="true"
+              className={cn(
+                "inline-flex size-6 shrink-0 items-center justify-center rounded-full border font-mono text-[11px]",
+                step.done
+                  ? "border-state-success-border bg-state-success-bg text-state-success"
+                  : "border-[#242429] bg-[#101012] text-text-muted"
+              )}
+            >
+              {step.done ? <Check className="size-3.5" /> : index + 1}
+            </span>
+            <div className="flex min-w-[200px] flex-1 flex-col gap-0.5">
+              <span className="font-sans text-[13px] font-semibold text-text-primary">
+                {step.title}
+                {step.done && <span className="sr-only"> (completed)</span>}
+              </span>
+              <span className="font-sans text-xs text-text-muted">
+                {step.description}
+              </span>
+            </div>
+            {step.cta}
+          </li>
+        ))}
+      </ol>
+    </div>
+  );
+}
+
 export default function DeliveriesPage() {
   const { isDemoMode, enableDemoMode } = useAuth();
 
@@ -116,12 +235,14 @@ export default function DeliveriesPage() {
   const queryClient = useQueryClient();
   const { workspaceId } = useKestrelScope();
   const integrationsQuery = useIntegrationsQuery();
+  const rulesQuery = useRulesQuery();
   const summaryQuery = useAnalyticsSummary(windowRange);
   const deliveriesQuery = useDeliveriesList(filters);
   const replayDelivery = useReplayDelivery();
   const cancelDelivery = useCancelDelivery();
 
   const integrations = integrationsQuery.data ?? EMPTY_INTEGRATIONS;
+  const hasRules = (rulesQuery.data?.length ?? 0) > 0;
   const summary = summaryQuery.data ?? null;
   const deliveries = deliveriesQuery.data?.data ?? EMPTY_DELIVERIES;
   const nextCursor = deliveriesQuery.data?.nextCursor ?? null;
@@ -446,19 +567,16 @@ export default function DeliveriesPage() {
             <Loader2 className="size-4 animate-spin text-accent-primary" />
             <span>Querying deliveries…</span>
           </div>
+        ) : deliveries.length === 0 && !hasActiveFilters ? (
+          <OnboardingChecklist
+            hasIntegrations={integrations.length > 0}
+            hasRules={hasRules}
+          />
         ) : deliveries.length === 0 ? (
           <div className="p-6">
             <EmptyStateCard
-              title={
-                hasActiveFilters
-                  ? "No deliveries match active filters"
-                  : "No deliveries yet"
-              }
-              description={
-                hasActiveFilters
-                  ? "Clear the status, eventName, or integration filter or dispatch a new test event."
-                  : "Once an event matches a routing rule, every attempt appears here with its masked payload and response."
-              }
+              title="No deliveries match active filters"
+              description="Clear the status, eventName, or integration filter or dispatch a new test event."
               onAction={() =>
                 window.dispatchEvent(new CustomEvent("kmq:open-send-test-event"))
               }

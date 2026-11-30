@@ -34,6 +34,7 @@ import { cn } from "@kestrelmq/ui/lib/utils";
 import {
   KESTREL_API_URL,
   PLAN_SPECIFICATIONS,
+  resolveWorkspacePlan,
   slugifyWorkspaceName,
   type WorkspaceMemberItem,
   type WorkspacePlan,
@@ -44,13 +45,14 @@ import {
   useChangeMemberRole,
   useInviteMember,
   useMembersQuery,
+  useWorkspaceDetailsQuery,
   useRemoveMember,
   useUpdateWorkspaceSettings,
 } from "@/lib/queries/workspace-data";
 
 const EMPTY_MEMBERS: WorkspaceMemberItem[] = [];
 
-const ALL_PLANS: readonly WorkspacePlan[] = ["FREE", "PRO", "ENTERPRISE"];
+const ALL_PLANS: readonly WorkspacePlan[] = ["FREE", "PRO"];
 const ALL_ROLES: readonly WorkspaceRole[] = ["OWNER", "ADMIN", "VIEWER"];
 
 export default function WorkspaceSettingsPage() {
@@ -59,7 +61,6 @@ export default function WorkspaceSettingsPage() {
     user,
     isDemoMode,
     setDemoMode,
-    patchActiveWorkspace,
   } = useAuth();
 
   const [syncedWsKey, setSyncedWsKey] = React.useState<string>(
@@ -73,7 +74,7 @@ export default function WorkspaceSettingsPage() {
     () => activeWorkspace?.slug ?? ""
   );
   const [wsPlan, setWsPlan] = React.useState<WorkspacePlan>(
-    () => activeWorkspace?.plan ?? "FREE"
+    () => resolveWorkspacePlan(activeWorkspace?.plan)
   );
   const [copiedId, setCopiedId] = React.useState(false);
 
@@ -82,9 +83,14 @@ export default function WorkspaceSettingsPage() {
     setSyncedWsKey(currentWsKey);
     setWsName(activeWorkspace.name);
     setWsSlug(activeWorkspace.slug);
-    setWsPlan(activeWorkspace.plan);
+    setWsPlan(resolveWorkspacePlan(activeWorkspace.plan));
   }
 
+  const detailsQuery = useWorkspaceDetailsQuery();
+  const canSelfManagePlan =
+    detailsQuery.data?.canSelfManagePlan ??
+    activeWorkspace?.canSelfManagePlan ??
+    true;
   const membersQuery = useMembersQuery();
   const members = membersQuery.data ?? EMPTY_MEMBERS;
   const isLoadingMembers = membersQuery.isLoading;
@@ -142,16 +148,13 @@ export default function WorkspaceSettingsPage() {
     }
 
     updateSettings.mutate(
-      { name: trimmedName, slug: cleanedSlug, plan: wsPlan },
       {
-        onSuccess: (updated) => {
-          patchActiveWorkspace({
-            id: activeWorkspace.id,
-            name: updated.name ?? trimmedName,
-            slug: updated.slug ?? cleanedSlug,
-            plan: updated.plan ?? wsPlan,
-            updatedAt: updated.updatedAt ?? new Date().toISOString(),
-          });
+        name: trimmedName,
+        slug: cleanedSlug,
+        ...(canSelfManagePlan ? { plan: wsPlan } : {}),
+      },
+      {
+        onSuccess: () => {
           toast.success("Workspace settings saved", {
             description: `${trimmedName} · ${wsPlan} (${PLAN_SPECIFICATIONS[wsPlan].rateLimitPerMin.toLocaleString()} req/min)`,
           });
@@ -204,7 +207,7 @@ export default function WorkspaceSettingsPage() {
 
   const activeSpec = PLAN_SPECIFICATIONS[wsPlan];
   const simulatedWindowUsage =
-    wsPlan === "ENTERPRISE" ? 412 : wsPlan === "PRO" ? 184 : 19;
+    wsPlan === "PRO" ? 184 : 19;
   const usagePercent = Math.min(
     100,
     Math.round((simulatedWindowUsage / activeSpec.rateLimitPerMin) * 100)
@@ -338,12 +341,27 @@ export default function WorkspaceSettingsPage() {
                 </div>
               </div>
 
-              {/* Plan Tier Selector (FREE / PRO / ENTERPRISE) */}
+              {/* Plan Tier Selector (FREE / PRO) */}
               <div className="flex flex-col gap-2">
                 <span className="font-sans text-[11.5px] font-medium text-text-secondary">
                   Workspace Plan (Rate Limit & Audit Log Retention)
                 </span>
-                <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-3">
+                {!canSelfManagePlan && (
+                  <div
+                    role="status"
+                    className="flex flex-col gap-1 rounded-[10px] border border-[#242429] bg-[#18181B] p-3"
+                  >
+                    <span className="w-fit rounded-full border border-accent-primary px-2 py-0.5 font-mono text-[10.5px] font-semibold text-accent-primary">
+                      Managed via Cloud Billing
+                    </span>
+                    <span className="font-sans text-xs text-text-muted">
+                      Self-serve plan switching is disabled in Cloud mode.
+                      Manage your subscription from Cloud Billing; you can
+                      still rename this workspace.
+                    </span>
+                  </div>
+                )}
+                <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
                   {ALL_PLANS.map((planOption) => {
                     const spec = PLAN_SPECIFICATIONS[planOption];
                     const selected = wsPlan === planOption;
@@ -351,8 +369,11 @@ export default function WorkspaceSettingsPage() {
                       <button
                         key={planOption}
                         type="button"
+                        disabled={!canSelfManagePlan}
+                        aria-pressed={selected}
                         onClick={() => setWsPlan(planOption)}
                         className={cn(
+                          !canSelfManagePlan && "cursor-not-allowed opacity-60",
                           "flex flex-col items-start gap-1.5 rounded-[10px] border p-3 text-left transition-colors",
                           selected
                             ? "border-accent-primary bg-state-warn-bg"
@@ -653,10 +674,10 @@ export default function WorkspaceSettingsPage() {
               <div className="divide-y divide-[#242429] rounded-[9px] border border-[#242429] bg-[#18181B] font-mono text-xs">
                 <div className="flex items-center justify-between px-3.5 py-2.5">
                   <span className="font-sans text-text-secondary">
-                    Rate limit (`FREE` / `PRO` / `ENTERPRISE`)
+                    Rate limit (`FREE` / `PRO`)
                   </span>
                   <span className="text-text-primary">
-                    60 / 600 / 3,000 req/min
+                    60 / 3,000 req/min
                   </span>
                 </div>
                 <div className="flex items-center justify-between px-3.5 py-2.5">
@@ -703,8 +724,7 @@ export default function WorkspaceSettingsPage() {
             <div className="flex flex-col gap-1 rounded-[8px] border border-[#242429] bg-[#18181B] p-3 font-mono text-[11px] text-text-secondary">
               <span>RATE_LIMIT_WINDOW_MS=60000</span>
               <span>RATE_LIMIT_FREE_MAX=60</span>
-              <span>RATE_LIMIT_PRO_MAX=600</span>
-              <span>RATE_LIMIT_ENTERPRISE_MAX=3000</span>
+              <span>RATE_LIMIT_PRO_MAX=3000</span>
             </div>
 
             <div className="flex items-center justify-between gap-2 border-t border-[#242429] pt-3">

@@ -87,7 +87,19 @@ export function getApiV1BaseUrl(baseUrl?: string): string {
 }
 
 export type WorkspaceRole = "OWNER" | "ADMIN" | "VIEWER";
-export type WorkspacePlan = "FREE" | "PRO" | "ENTERPRISE";
+/** Selectable workspace plans. */
+export type WorkspacePlan = "FREE" | "PRO";
+/**
+ * Plan strings the API may return. `ENTERPRISE` is a retired tier that legacy
+ * payloads can still carry; treat it as `PRO` via `resolveWorkspacePlan()`.
+ */
+export type ApiWorkspacePlan = WorkspacePlan | "ENTERPRISE";
+
+export function resolveWorkspacePlan(
+  plan: string | null | undefined
+): WorkspacePlan {
+  return plan === "PRO" || plan === "ENTERPRISE" ? "PRO" : "FREE";
+}
 export type SchemaValidationMode = "DISABLED" | "WARN" | "STRICT";
 export type InboundProviderType =
   | "STRIPE"
@@ -125,12 +137,30 @@ export interface WorkspaceSummary {
   id: string;
   name: string;
   slug: string;
-  plan: WorkspacePlan;
+  plan: ApiWorkspacePlan;
   role: WorkspaceRole;
   webhookSigningSecret?: string;
+  /** `cloud` = plan is managed by Cloud Billing; `self-hosted` = operator-managed. */
+  billingMode?: BillingMode;
+  /** When `false`, the plan cannot be switched from the dashboard. */
+  canSelfManagePlan?: boolean;
+  monthlyDeliveries?: number;
+  retentionDays?: number;
+  rateLimitPerMinute?: number;
   createdAt: string;
   updatedAt: string;
 }
+
+export type BillingMode = "self-hosted" | "cloud";
+
+/** Payload of `GET /v1/workspaces/:id`. */
+export type WorkspaceDetails = WorkspaceSummary & {
+  billingMode: BillingMode;
+  canSelfManagePlan: boolean;
+  monthlyDeliveries: number;
+  retentionDays: number;
+  rateLimitPerMinute: number;
+};
 
 export interface CreateWorkspaceInput {
   name: string;
@@ -373,8 +403,7 @@ export interface InviteWorkspaceMemberInput {
 
 export const PLAN_RATE_LIMIT_LABELS: Record<WorkspacePlan, string> = {
   FREE: "60 req/60s",
-  PRO: "600 req/60s",
-  ENTERPRISE: "3,000 req/60s",
+  PRO: "3,000 req/60s",
 };
 
 export const PLAN_SPECIFICATIONS: Record<
@@ -393,17 +422,10 @@ export const PLAN_SPECIFICATIONS: Record<
     description: "60 req/min sliding window · 7-day attempt audit retention",
   },
   PRO: {
-    rateLimitPerMin: 600,
-    retentionDays: 30,
-    priceLabel: "$29 / month",
-    description: "600 req/min sliding window · 30-day attempt audit retention",
-  },
-  ENTERPRISE: {
     rateLimitPerMin: 3000,
-    retentionDays: 90,
-    priceLabel: "Custom / Self-Hosted",
-    description:
-      "3,000 req/min sliding window · 90-day attempt audit retention",
+    retentionDays: 30,
+    priceLabel: "$39 / month · $29 billed yearly",
+    description: "3,000 req/min sliding window · 30-day attempt audit retention",
   },
 };
 
@@ -1013,7 +1035,7 @@ export const INITIAL_DEMO_WORKSPACES: WorkspaceSummary[] = [
     id: "7c9e6679-7425-40de-944b-e07fc1f90ae7",
     name: "Acme Commerce",
     slug: "acme-commerce",
-    plan: "ENTERPRISE",
+    plan: "PRO",
     role: "OWNER",
     webhookSigningSecret:
       "whsec_9a8f1c4d2e70b36581c9f0e4a2d7b61359c8e4012f7d6a3b8c51e9042d7f6a1b",
@@ -3629,6 +3651,43 @@ export async function rotateWorkspaceWebhookSecret(
 // ---------------------------------------------------------------------------
 // Section 5: Workspace Settings & RBAC Team Members API
 // ---------------------------------------------------------------------------
+
+export async function getWorkspaceDetails(
+  accessToken: string | null,
+  workspaceId: string,
+  demoMode: boolean,
+  fallback?: WorkspaceSummary | null
+): Promise<WorkspaceDetails> {
+  const withDefaults = (ws: Partial<WorkspaceSummary>): WorkspaceDetails => {
+    const plan = resolveWorkspacePlan(ws.plan ?? fallback?.plan);
+    const spec = PLAN_SPECIFICATIONS[plan];
+    const billingMode: BillingMode =
+      ws.billingMode ?? (demoMode ? "self-hosted" : fallback?.billingMode ?? "self-hosted");
+    return {
+      id: workspaceId,
+      name: ws.name ?? fallback?.name ?? "",
+      slug: ws.slug ?? fallback?.slug ?? "",
+      role: ws.role ?? fallback?.role ?? "OWNER",
+      createdAt: ws.createdAt ?? fallback?.createdAt ?? "",
+      updatedAt: ws.updatedAt ?? fallback?.updatedAt ?? "",
+      plan,
+      billingMode,
+      canSelfManagePlan: ws.canSelfManagePlan ?? billingMode !== "cloud",
+      monthlyDeliveries: ws.monthlyDeliveries ?? (plan === "PRO" ? 500_000 : 10_000),
+      retentionDays: ws.retentionDays ?? spec.retentionDays,
+      rateLimitPerMinute: ws.rateLimitPerMinute ?? spec.rateLimitPerMin,
+    };
+  };
+
+  if (demoMode || !accessToken) return withDefaults({});
+
+  const remote = await restRequest<Partial<WorkspaceSummary>>({
+    path: `/workspaces/${encodeURIComponent(workspaceId)}`,
+    accessToken,
+    workspaceId,
+  });
+  return withDefaults(remote);
+}
 
 export async function updateWorkspaceSettings(
   accessToken: string | null,

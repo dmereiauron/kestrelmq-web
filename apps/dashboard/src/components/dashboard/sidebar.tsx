@@ -44,6 +44,7 @@ import {
   KESTREL_API_URL,
   normalizeProblemError,
   PLAN_RATE_LIMIT_LABELS,
+  resolveWorkspacePlan,
   slugifyWorkspaceName,
 } from "@kestrelmq/api-client";
 import { useAuth } from "@/lib/auth-context";
@@ -157,7 +158,7 @@ export function WorkspaceSwitcher({
     }
   }
 
-  const currentPlan = activeWorkspace?.plan ?? "FREE";
+  const currentPlan = resolveWorkspacePlan(activeWorkspace?.plan);
   const rateLimitText = activeWorkspace
     ? `${currentPlan} · ${PLAN_RATE_LIMIT_LABELS[currentPlan]}`
     : "No workspace yet · Click to create";

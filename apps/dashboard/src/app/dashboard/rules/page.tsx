@@ -1,6 +1,7 @@
 "use client";
 
 import * as React from "react";
+import { useSearchParams } from "next/navigation";
 import {
   CheckCircle2,
   FileCode2,
@@ -68,7 +69,10 @@ const WILDCARD_PRESETS = [
 export default function RoutingRulesAndIntegrationsPage() {
   const { activeWorkspace, user } = useAuth();
 
-  const [activeTab, setActiveTab] = React.useState<string>("rules");
+  const searchParams = useSearchParams();
+  const [activeTab, setActiveTab] = React.useState<string>(() =>
+    searchParams.get("tab") === "integrations" ? "integrations" : "rules"
+  );
   const rulesQuery = useRulesQuery();
   const integrationsQuery = useIntegrationsQuery();
   const templatesQuery = useTemplatesQuery();

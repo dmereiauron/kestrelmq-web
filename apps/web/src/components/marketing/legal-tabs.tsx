@@ -85,14 +85,8 @@ const RETENTION_ROWS = [
   {
     plan: "PRO" as const,
     retention: "30 days",
-    quota: "600 req / 60s",
+    quota: "3,000 req / 60s",
     selfHosted: "Cloud & Self-Hosted override",
-  },
-  {
-    plan: "ENTERPRISE" as const,
-    retention: "90 days",
-    quota: "3,000+ req / 60s",
-    selfHosted: "Custom / Unlimited VPC",
   },
 ];
 
@@ -433,10 +427,8 @@ export function LegalTabs() {
               and{" "}
               <code className="font-mono text-xs text-text-primary">/mcp</code>{" "}
               are metered per workspace in a 60-second Redis sliding window (60
-              req/60s on <code className="font-mono text-xs">FREE</code>, 600
-              req/60s on <code className="font-mono text-xs">PRO</code>, and
-              3,000+ req/60s on{" "}
-              <code className="font-mono text-xs">ENTERPRISE</code>). Excess
+              req/60s on <code className="font-mono text-xs">FREE</code>, 3,000
+              req/60s on <code className="font-mono text-xs">PRO</code>). Excess
               calls receive{" "}
               <code className="font-mono text-xs text-state-error">
                 429 Too Many Requests
@@ -477,9 +469,9 @@ export function LegalTabs() {
               5. Early access, SLA &amp; termination
             </h2>
             <p className="font-sans text-[14px] leading-[1.7] text-text-secondary sm:text-[14.5px]">
-              Managed Pro and Enterprise workspaces during Early Access may
+              Managed Free and Pro workspaces during Early Access may
               evolve quota thresholds with 30 days&apos; prior notice. Dedicated
-              uptime SLAs apply only under signed Enterprise agreements. You may
+              uptime SLAs apply only under a signed written agreement. You may
               close your workspace and export configuration schemas at any time.
             </p>
           </section>

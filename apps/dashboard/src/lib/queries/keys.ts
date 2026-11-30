@@ -50,4 +50,8 @@ export const kestrelKeys = {
   inbound: domain("inbound"),
   keys: domain("keys"),
   members: domain("members"),
+  workspace: {
+    detail: (ws: WorkspaceKeyId, isDemo: boolean) =>
+      [...scope(ws, isDemo), "workspace", "detail"] as const,
+  },
 };

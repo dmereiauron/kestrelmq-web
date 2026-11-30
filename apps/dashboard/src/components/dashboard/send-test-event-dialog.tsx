@@ -46,6 +46,42 @@ export interface SendTestEventDialogProps {
   onEventSent?: (receipt: SendEventResponse) => void;
 }
 
+const FALLBACK_EVENT_NAME = "order.paid";
+
+const WILDCARD_EVENT_SUFFIXES: Record<string, string> = {
+  order: "created",
+  payment: "succeeded",
+  user: "created",
+  invoice: "paid",
+};
+
+/**
+ * Derives a concrete event type from a routing-rule pattern so the test event
+ * matches at least that rule (`order.*` -> `order.created`, exact names as-is).
+ */
+export function deriveEventTypeFromPattern(pattern: string): string | null {
+  const trimmed = pattern.trim();
+  if (!trimmed) return null;
+
+  let candidate: string;
+  if (!trimmed.includes("*")) {
+    candidate = trimmed;
+  } else if (trimmed === "*") {
+    candidate = "order.created";
+  } else if (trimmed.endsWith(".*")) {
+    const prefix = trimmed.slice(0, -2);
+    const root = prefix.split(".")[0] ?? prefix;
+    candidate = `${prefix}.${WILDCARD_EVENT_SUFFIXES[root] ?? "created"}`;
+  } else {
+    candidate = trimmed.replace(/\*/g, "created");
+  }
+
+  return candidate && !candidate.includes("*") &&
+    matchesRoutingPattern(trimmed, candidate)
+    ? candidate
+    : null;
+}
+
 function makeSuggestedIdempotencyKey(eventName: string): string {
   const safeEvent = (eventName || "event")
     .trim()
@@ -72,7 +108,7 @@ const DEFAULT_PAYLOAD = JSON.stringify(
 export function SendTestEventDialog({
   open,
   onOpenChange,
-  defaultEventName = "order.paid",
+  defaultEventName = FALLBACK_EVENT_NAME,
   onEventSent,
 }: SendTestEventDialogProps) {
   const { isDemoMode } = useAuth();
@@ -105,6 +141,28 @@ export function SendTestEventDialog({
   const apiError = sendEvent.problemError;
   const receipt = sendEvent.data ?? null;
   const [copiedEventId, setCopiedEventId] = React.useState<boolean>(false);
+
+  // Smart default: seed the event type from the first active routing rule
+  // while the field is untouched.
+  const [eventTouched, setEventTouched] = React.useState<boolean>(false);
+  const [appliedSmartDefault, setAppliedSmartDefault] = React.useState<
+    string | null
+  >(null);
+  const smartDefault = React.useMemo(() => {
+    const firstActive = rules.find((r) => r.isActive);
+    return firstActive ? deriveEventTypeFromPattern(firstActive.eventName) : null;
+  }, [rules]);
+  if (
+    open &&
+    !eventTouched &&
+    smartDefault &&
+    appliedSmartDefault !== smartDefault
+  ) {
+    setAppliedSmartDefault(smartDefault);
+    setEventName(smartDefault);
+    setSelectedPreset(smartDefault);
+    setIdempotencyKey(makeSuggestedIdempotencyKey(smartDefault));
+  }
 
   // Live JSON syntax & object validation
   const payloadValidation = React.useMemo(() => {
@@ -183,6 +241,7 @@ export function SendTestEventDialog({
     : 0;
 
   function handleSelectSchema(schema: EventSchemaItem) {
+    setEventTouched(true);
     setSelectedPreset(schema.eventName);
     setEventName(schema.eventName);
     setPayloadText(JSON.stringify(schema.samplePayload, null, 2));
@@ -191,6 +250,7 @@ export function SendTestEventDialog({
   }
 
   function handleCustomPreset() {
+    setEventTouched(true);
     setSelectedPreset("__custom__");
     sendEvent.reset();
   }
@@ -546,6 +606,7 @@ export function SendTestEventDialog({
                   type="text"
                   value={eventName}
                   onChange={(e) => {
+                    setEventTouched(true);
                     setEventName(e.target.value);
                     setSelectedPreset("__custom__");
                   }}
