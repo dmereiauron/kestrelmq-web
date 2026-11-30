@@ -14,15 +14,17 @@ import {
   User,
 } from "lucide-react";
 import { toast } from "sonner";
-import { ProblemDetailsBanner } from "@kestrelmq/ui/components/kestrel/problem-details-banner";
 import { WEB_URL } from "@kestrelmq/ui/config/site";
 import { cn } from "@kestrelmq/ui/lib/utils";
 import {
   KESTREL_API_URL,
   normalizeProblemError,
-  type NormalizedProblemError,
 } from "@kestrelmq/api-client";
 import { useAuth } from "@/lib/auth-context";
+import {
+  AuthErrorAlert,
+  formatAuthErrorMessage,
+} from "../auth-error-alert";
 
 const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
@@ -69,8 +71,7 @@ export default function RegisterPage() {
     email?: string;
     password?: string;
   }>({});
-  const [apiError, setApiError] =
-    React.useState<NormalizedProblemError | null>(null);
+  const [errorMessage, setErrorMessage] = React.useState<string | null>(null);
 
   function validate(): boolean {
     const nextErrors: {
@@ -105,7 +106,7 @@ export default function RegisterPage() {
 
   async function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    setApiError(null);
+    setErrorMessage(null);
 
     if (!validate()) {
       toast.error("Check highlighted fields", {
@@ -128,9 +129,10 @@ export default function RegisterPage() {
       router.push("/dashboard/deliveries");
     } catch (err) {
       const normalized = normalizeProblemError(err, "/v1/auth/register");
-      setApiError(normalized);
-      toast.error(normalized.problem.title, {
-        description: normalized.problem.detail,
+      const message = formatAuthErrorMessage(normalized, "register");
+      setErrorMessage(message);
+      toast.error("Registration failed", {
+        description: message,
       });
     } finally {
       setIsSubmitting(false);
@@ -191,15 +193,7 @@ export default function RegisterPage() {
         onSubmit={handleSubmit}
         className="flex flex-col gap-3.5 px-6 pt-[18px] pb-[22px]"
       >
-        {apiError && (
-          <ProblemDetailsBanner
-            problem={apiError.problem}
-            description={apiError.problem.detail}
-            headers={apiError.headers}
-            showProblemJson={!apiError.isNetworkError}
-            className="p-3.5"
-          />
-        )}
+        {errorMessage && <AuthErrorAlert message={errorMessage} />}
 
         {/* Full Name Field */}
         <div className="flex flex-col gap-2">

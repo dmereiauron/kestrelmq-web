@@ -1,5 +1,7 @@
+"use client";
+
 import * as React from "react";
-import { OctagonAlert } from "lucide-react";
+import { ChevronRight, OctagonAlert } from "lucide-react";
 import { cn } from "../../lib/utils";
 
 export interface ProblemDetailsPayload {
@@ -32,8 +34,10 @@ export interface ProblemDetailsBannerProps
   description?: string;
   /** HTTP rate-limit & retry headers */
   headers?: RateLimitHeaders;
-  /** Show raw application/problem+json block (defaults to true) */
+  /** Allow rendering the raw application/problem+json section (defaults to true) */
   showProblemJson?: boolean;
+  /** Expand raw RFC 9457 JSON payload by default / when controlled (defaults to false) */
+  showDetails?: boolean;
 }
 
 const DEFAULT_PROBLEM: ProblemDetailsPayload = {
@@ -54,9 +58,16 @@ export function ProblemDetailsBanner({
   description = "Workspace rate limit exceeded. Requests are counted per workspace in a 60s Redis sliding window — rejected requests are not added to the window.",
   headers = DEFAULT_HEADERS,
   showProblemJson = true,
+  showDetails = false,
   className,
   ...props
 }: ProblemDetailsBannerProps) {
+  const [isDetailsExpanded, setIsDetailsExpanded] = React.useState(showDetails);
+  const detailsId = React.useId();
+
+  React.useEffect(() => {
+    setIsDetailsExpanded(showDetails);
+  }, [showDetails]);
   const retrySeconds =
     headers.retryAfter !== undefined ? `${headers.retryAfter}s` : undefined;
   const isExhausted =
@@ -138,41 +149,78 @@ export function ProblemDetailsBanner({
         </div>
       )}
 
-      {/* RFC 9457 application/problem+json payload */}
+      {/* RFC 9457 application/problem+json payload (collapsed by default) */}
       {showProblemJson && (
-        <div className="flex flex-col gap-1 overflow-x-auto rounded-[6px] border border-border bg-bg-base/80 p-3.5 font-mono text-xs">
-          <div>
-            <span className="text-accent-agent">&quot;type&quot;</span>
-            <span className="text-text-secondary">: </span>
-            <span className="text-state-success">&quot;{problem.type}&quot;</span>
-          </div>
-          <div>
-            <span className="text-accent-agent">&quot;title&quot;</span>
-            <span className="text-text-secondary">: </span>
-            <span className="text-state-success">&quot;{problem.title}&quot;</span>
-          </div>
-          <div>
-            <span className="text-accent-agent">&quot;status&quot;</span>
-            <span className="text-text-secondary">: </span>
-            <span className="text-text-primary">{problem.status}</span>
-          </div>
-          {problem.instance && (
-            <div>
-              <span className="text-accent-agent">&quot;instance&quot;</span>
-              <span className="text-text-secondary">: </span>
-              <span className="text-state-success">
-                &quot;{problem.instance}&quot;
-              </span>
-            </div>
-          )}
-          {problem.errors && problem.errors.length > 0 && (
-            <div>
-              <span className="text-accent-agent">&quot;errors&quot;</span>
-              <span className="text-text-secondary">: [</span>
-              <span className="text-state-error">
-                {problem.errors.map((item) => `"${item}"`).join(", ")}
-              </span>
-              <span className="text-text-secondary">]</span>
+        <div className="flex flex-col gap-2">
+          <button
+            type="button"
+            aria-expanded={isDetailsExpanded}
+            aria-controls={detailsId}
+            onClick={() => setIsDetailsExpanded((prev) => !prev)}
+            className="inline-flex w-fit items-center gap-1.5 rounded-[4px] font-sans text-xs font-medium text-text-muted transition-colors hover:text-text-secondary focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+          >
+            <ChevronRight
+              aria-hidden="true"
+              className={cn(
+                "size-3.5 shrink-0 transition-transform duration-150",
+                isDetailsExpanded && "rotate-90"
+              )}
+            />
+            <span>Technical details</span>
+          </button>
+
+          {isDetailsExpanded && (
+            <div
+              id={detailsId}
+              className="flex flex-col gap-1 overflow-x-auto rounded-[6px] border border-border bg-bg-base/80 p-3.5 font-mono text-xs"
+            >
+              <div>
+                <span className="text-accent-agent">&quot;type&quot;</span>
+                <span className="text-text-secondary">: </span>
+                <span className="text-state-success">
+                  &quot;{problem.type}&quot;
+                </span>
+              </div>
+              <div>
+                <span className="text-accent-agent">&quot;title&quot;</span>
+                <span className="text-text-secondary">: </span>
+                <span className="text-state-success">
+                  &quot;{problem.title}&quot;
+                </span>
+              </div>
+              <div>
+                <span className="text-accent-agent">&quot;status&quot;</span>
+                <span className="text-text-secondary">: </span>
+                <span className="text-text-primary">{problem.status}</span>
+              </div>
+              {problem.detail && (
+                <div>
+                  <span className="text-accent-agent">&quot;detail&quot;</span>
+                  <span className="text-text-secondary">: </span>
+                  <span className="text-state-success">
+                    &quot;{problem.detail}&quot;
+                  </span>
+                </div>
+              )}
+              {problem.instance && (
+                <div>
+                  <span className="text-accent-agent">&quot;instance&quot;</span>
+                  <span className="text-text-secondary">: </span>
+                  <span className="text-state-success">
+                    &quot;{problem.instance}&quot;
+                  </span>
+                </div>
+              )}
+              {problem.errors && problem.errors.length > 0 && (
+                <div>
+                  <span className="text-accent-agent">&quot;errors&quot;</span>
+                  <span className="text-text-secondary">: [</span>
+                  <span className="text-state-error">
+                    {problem.errors.map((item) => `"${item}"`).join(", ")}
+                  </span>
+                  <span className="text-text-secondary">]</span>
+                </div>
+              )}
             </div>
           )}
         </div>
