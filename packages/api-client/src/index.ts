@@ -142,6 +142,12 @@ export interface WorkspaceSummary {
   /** When `false`, the plan cannot be switched from the dashboard. */
   canSelfManagePlan?: boolean;
   monthlyDeliveries?: number;
+  /** Deliveries consumed in the current UTC month. */
+  monthlyDeliveriesUsed?: number;
+  /** Current monthly delivery quota state. */
+  quotaState?: QuotaState;
+  /** Deliveries beyond the included monthly quota (metered on `PRO`). */
+  overageCount?: number;
   retentionDays?: number;
   rateLimitPerMinute?: number;
   createdAt: string;
@@ -149,6 +155,20 @@ export interface WorkspaceSummary {
 }
 
 export type BillingMode = "self-hosted" | "cloud";
+
+/**
+ * Monthly delivery quota state reported by the backend usage endpoint.
+ * - `WARNING`: 80%+ of the included monthly deliveries used.
+ * - `OVERAGE`: `PRO` passed 500,000 deliveries; extra ones are metered.
+ * - `EXCEEDED`: `FREE` reached 10,000 deliveries; ingestion is paused until
+ *   the next UTC month reset or an upgrade to `PRO`.
+ */
+export type QuotaState =
+  | "OK"
+  | "WARNING"
+  | "EXCEEDED"
+  | "OVERAGE"
+  | "UNLIMITED";
 
 /** Payload of `GET /v1/workspaces/:id`. */
 export type WorkspaceDetails = WorkspaceSummary & {
@@ -3601,6 +3621,13 @@ export async function getWorkspaceDetails(
       billingMode,
       canSelfManagePlan: ws.canSelfManagePlan ?? billingMode !== "cloud",
       monthlyDeliveries: ws.monthlyDeliveries ?? (plan === "PRO" ? 500_000 : 10_000),
+      ...(ws.monthlyDeliveriesUsed !== undefined
+        ? { monthlyDeliveriesUsed: ws.monthlyDeliveriesUsed }
+        : {}),
+      ...(ws.quotaState !== undefined ? { quotaState: ws.quotaState } : {}),
+      ...(ws.overageCount !== undefined
+        ? { overageCount: ws.overageCount }
+        : {}),
       retentionDays: ws.retentionDays ?? spec.retentionDays,
       rateLimitPerMinute: ws.rateLimitPerMinute ?? spec.rateLimitPerMin,
     };

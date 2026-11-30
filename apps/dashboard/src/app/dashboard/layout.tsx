@@ -28,6 +28,7 @@ import {
   WorkspaceSwitcher,
 } from "@/components/dashboard/sidebar";
 import { MobileTabBar } from "@/components/dashboard/mobile-tab-bar";
+import { QuotaBanner } from "@/components/dashboard/quota-banner";
 import { SendTestEventDialog } from "@/components/dashboard/send-test-event-dialog";
 import { useAuth } from "@/lib/auth-context";
 
@@ -371,6 +372,9 @@ function DashboardShellInner({ children }: { children: React.ReactNode }) {
               (showBlockingState || needsWorkspaceOnboarding) && "hidden"
             )}
           >
+            {!showBlockingState && !needsWorkspaceOnboarding && (
+              <QuotaBanner className="mb-5" />
+            )}
             {children}
           </div>
         </main>

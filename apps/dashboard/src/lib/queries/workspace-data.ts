@@ -177,7 +177,10 @@ export function useWorkspaceDetailsQuery() {
       activeWorkspace.canSelfManagePlan === d.canSelfManagePlan &&
       activeWorkspace.rateLimitPerMinute === d.rateLimitPerMinute &&
       activeWorkspace.retentionDays === d.retentionDays &&
-      activeWorkspace.monthlyDeliveries === d.monthlyDeliveries
+      activeWorkspace.monthlyDeliveries === d.monthlyDeliveries &&
+      activeWorkspace.monthlyDeliveriesUsed === d.monthlyDeliveriesUsed &&
+      activeWorkspace.quotaState === d.quotaState &&
+      activeWorkspace.overageCount === d.overageCount
     )
       return;
     patchActiveWorkspace({
@@ -188,6 +191,11 @@ export function useWorkspaceDetailsQuery() {
       rateLimitPerMinute: d.rateLimitPerMinute,
       retentionDays: d.retentionDays,
       monthlyDeliveries: d.monthlyDeliveries,
+      ...(d.monthlyDeliveriesUsed !== undefined
+        ? { monthlyDeliveriesUsed: d.monthlyDeliveriesUsed }
+        : {}),
+      ...(d.quotaState !== undefined ? { quotaState: d.quotaState } : {}),
+      ...(d.overageCount !== undefined ? { overageCount: d.overageCount } : {}),
     });
   }, [d, activeWorkspace, patchActiveWorkspace]);
 
