@@ -58,7 +58,15 @@ function BrandEmblem() {
 
 export default function RegisterPage() {
   const router = useRouter();
-  const { register, enableDemoMode } = useAuth();
+  const { register, enableDemoMode, isLoading, isAuthenticated, isDemoMode } =
+    useAuth();
+  const hasLiveSession = !isLoading && isAuthenticated && !isDemoMode;
+
+  React.useEffect(() => {
+    if (hasLiveSession) {
+      router.replace("/dashboard/deliveries");
+    }
+  }, [hasLiveSession, router]);
 
   const [fullName, setFullName] = React.useState("");
   const [email, setEmail] = React.useState("");
@@ -145,6 +153,19 @@ export default function RegisterPage() {
       description: "Exploring Acme Commerce with stateful mock data.",
     });
     router.push("/dashboard/deliveries");
+  }
+
+  // Hold the form back until the cookie session check settles (no flash).
+  if (isLoading || hasLiveSession) {
+    return (
+      <div
+        role="status"
+        aria-label="Checking session"
+        className="flex w-full max-w-[460px] items-center justify-center py-16"
+      >
+        <Loader2 className="size-5 animate-spin text-text-muted" />
+      </div>
+    );
   }
 
   return (

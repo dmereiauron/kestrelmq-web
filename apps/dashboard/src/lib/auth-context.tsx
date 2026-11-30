@@ -9,6 +9,7 @@ import {
   createKestrelSdkClient,
   createWorkspace,
   DEMO_USER,
+  fetchCurrentUser,
   INITIAL_DEMO_WORKSPACES,
   isNetworkUnreachableError,
   KESTREL_API_URL,
@@ -29,23 +30,21 @@ import {
 } from "@kestrelmq/api-client";
 
 const STORAGE_KEY = "kmq.auth.session.v1";
-let refreshInFlightPromise: Promise<string | null> | null = null;
+const DEFAULT_ACCESS_TTL_SEC = 900;
+let refreshInFlightPromise: Promise<boolean> | null = null;
 
+/**
+ * Non-sensitive UI preferences only. Auth tokens live in HttpOnly cookies
+ * (`kmq_access` / `kmq_refresh`) set by the API and are never readable here.
+ */
 interface PersistedSession {
-  accessToken: string | null;
-  refreshToken: string | null;
-  expiresAt: number | null;
-  user: AuthUser | null;
   activeWorkspaceId: string | null;
   demoMode: boolean;
-  liveWorkspaces?: WorkspaceSummary[];
   demoWorkspaces?: WorkspaceSummary[];
 }
 
 export interface AuthContextValue {
   user: AuthUser | null;
-  accessToken: string | null;
-  refreshToken: string | null;
   workspaces: WorkspaceSummary[];
   activeWorkspace: WorkspaceSummary | null;
   isDemoMode: boolean;
@@ -55,7 +54,7 @@ export interface AuthContextValue {
   login: (input: LoginInput) => Promise<void>;
   register: (input: RegisterInput) => Promise<void>;
   logout: () => Promise<void>;
-  refresh: () => Promise<string | null>;
+  refresh: () => Promise<boolean>;
   selectWorkspace: (workspaceId: string) => void;
   createNewWorkspace: (input: CreateWorkspaceInput) => Promise<WorkspaceSummary>;
   patchActiveWorkspace: (patch: Partial<WorkspaceSummary>) => void;
@@ -72,7 +71,13 @@ function readPersistedSession(): PersistedSession | null {
   try {
     const raw = window.localStorage.getItem(STORAGE_KEY);
     if (!raw) return null;
-    return JSON.parse(raw) as PersistedSession;
+    const parsed = JSON.parse(raw) as Partial<PersistedSession>;
+    // Legacy blobs may carry tokens/user/workspaces; keep only safe fields.
+    return {
+      activeWorkspaceId: parsed.activeWorkspaceId ?? null,
+      demoMode: Boolean(parsed.demoMode),
+      demoWorkspaces: parsed.demoWorkspaces,
+    };
   } catch {
     return null;
   }
@@ -129,9 +134,9 @@ function DemoQueryObserver({
 
 export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [user, setUser] = React.useState<AuthUser | null>(null);
-  const [accessToken, setAccessToken] = React.useState<string | null>(null);
-  const [refreshToken, setRefreshToken] = React.useState<string | null>(null);
-  const [expiresAt, setExpiresAt] = React.useState<number | null>(null);
+  const [accessTtlSec, setAccessTtlSec] = React.useState<number>(
+    DEFAULT_ACCESS_TTL_SEC
+  );
   const [liveWorkspaces, setLiveWorkspaces] = React.useState<WorkspaceSummary[]>(
     []
   );
@@ -162,36 +167,25 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   React.useEffect(() => {
     if (isLoading) return;
     writePersistedSession({
-      accessToken,
-      refreshToken,
-      expiresAt,
-      user,
       activeWorkspaceId: activeWorkspace?.id ?? activeWorkspaceId,
       demoMode: isDemoMode,
-      liveWorkspaces,
       demoWorkspaces,
     });
   }, [
-    accessToken,
-    refreshToken,
-    expiresAt,
-    user,
     activeWorkspace?.id,
     activeWorkspaceId,
     isDemoMode,
-    liveWorkspaces,
     demoWorkspaces,
     isLoading,
   ]);
 
-  const hydrateWorkspacesForToken = React.useCallback(
+  const hydrateWorkspaces = React.useCallback(
     async (
-      token: string,
       userId?: string | null,
       preferredWorkspaceId?: string | null,
       fallbackWorkspaces?: WorkspaceSummary[]
     ): Promise<WorkspaceSummary[]> => {
-      const fetched = await listWorkspaces(token, userId);
+      const fetched = await listWorkspaces(userId);
       const resolved =
         fetched.length > 0
           ? fetched
@@ -216,42 +210,38 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   );
 
   const applyAuthResponse = React.useCallback((auth: AuthTokenResponse) => {
-    const computedExpiresAt = Date.now() + (auth.expiresIn ?? 900) * 1000;
-    setAccessToken(auth.accessToken);
-    setRefreshToken(auth.refreshToken);
-    setExpiresAt(computedExpiresAt);
+    setAccessTtlSec(auth.expiresIn ?? DEFAULT_ACCESS_TTL_SEC);
     setUser(auth.user);
     setIsDemoMode(false);
   }, []);
 
-  const refresh = React.useCallback(async (): Promise<string | null> => {
-    if (!refreshToken) return null;
+  const clearSession = React.useCallback(() => {
+    setUser(null);
+    setLiveWorkspaces([]);
+    setActiveWorkspaceId(null);
+  }, []);
+
+  // Rotates the cookie pair via POST /v1/auth/refresh (credentials: include).
+  const refresh = React.useCallback(async (): Promise<boolean> => {
     if (refreshInFlightPromise) {
       return refreshInFlightPromise;
     }
 
     const promise = (async () => {
       try {
-        const next = await refreshSession(refreshToken);
-        applyAuthResponse(next);
-        return next.accessToken;
+        await refreshSession();
+        return true;
       } catch (err) {
         if (isNetworkUnreachableError(err)) {
           setIsDemoMode(true);
           toast.info("Live API unreachable — switched to Demo Mode", {
             description: `Could not reach ${KESTREL_API_URL}.`,
           });
-          return null;
+          return false;
         }
         // Session family expired or revoked (RFC 9700 reuse detection)
-        setAccessToken(null);
-        setRefreshToken(null);
-        setExpiresAt(null);
-        setUser(null);
-        setLiveWorkspaces([]);
-        setActiveWorkspaceId(null);
-        writePersistedSession(null);
-        return null;
+        clearSession();
+        return false;
       } finally {
         refreshInFlightPromise = null;
       }
@@ -259,7 +249,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
     refreshInFlightPromise = promise;
     return promise;
-  }, [refreshToken, applyAuthResponse]);
+  }, [clearSession]);
 
   const enableDemoMode = React.useCallback(
     (reason: "manual" | "unreachable" = "manual") => {
@@ -308,17 +298,6 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
       if (isDemoQueryRequested) {
         if (!cancelled) {
-          if (saved) {
-            setAccessToken(saved.accessToken);
-            setRefreshToken(saved.refreshToken);
-            setExpiresAt(saved.expiresAt);
-            if (saved.user) {
-              setUser(saved.user);
-            }
-            if (saved.liveWorkspaces && saved.liveWorkspaces.length > 0) {
-              setLiveWorkspaces(saved.liveWorkspaces);
-            }
-          }
           enterDemoMode();
           setIsLoading(false);
         }
@@ -327,13 +306,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
       if (saved?.demoMode) {
         if (!cancelled) {
-          setUser(saved.user ?? DEMO_USER);
-          setAccessToken(saved.accessToken);
-          setRefreshToken(saved.refreshToken);
-          setExpiresAt(saved.expiresAt);
-          if (saved.liveWorkspaces && saved.liveWorkspaces.length > 0) {
-            setLiveWorkspaces(saved.liveWorkspaces);
-          }
+          setUser((prev) => prev ?? DEMO_USER);
           setActiveWorkspaceId(
             saved.activeWorkspaceId ?? INITIAL_DEMO_WORKSPACES[0].id
           );
@@ -343,78 +316,38 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         return;
       }
 
-      if (saved?.accessToken || saved?.refreshToken) {
-        try {
-          let validToken = saved.accessToken;
-          let resolvedUser = saved.user;
-          const isExpired =
-            !validToken ||
-            (typeof saved.expiresAt === "number" &&
-              saved.expiresAt <= Date.now() + 15_000);
-
-          if (isExpired && saved.refreshToken) {
-            const refreshed = await refreshSession(saved.refreshToken);
-            if (!cancelled) {
-              applyAuthResponse(refreshed);
-            }
-            validToken = refreshed.accessToken;
-            resolvedUser = refreshed.user;
-          } else if (validToken && saved.user && !cancelled) {
-            setAccessToken(validToken);
-            setRefreshToken(saved.refreshToken);
-            setExpiresAt(saved.expiresAt);
-            setUser(saved.user);
-          }
-
-          if (validToken) {
-            await hydrateWorkspacesForToken(
-              validToken,
-              resolvedUser?.id,
-              saved.activeWorkspaceId,
-              saved.liveWorkspaces
-            );
-            if (!cancelled) {
-              setIsDemoMode(false);
-              setIsLoading(false);
-            }
-            return;
-          }
-        } catch (err) {
-          if (isNetworkUnreachableError(err)) {
-            if (!cancelled) {
-              setUser(saved.user ?? DEMO_USER);
-              setIsDemoMode(true);
-              setActiveWorkspaceId(INITIAL_DEMO_WORKSPACES[0].id);
-              setIsLoading(false);
-              toast.info("Backend offline — Demo Mode enabled", {
-                description: `Using realistic mock data while ${KESTREL_API_URL} is unreachable.`,
-              });
-            }
-            return;
-          }
-          // Token invalid/expired and refresh failed; clear stale tokens
-          writePersistedSession(null);
-        }
-      }
-
-      // No active session: only probe backend health on /dashboard routes so public pages stay network-silent
       const onDashboardRoute =
         typeof window !== "undefined" &&
         window.location.pathname.startsWith("/dashboard");
-      if (!onDashboardRoute) {
-        if (!cancelled) {
-          setIsLoading(false);
-        }
-        return;
-      }
 
-      const reachable = await checkBackendHealth(1500);
-      if (!cancelled) {
-        if (!reachable) {
-          setIsDemoMode(true);
-          setUser(DEMO_USER);
-          setActiveWorkspaceId(INITIAL_DEMO_WORKSPACES[0].id);
+      try {
+        let me: AuthUser;
+        try {
+          me = await fetchCurrentUser();
+        } catch (err) {
+          const status = (err as { status?: number } | null)?.status;
+          if (status !== 401) throw err;
+          // Access cookie expired: rotate via the refresh cookie, then retry once.
+          await refreshSession();
+          me = await fetchCurrentUser();
         }
+        if (cancelled) return;
+        setUser(me);
+        setIsDemoMode(false);
+        await hydrateWorkspaces(me.id, saved?.activeWorkspaceId);
+        if (!cancelled) setIsLoading(false);
+        return;
+      } catch (err) {
+        if (cancelled) return;
+        if (isNetworkUnreachableError(err) && onDashboardRoute) {
+          setUser(DEMO_USER);
+          setIsDemoMode(true);
+          setActiveWorkspaceId(INITIAL_DEMO_WORKSPACES[0].id);
+          toast.info("Backend offline — Demo Mode enabled", {
+            description: `Using realistic mock data while ${KESTREL_API_URL} is unreachable.`,
+          });
+        }
+        // Otherwise: no valid cookie session -> unauthenticated.
         setIsLoading(false);
       }
     }
@@ -423,56 +356,46 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     return () => {
       cancelled = true;
     };
-  }, [applyAuthResponse, hydrateWorkspacesForToken, enterDemoMode]);
+  }, [hydrateWorkspaces, enterDemoMode]);
 
-  // Proactive silent refresh 60s before access token expiry
+  // Proactive silent cookie rotation 60s before the access token expires
   React.useEffect(() => {
-    if (isDemoMode || !refreshToken || !expiresAt) return;
-    const msUntilRefresh = Math.max(5_000, expiresAt - Date.now() - 60_000);
-    const timer = window.setTimeout(() => {
+    if (isDemoMode || !user) return;
+    const intervalMs = Math.max(30, accessTtlSec - 60) * 1000;
+    const timer = window.setInterval(() => {
       void refresh();
-    }, msUntilRefresh);
-    return () => window.clearTimeout(timer);
-  }, [isDemoMode, refreshToken, expiresAt, refresh]);
+    }, intervalMs);
+    return () => window.clearInterval(timer);
+  }, [isDemoMode, user, accessTtlSec, refresh]);
 
   const login = React.useCallback(
     async (input: LoginInput) => {
       const auth = await loginAccount(input);
       applyAuthResponse(auth);
-      await hydrateWorkspacesForToken(auth.accessToken, auth.user.id, null);
+      await hydrateWorkspaces(auth.user.id, null);
     },
-    [applyAuthResponse, hydrateWorkspacesForToken]
+    [applyAuthResponse, hydrateWorkspaces]
   );
 
   const register = React.useCallback(
     async (input: RegisterInput) => {
       const auth = await registerAccount(input);
       applyAuthResponse(auth);
-      await hydrateWorkspacesForToken(auth.accessToken, auth.user.id, null);
+      await hydrateWorkspaces(auth.user.id, null);
     },
-    [applyAuthResponse, hydrateWorkspacesForToken]
+    [applyAuthResponse, hydrateWorkspaces]
   );
 
   const logout = React.useCallback(async () => {
-    const tokenToRevoke = refreshToken;
-    const bearer = accessToken;
-    setAccessToken(null);
-    setRefreshToken(null);
-    setExpiresAt(null);
-    setUser(null);
-    setLiveWorkspaces([]);
-    setActiveWorkspaceId(null);
+    clearSession();
     setIsDemoMode(false);
     writePersistedSession(null);
-
-    if (tokenToRevoke || bearer) {
-      try {
-        await logoutSession(tokenToRevoke, bearer);
-      } catch {
-        // Ignore network errors during sign-out cleanup
-      }
+    try {
+      await logoutSession();
+    } catch {
+      // Ignore network errors during sign-out cleanup
     }
-  }, [refreshToken, accessToken]);
+  }, [clearSession]);
 
   const selectWorkspace = React.useCallback((workspaceId: string) => {
     setActiveWorkspaceId(workspaceId);
@@ -529,11 +452,11 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         return created;
       }
 
-      if (!accessToken) {
+      if (!user) {
         throw new Error("Sign in required to create a live workspace.");
       }
 
-      const created = await createWorkspace(accessToken, input, user);
+      const created = await createWorkspace(input, user);
       setLiveWorkspaces((prev) => {
         const next = [...prev.filter((w) => w.id !== created.id), created];
         if (user?.id) {
@@ -544,7 +467,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       setActiveWorkspaceId(created.id);
       return created;
     },
-    [isDemoMode, accessToken, user]
+    [isDemoMode, user]
   );
 
   const setDemoMode = React.useCallback(
@@ -567,22 +490,21 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         return false;
       }
 
-      if (accessToken) {
-        try {
-          await hydrateWorkspacesForToken(
-            accessToken,
-            user?.id,
-            activeWorkspaceId,
-            liveWorkspaces
-          );
-          setIsDemoMode(false);
-          toast.success("Connected to Live API", {
-            description: KESTREL_API_URL,
-          });
-          return true;
-        } catch {
-          // Token expired; fall through to unauthenticated state
-        }
+      try {
+        const me = await fetchCurrentUser();
+        setUser(me);
+        await hydrateWorkspaces(
+          me.id,
+          activeWorkspaceId,
+          liveWorkspaces
+        );
+        setIsDemoMode(false);
+        toast.success("Connected to Live API", {
+          description: KESTREL_API_URL,
+        });
+        return true;
+      } catch {
+        // No valid cookie session; fall through to unauthenticated state
       }
 
       setIsDemoMode(false);
@@ -590,55 +512,48 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       return true;
     },
     [
-      accessToken,
-      user,
       activeWorkspaceId,
       liveWorkspaces,
       enterDemoMode,
-      hydrateWorkspacesForToken,
+      hydrateWorkspaces,
     ]
   );
 
   const reloadWorkspaces = React.useCallback(async () => {
-    if (isDemoMode || !accessToken) return;
-    await hydrateWorkspacesForToken(
-      accessToken,
-      user?.id,
+    if (isDemoMode || !user) return;
+    await hydrateWorkspaces(
+      user.id,
       activeWorkspaceId,
       liveWorkspaces
     );
   }, [
     isDemoMode,
-    accessToken,
     user,
     activeWorkspaceId,
     liveWorkspaces,
-    hydrateWorkspacesForToken,
+    hydrateWorkspaces,
   ]);
 
   const kestrel = React.useMemo(
     () =>
       createKestrelSdkClient(
-        accessToken ?? "",
         activeWorkspace?.id ?? (isDemoMode ? INITIAL_DEMO_WORKSPACES[0].id : ""),
         {
           demoMode: isDemoMode,
-          onRefreshToken: refresh,
+          onRefreshSession: refresh,
         }
       ),
-    [accessToken, activeWorkspace?.id, isDemoMode, refresh]
+    [activeWorkspace?.id, isDemoMode, refresh]
   );
 
   const value = React.useMemo<AuthContextValue>(
     () => ({
       user: effectiveUser,
-      accessToken,
-      refreshToken,
       workspaces,
       activeWorkspace,
       isDemoMode,
       isLoading,
-      isAuthenticated: Boolean((user && accessToken) || isDemoMode),
+      isAuthenticated: Boolean(user) || isDemoMode,
       kestrel,
       login,
       register,
@@ -654,8 +569,6 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     }),
     [
       effectiveUser,
-      accessToken,
-      refreshToken,
       workspaces,
       activeWorkspace,
       isDemoMode,

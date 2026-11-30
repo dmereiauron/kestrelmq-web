@@ -9,6 +9,7 @@ const UPSTREAM_API_BASE = (
 const FORWARDED_REQUEST_HEADERS = [
   "accept",
   "authorization",
+  "cookie",
   "content-type",
   "idempotency-key",
   "x-api-key",
@@ -62,6 +63,13 @@ async function proxyToKestrelBackend(
       if (val !== null) {
         responseHeaders.set(headerName, val);
       }
+    }
+
+    // Relay session cookies (kmq_access / kmq_refresh) untouched. Note: via this
+    // proxy they are scoped to the dashboard host; the browser client talks to
+    // the API origin directly so web + dashboard share one cookie scope.
+    for (const cookie of upstreamResponse.headers.getSetCookie()) {
+      responseHeaders.append("set-cookie", cookie);
     }
 
     if (upstreamResponse.status === 204) {

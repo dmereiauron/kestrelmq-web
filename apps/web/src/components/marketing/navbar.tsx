@@ -77,7 +77,50 @@ const NAV_ITEMS: NavItem[] = [
   },
 ];
 
+const KESTREL_API_URL = (
+  process.env.NEXT_PUBLIC_KESTREL_API_URL?.trim() || "http://localhost:3000"
+).replace(/\/+$/, "");
+
+let sessionProbe: Promise<boolean> | null = null;
+
+/**
+ * Cookie session probe (`GET /v1/auth/session`, credentials: include). Mirrors
+ * `checkBrowserSession()` from @kestrelmq/api-client, inlined so the marketing
+ * site does not pull in the SDK. Resolves false on any failure.
+ */
+function probeBrowserSession(): Promise<boolean> {
+  sessionProbe ??= fetch(`${KESTREL_API_URL}/v1/auth/session`, {
+    method: "GET",
+    headers: { Accept: "application/json" },
+    credentials: "include",
+  })
+    .then(async (res) =>
+      res.ok
+        ? Boolean(((await res.json()) as { authenticated?: boolean }).authenticated)
+        : false
+    )
+    .catch(() => false);
+  return sessionProbe;
+}
+
+function useIsAuthenticated(): boolean {
+  const [authenticated, setAuthenticated] = React.useState(false);
+  React.useEffect(() => {
+    let cancelled = false;
+    void probeBrowserSession().then((ok) => {
+      if (!cancelled) setAuthenticated(ok);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+  return authenticated;
+}
+
+const OPEN_DASHBOARD_URL = `${DASHBOARD_URL}/dashboard/deliveries`;
+
 export function MobileNavDrawer() {
+  const authenticated = useIsAuthenticated();
   const [open, setOpen] = React.useState(false);
   const pathname = usePathname();
 
@@ -172,34 +215,49 @@ export function MobileNavDrawer() {
 
         {/* Drawer Footer */}
         <div className="mt-auto flex flex-col gap-3 border-t border-border bg-bg-base/60 px-5 pt-5 pb-7">
+          {authenticated ? (
+            <Button
+              nativeButton={false}
+              render={
+                <a href={OPEN_DASHBOARD_URL} onClick={() => setOpen(false)} />
+              }
+              className="h-11 w-full justify-center gap-2 rounded-[8px] bg-accent-primary font-sans text-[14.5px] font-semibold text-[#09090B] hover:bg-accent-primary-hover"
+            >
+              <span>Open Dashboard →</span>
+            </Button>
+          ) : (
+            <>
           <Button
-            variant="outline"
-            nativeButton={false}
-            render={
-              <a
-                href={`${DASHBOARD_URL}/login`}
-                onClick={() => setOpen(false)}
-              />
-            }
-            className="h-11 w-full justify-center gap-2 rounded-[8px] border-border bg-bg-elevated font-sans text-[14px] font-medium text-text-primary hover:bg-bg-hover"
-          >
-            <LogIn className="size-4 text-text-secondary" />
-            <span>Sign In</span>
-          </Button>
-
-          <Button
-            nativeButton={false}
-            render={
-              <a
-                href={`${DASHBOARD_URL}/register`}
-                onClick={() => setOpen(false)}
-              />
-            }
-            className="h-11 w-full justify-center gap-2 rounded-[8px] bg-accent-primary font-sans text-[14.5px] font-semibold text-[#09090B] hover:bg-accent-primary-hover"
-          >
-            <span>Get Started</span>
-            <ArrowRight className="size-4" />
-          </Button>
+              variant="outline"
+              nativeButton={false}
+              render={
+                <a
+                  href={`${DASHBOARD_URL}/login`}
+                  onClick={() => setOpen(false)}
+                />
+              }
+              className="h-11 w-full justify-center gap-2 rounded-[8px] border-border bg-bg-elevated font-sans text-[14px] font-medium text-text-primary hover:bg-bg-hover"
+            >
+              <LogIn className="size-4 text-text-secondary" />
+              <span>Sign In</span>
+            </Button>
+  
+            <Button
+              nativeButton={false}
+              render={
+                <a
+                  href={`${DASHBOARD_URL}/register`}
+                  onClick={() => setOpen(false)}
+                />
+              }
+              className="h-11 w-full justify-center gap-2 rounded-[8px] bg-accent-primary font-sans text-[14.5px] font-semibold text-[#09090B] hover:bg-accent-primary-hover"
+            >
+              <span>Get Started</span>
+              <ArrowRight className="size-4" />
+            </Button>
+  
+            </>
+          )}
 
           <div className="flex items-center justify-between gap-2 pt-1">
             <span className="inline-flex items-center gap-1.5 rounded-[6px] border border-border bg-bg-elevated px-2.5 py-1 font-mono text-[10.5px] text-text-secondary">
@@ -228,6 +286,7 @@ export function MobileNavDrawer() {
 
 export function Navbar() {
   const pathname = usePathname();
+  const authenticated = useIsAuthenticated();
   const isLegal = pathname?.startsWith("/legal");
 
   return (
@@ -280,34 +339,57 @@ export function Navbar() {
           >
             <GitHubIcon className="size-[18px]" />
           </a>
+          {authenticated ? (
+            <Button
+              nativeButton={false}
+              render={<a href={OPEN_DASHBOARD_URL} />}
+              className="h-9 gap-1.5 rounded-[7px] bg-accent-primary px-4 font-sans text-[13px] font-semibold text-[#09090B] shadow-xs hover:bg-accent-primary-hover"
+            >
+              <span>Open Dashboard →</span>
+            </Button>
+          ) : (
+            <>
           <Button
-            variant="ghost"
-            nativeButton={false}
-            render={<a href={`${DASHBOARD_URL}/login`} />}
-            className="h-9 rounded-[7px] px-3.5 font-sans text-[13px] font-medium text-text-secondary hover:bg-bg-hover hover:text-text-primary"
-          >
-            Sign In
-          </Button>
-          <Button
-            nativeButton={false}
-            render={<a href={`${DASHBOARD_URL}/register`} />}
-            className="h-9 gap-1.5 rounded-[7px] bg-accent-primary px-4 font-sans text-[13px] font-semibold text-[#09090B] shadow-xs hover:bg-accent-primary-hover"
-          >
-            <span>Get Started</span>
-          </Button>
+              variant="ghost"
+              nativeButton={false}
+              render={<a href={`${DASHBOARD_URL}/login`} />}
+              className="h-9 rounded-[7px] px-3.5 font-sans text-[13px] font-medium text-text-secondary hover:bg-bg-hover hover:text-text-primary"
+            >
+              Sign In
+            </Button>
+            <Button
+              nativeButton={false}
+              render={<a href={`${DASHBOARD_URL}/register`} />}
+              className="h-9 gap-1.5 rounded-[7px] bg-accent-primary px-4 font-sans text-[13px] font-semibold text-[#09090B] shadow-xs hover:bg-accent-primary-hover"
+            >
+              <span>Get Started</span>
+            </Button>
+            </>
+          )}
         </div>
 
         {/* Mobile Actions */}
         <div className="flex items-center gap-2.5 md:hidden">
+          {authenticated ? (
+            <Button
+              size="sm"
+              nativeButton={false}
+              render={<a href={OPEN_DASHBOARD_URL} />}
+              className="h-8 bg-accent-primary px-2.5 font-sans text-xs font-semibold text-[#09090B] hover:bg-accent-primary-hover"
+            >
+              Open Dashboard →
+            </Button>
+          ) : (
           <Button
-            variant="ghost"
-            size="sm"
-            nativeButton={false}
-            render={<a href={`${DASHBOARD_URL}/login`} />}
-            className="h-8 px-2.5 font-sans text-xs font-medium text-text-secondary hover:bg-bg-hover hover:text-text-primary"
-          >
-            Sign In
-          </Button>
+              variant="ghost"
+              size="sm"
+              nativeButton={false}
+              render={<a href={`${DASHBOARD_URL}/login`} />}
+              className="h-8 px-2.5 font-sans text-xs font-medium text-text-secondary hover:bg-bg-hover hover:text-text-primary"
+            >
+              Sign In
+            </Button>
+          )}
           <MobileNavDrawer />
         </div>
       </div>

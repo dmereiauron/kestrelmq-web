@@ -69,14 +69,12 @@ export const KESTREL_API_URL = (
 ).replace(/\/+$/, "");
 
 /**
- * Browser requests use the same-origin Next.js BFF proxy (`/api/v1/*`) so
- * headers like `X-Workspace-Id` and `X-API-Key` never fail cross-origin CORS
- * preflights against NestJS. Server-side requests go directly to `KESTREL_API_URL`.
+ * Browser and server requests go directly to `KESTREL_API_URL` with
+ * `credentials: "include"` so the `kmq_access` / `kmq_refresh` cookies live on
+ * the API origin and are shared by every first-party app (web + dashboard).
+ * A same-origin BFF proxy would scope them to the dashboard host only.
  */
 export function getRuntimeBaseUrl(): string {
-  if (typeof window !== "undefined" && window.location?.origin) {
-    return `${window.location.origin}/api`;
-  }
   return KESTREL_API_URL;
 }
 
@@ -115,11 +113,10 @@ export interface AuthUser {
   createdAt: string;
 }
 
+/** Auth responses set HttpOnly cookies; the body carries only the user. */
 export interface AuthTokenResponse {
-  accessToken: string;
-  refreshToken: string;
-  expiresIn: number;
   user: AuthUser;
+  expiresIn?: number;
 }
 
 export interface RegisterInput {
@@ -636,7 +633,6 @@ interface RestRequestOptions {
   method?: "GET" | "POST" | "PATCH" | "PUT" | "DELETE";
   path: string;
   body?: unknown;
-  accessToken?: string | null;
   workspaceId?: string | null;
   timeoutMs?: number;
 }
@@ -652,9 +648,6 @@ async function restRequest<T>(options: RestRequestOptions): Promise<T> {
     Accept: "application/json, application/problem+json",
   };
 
-  if (options.accessToken) {
-    headers.Authorization = `Bearer ${options.accessToken}`;
-  }
   if (options.workspaceId) {
     headers["X-Workspace-Id"] = options.workspaceId;
   }
@@ -672,6 +665,7 @@ async function restRequest<T>(options: RestRequestOptions): Promise<T> {
       method: options.method ?? "GET",
       headers,
       body: options.body !== undefined ? JSON.stringify(options.body) : undefined,
+      credentials: "include",
       signal: controller.signal,
     });
   } catch (err) {
@@ -783,26 +777,48 @@ export async function loginAccount(
   });
 }
 
-export async function refreshSession(
-  refreshToken: string
-): Promise<AuthTokenResponse> {
-  return restRequest<AuthTokenResponse>({
-    method: "POST",
-    path: "/auth/refresh",
-    body: { refreshToken },
-  });
+/** Rotates the `kmq_access` / `kmq_refresh` cookies. No token material in JS. */
+export async function refreshSession(): Promise<void> {
+  await restRequest<unknown>({ method: "POST", path: "/auth/refresh" });
 }
 
-export async function logoutSession(
-  _refreshToken?: string | null,
-  accessToken?: string | null
-): Promise<void> {
-  if (!accessToken) return;
-  await restRequest<void>({
-    method: "POST",
-    path: "/auth/logout",
-    accessToken,
-  });
+/** Cookie-authenticated profile of the current session. */
+export async function fetchCurrentUser(): Promise<AuthUser> {
+  return restRequest<AuthUser>({ method: "GET", path: "/auth/me" });
+}
+
+export async function logoutSession(): Promise<void> {
+  await restRequest<void>({ method: "POST", path: "/auth/logout" });
+}
+
+export interface BrowserSessionResult {
+  authenticated: boolean;
+  user?: { id: string; email: string; name: string };
+}
+
+/**
+ * Lightweight cross-origin session probe (`GET /v1/auth/session`). Never
+ * throws: any failure resolves to `{ authenticated: false }`.
+ */
+export async function checkBrowserSession(
+  apiBaseUrl?: string
+): Promise<BrowserSessionResult> {
+  try {
+    const response = await fetch(
+      `${getApiV1BaseUrl(apiBaseUrl ?? KESTREL_API_URL)}/auth/session`,
+      {
+        method: "GET",
+        headers: { Accept: "application/json" },
+        credentials: "include",
+      }
+    );
+    if (!response.ok) return { authenticated: false };
+    const data = (await response.json()) as Partial<BrowserSessionResult>;
+    if (!data.authenticated) return { authenticated: false };
+    return { authenticated: true, user: data.user };
+  } catch {
+    return { authenticated: false };
+  }
 }
 
 export function slugifyWorkspaceName(name: string): string {
@@ -960,14 +976,12 @@ function savePersistedLiveMembers(
 }
 
 export async function listWorkspaces(
-  _accessToken: string,
   userId?: string | null
 ): Promise<WorkspaceSummary[]> {
   return userId ? getPersistedLiveWorkspaces(userId) : [];
 }
 
 export async function createWorkspace(
-  accessToken: string,
   input: CreateWorkspaceInput,
   ownerUser?: AuthUser | null
 ): Promise<WorkspaceSummary> {
@@ -975,7 +989,6 @@ export async function createWorkspace(
   const created = await restRequest<WorkspaceSummary>({
     method: "POST",
     path: "/workspaces",
-    accessToken,
     body: {
       name: input.name.trim(),
       ...(explicitSlug && explicitSlug.length >= 2
@@ -2698,14 +2711,12 @@ export function clearCachedWorkspaceApiKey(
 }
 
 async function provisionWorkspaceTestApiKey(
-  accessToken: string,
   workspaceId: string
 ): Promise<string | null> {
   try {
     const created = await restRequest<CreatedApiKeyResponse>({
       method: "POST",
       path: `/workspaces/${encodeURIComponent(workspaceId)}/api-keys`,
-      accessToken,
       workspaceId,
       body: { name: "Control Plane Console" },
     });
@@ -2723,11 +2734,16 @@ async function provisionWorkspaceTestApiKey(
 export interface CreateKestrelSdkClientOptions {
   demoMode?: boolean;
   apiKey?: string | null;
-  onRefreshToken?: () => Promise<string | null>;
+  /** Called once after a 401; resolves true when the cookie session was rotated. */
+  onRefreshSession?: () => Promise<boolean>;
 }
 
+/**
+ * Builds the SDK client for the control plane. Browser sessions authenticate
+ * with HttpOnly cookies (`credentials: "include"`); no bearer token is attached
+ * unless an explicit `kmq_live_*` API key is supplied (ingestion endpoints).
+ */
 export function createKestrelSdkClient(
-  accessToken: string,
   workspaceId?: string,
   options: CreateKestrelSdkClientOptions = {}
 ): KestrelClient {
@@ -2743,8 +2759,7 @@ export function createKestrelSdkClient(
   }
 
   const resolvedWorkspaceId = workspaceId?.trim() || "";
-  const initialToken =
-    options.apiKey?.trim() || accessToken.trim() || "kmq_unauthenticated";
+  const explicitApiKey = options.apiKey?.trim() || null;
 
   const liveFetch: typeof globalThis.fetch = async (input, init) => {
     const rawUrl =
@@ -2753,97 +2768,56 @@ export function createKestrelSdkClient(
         : input instanceof URL
           ? input.toString()
           : input.url;
-    const parsedUrl = new URL(
-      rawUrl,
-      typeof window !== "undefined" ? window.location.origin : KESTREL_API_URL
-    );
+    const parsedUrl = new URL(rawUrl, KESTREL_API_URL);
     const isIngestionEndpoint =
       parsedUrl.pathname.endsWith("/v1/events") ||
       parsedUrl.pathname.endsWith("/v1/events/bulk");
 
-    const buildHeaders = (
-      bearerToken: string,
-      explicitApiKey?: string | null
-    ): Headers => {
+    const send = (apiKey: string | null): Promise<Response> => {
       const merged = new Headers(init?.headers);
-      if (explicitApiKey && explicitApiKey.startsWith("kmq_live_")) {
-        merged.set("Authorization", `Bearer ${explicitApiKey}`);
-        merged.set("X-API-Key", explicitApiKey);
-      } else {
-        merged.set("Authorization", `Bearer ${bearerToken}`);
+      // The SDK always sets a placeholder Authorization header; cookies replace it.
+      merged.delete("Authorization");
+      if (apiKey && apiKey.startsWith("kmq_live_")) {
+        merged.set("Authorization", `Bearer ${apiKey}`);
+        merged.set("X-API-Key", apiKey);
       }
       if (resolvedWorkspaceId) {
         merged.set("X-Workspace-Id", resolvedWorkspaceId);
       }
-      return merged;
+      return globalThis.fetch(input, {
+        ...init,
+        headers: merged,
+        credentials: "include",
+      });
     };
 
     let cachedKey = isIngestionEndpoint
-      ? options.apiKey || getCachedWorkspaceApiKey(resolvedWorkspaceId)
+      ? explicitApiKey || getCachedWorkspaceApiKey(resolvedWorkspaceId)
       : null;
 
-    if (
-      isIngestionEndpoint &&
-      !cachedKey &&
-      !initialToken.startsWith("kmq_live_") &&
-      resolvedWorkspaceId
-    ) {
-      cachedKey = await provisionWorkspaceTestApiKey(
-        initialToken,
-        resolvedWorkspaceId
-      );
+    if (isIngestionEndpoint && !cachedKey && resolvedWorkspaceId) {
+      cachedKey = await provisionWorkspaceTestApiKey(resolvedWorkspaceId);
     }
 
-    let response = await globalThis.fetch(input, {
-      ...init,
-      headers: buildHeaders(initialToken, cachedKey),
-    });
+    let response = await send(cachedKey);
 
-    if (
-      response.status === 401 &&
-      isIngestionEndpoint &&
-      !initialToken.startsWith("kmq_live_") &&
-      !options.apiKey &&
-      resolvedWorkspaceId
-    ) {
-      if (cachedKey) {
-        clearCachedWorkspaceApiKey(resolvedWorkspaceId);
-      }
-      let tokenForMint = initialToken;
-      let mintedKey = await provisionWorkspaceTestApiKey(
-        tokenForMint,
-        resolvedWorkspaceId
-      );
-      if (!mintedKey && options.onRefreshToken) {
-        const refreshed = await options.onRefreshToken();
-        if (refreshed) {
-          tokenForMint = refreshed;
-          mintedKey = await provisionWorkspaceTestApiKey(
-            tokenForMint,
-            resolvedWorkspaceId
-          );
-        }
-      }
-      if (mintedKey) {
-        response = await globalThis.fetch(input, {
-          ...init,
-          headers: buildHeaders(tokenForMint, mintedKey),
-        });
+    if (response.status === 401 && isIngestionEndpoint && !explicitApiKey) {
+      if (cachedKey) clearCachedWorkspaceApiKey(resolvedWorkspaceId);
+      const minted = resolvedWorkspaceId
+        ? await provisionWorkspaceTestApiKey(resolvedWorkspaceId)
+        : null;
+      if (minted) {
+        response = await send(minted);
       }
     }
 
     if (
       response.status === 401 &&
       !isIngestionEndpoint &&
-      options.onRefreshToken
+      options.onRefreshSession &&
+      (await options.onRefreshSession())
     ) {
-      const refreshedAccessToken = await options.onRefreshToken();
-      if (refreshedAccessToken) {
-        response = await globalThis.fetch(input, {
-          ...init,
-          headers: buildHeaders(refreshedAccessToken, null),
-        });
-      }
+      response = await send(null);
     }
 
     return response;
@@ -2851,7 +2825,7 @@ export function createKestrelSdkClient(
 
   return new KestrelClient({
     baseUrl: getRuntimeBaseUrl(),
-    apiKey: initialToken,
+    apiKey: explicitApiKey || "kmq_unauthenticated",
     workspaceId: resolvedWorkspaceId || undefined,
     fetch: liveFetch,
   });
@@ -2862,11 +2836,10 @@ export function createKestrelSdkClient(
 // ---------------------------------------------------------------------------
 
 export async function fetchWorkspaceIntegrations(
-  accessToken: string | null,
   workspaceId: string,
   demoMode: boolean
 ): Promise<IntegrationItem[]> {
-  if (demoMode || !accessToken) {
+  if (demoMode) {
     return demoState.integrations.map((i) => ({ ...i, workspaceId }));
   }
 
@@ -2875,7 +2848,6 @@ export async function fetchWorkspaceIntegrations(
   >({
     method: "GET",
     path: "/integrations",
-    accessToken,
     workspaceId,
   });
   if (Array.isArray(payload)) return payload;
@@ -2885,12 +2857,11 @@ export async function fetchWorkspaceIntegrations(
 }
 
 export async function createWorkspaceIntegration(
-  accessToken: string | null,
   workspaceId: string,
   input: CreateIntegrationInput,
   demoMode: boolean
 ): Promise<IntegrationItem> {
-  if (demoMode || !accessToken) {
+  if (demoMode) {
     const now = new Date().toISOString();
     const targetHint =
       input.provider === "CUSTOM_WEBHOOK"
@@ -2919,7 +2890,6 @@ export async function createWorkspaceIntegration(
   return restRequest<IntegrationItem>({
     method: "POST",
     path: "/integrations",
-    accessToken,
     workspaceId,
     body: {
       name: input.name.trim(),
@@ -2932,13 +2902,12 @@ export async function createWorkspaceIntegration(
 }
 
 export async function testWorkspaceIntegration(
-  accessToken: string | null,
   workspaceId: string,
   integrationId: string,
   target: string | undefined,
   demoMode: boolean
 ): Promise<TestIntegrationResponse> {
-  if (demoMode || !accessToken) {
+  if (demoMode) {
     await new Promise((r) => setTimeout(r, 180));
     const found = demoState.integrations.find((i) => i.id === integrationId);
     if (found?.provider === "MAILGUN" && (!target || !target.trim())) {
@@ -2963,19 +2932,17 @@ export async function testWorkspaceIntegration(
   return restRequest<TestIntegrationResponse>({
     method: "POST",
     path: `/integrations/${encodeURIComponent(integrationId)}/test`,
-    accessToken,
     workspaceId,
     body: target?.trim() ? { target: target.trim() } : {},
   });
 }
 
 export async function deleteWorkspaceIntegration(
-  accessToken: string | null,
   workspaceId: string,
   integrationId: string,
   demoMode: boolean
 ): Promise<void> {
-  if (demoMode || !accessToken) {
+  if (demoMode) {
     demoState.integrations = demoState.integrations.filter(
       (i) => i.id !== integrationId
     );
@@ -2988,17 +2955,15 @@ export async function deleteWorkspaceIntegration(
   await restRequest<void>({
     method: "DELETE",
     path: `/integrations/${encodeURIComponent(integrationId)}`,
-    accessToken,
     workspaceId,
   });
 }
 
 export async function fetchWorkspaceTemplates(
-  accessToken: string | null,
   workspaceId: string,
   demoMode: boolean
 ): Promise<TemplateItem[]> {
-  if (demoMode || !accessToken) {
+  if (demoMode) {
     return demoState.templates.map((t) => ({ ...t, workspaceId }));
   }
 
@@ -3008,7 +2973,6 @@ export async function fetchWorkspaceTemplates(
     >({
       method: "GET",
       path: "/templates",
-      accessToken,
       workspaceId,
     });
     if (Array.isArray(payload)) return payload;
@@ -3021,12 +2985,11 @@ export async function fetchWorkspaceTemplates(
 }
 
 export async function createWorkspaceTemplate(
-  accessToken: string | null,
   workspaceId: string,
   input: CreateTemplateInput,
   demoMode: boolean
 ): Promise<TemplateItem> {
-  if (demoMode || !accessToken) {
+  if (demoMode) {
     const now = new Date().toISOString();
     const created: TemplateItem = {
       id: `tpl_${makeUuid().slice(0, 8)}`,
@@ -3044,7 +3007,6 @@ export async function createWorkspaceTemplate(
   return restRequest<TemplateItem>({
     method: "POST",
     path: "/templates",
-    accessToken,
     workspaceId,
     body: {
       name: input.name.trim(),
@@ -3057,11 +3019,10 @@ export async function createWorkspaceTemplate(
 }
 
 export async function fetchWorkspaceRules(
-  accessToken: string | null,
   workspaceId: string,
   demoMode: boolean
 ): Promise<RoutingRuleItem[]> {
-  if (demoMode || !accessToken) {
+  if (demoMode) {
     return demoState.rules.map((r) => {
       const integration = demoState.integrations.find(
         (i) => i.id === r.integrationId
@@ -3084,7 +3045,6 @@ export async function fetchWorkspaceRules(
   >({
     method: "GET",
     path: "/rules",
-    accessToken,
     workspaceId,
   });
   if (Array.isArray(payload)) return payload;
@@ -3094,12 +3054,11 @@ export async function fetchWorkspaceRules(
 }
 
 export async function createWorkspaceRule(
-  accessToken: string | null,
   workspaceId: string,
   input: CreateRoutingRuleInput,
   demoMode: boolean
 ): Promise<RoutingRuleItem> {
-  if (demoMode || !accessToken) {
+  if (demoMode) {
     const now = new Date().toISOString();
     const integration = demoState.integrations.find(
       (i) => i.id === input.integrationId
@@ -3129,7 +3088,6 @@ export async function createWorkspaceRule(
   return restRequest<RoutingRuleItem>({
     method: "POST",
     path: "/rules",
-    accessToken,
     workspaceId,
     body: {
       eventName: input.eventName.trim(),
@@ -3146,13 +3104,12 @@ export async function createWorkspaceRule(
 }
 
 export async function updateWorkspaceRule(
-  accessToken: string | null,
   workspaceId: string,
   ruleId: string,
   input: UpdateRoutingRuleInput,
   demoMode: boolean
 ): Promise<RoutingRuleItem> {
-  if (demoMode || !accessToken) {
+  if (demoMode) {
     const idx = demoState.rules.findIndex((r) => r.id === ruleId);
     if (idx < 0) {
       throw new Error(`Rule ${ruleId} not found`);
@@ -3179,19 +3136,17 @@ export async function updateWorkspaceRule(
   return restRequest<RoutingRuleItem>({
     method: "PATCH",
     path: `/rules/${encodeURIComponent(ruleId)}`,
-    accessToken,
     workspaceId,
     body: input,
   });
 }
 
 export async function deleteWorkspaceRule(
-  accessToken: string | null,
   workspaceId: string,
   ruleId: string,
   demoMode: boolean
 ): Promise<void> {
-  if (demoMode || !accessToken) {
+  if (demoMode) {
     demoState.rules = demoState.rules.filter((r) => r.id !== ruleId);
     return;
   }
@@ -3199,7 +3154,6 @@ export async function deleteWorkspaceRule(
   await restRequest<void>({
     method: "DELETE",
     path: `/rules/${encodeURIComponent(ruleId)}`,
-    accessToken,
     workspaceId,
   });
 }
@@ -3209,11 +3163,10 @@ export async function deleteWorkspaceRule(
 // ---------------------------------------------------------------------------
 
 export async function fetchWorkspaceSchemas(
-  accessToken: string | null,
   workspaceId: string,
   demoMode: boolean
 ): Promise<EventSchemaItem[]> {
-  if (demoMode || !accessToken) {
+  if (demoMode) {
     return demoState.schemas.map((s) => ({ ...s, workspaceId }));
   }
 
@@ -3222,7 +3175,6 @@ export async function fetchWorkspaceSchemas(
   >({
     method: "GET",
     path: "/schemas",
-    accessToken,
     workspaceId,
   });
   if (Array.isArray(payload)) return payload;
@@ -3232,31 +3184,28 @@ export async function fetchWorkspaceSchemas(
 }
 
 export async function inferWorkspaceSchema(
-  accessToken: string | null,
   workspaceId: string,
   samplePayload: Record<string, unknown>,
   demoMode: boolean
 ): Promise<InferSchemaResponse> {
-  if (demoMode || !accessToken) {
+  if (demoMode) {
     return inferDraft07SchemaFromPayload(samplePayload);
   }
 
   return restRequest<InferSchemaResponse>({
     method: "POST",
     path: "/schemas/infer",
-    accessToken,
     workspaceId,
     body: { samplePayload },
   });
 }
 
 export async function upsertWorkspaceSchema(
-  accessToken: string | null,
   workspaceId: string,
   input: UpsertSchemaInput,
   demoMode: boolean
 ): Promise<EventSchemaItem> {
-  if (demoMode || !accessToken) {
+  if (demoMode) {
     const now = new Date().toISOString();
     const trimmedName = input.eventName.trim();
     const sample = input.samplePayload ?? {};
@@ -3308,7 +3257,6 @@ export async function upsertWorkspaceSchema(
   return restRequest<EventSchemaItem>({
     method: "POST",
     path: "/schemas",
-    accessToken,
     workspaceId,
     body: {
       eventName: input.eventName.trim(),
@@ -3324,13 +3272,12 @@ export async function upsertWorkspaceSchema(
 }
 
 export async function updateWorkspaceSchema(
-  accessToken: string | null,
   workspaceId: string,
   schemaId: string,
   input: UpdateSchemaInput,
   demoMode: boolean
 ): Promise<EventSchemaItem> {
-  if (demoMode || !accessToken) {
+  if (demoMode) {
     const idx = demoState.schemas.findIndex((s) => s.id === schemaId);
     if (idx < 0) throw new Error(`Schema ${schemaId} not found`);
     const existing = demoState.schemas[idx];
@@ -3354,19 +3301,17 @@ export async function updateWorkspaceSchema(
   return restRequest<EventSchemaItem>({
     method: "PATCH",
     path: `/schemas/${encodeURIComponent(schemaId)}`,
-    accessToken,
     workspaceId,
     body: input,
   });
 }
 
 export async function deleteWorkspaceSchema(
-  accessToken: string | null,
   workspaceId: string,
   schemaId: string,
   demoMode: boolean
 ): Promise<void> {
-  if (demoMode || !accessToken) {
+  if (demoMode) {
     demoState.schemas = demoState.schemas.filter((s) => s.id !== schemaId);
     return;
   }
@@ -3374,7 +3319,6 @@ export async function deleteWorkspaceSchema(
   await restRequest<void>({
     method: "DELETE",
     path: `/schemas/${encodeURIComponent(schemaId)}`,
-    accessToken,
     workspaceId,
   });
 }
@@ -3384,11 +3328,10 @@ export async function deleteWorkspaceSchema(
 // ---------------------------------------------------------------------------
 
 export async function fetchInboundSources(
-  accessToken: string | null,
   workspaceId: string,
   demoMode: boolean
 ): Promise<InboundSourceItem[]> {
-  if (demoMode || !accessToken) {
+  if (demoMode) {
     return demoState.inboundSources.map((s) => ({ ...s, workspaceId }));
   }
 
@@ -3397,7 +3340,6 @@ export async function fetchInboundSources(
   >({
     method: "GET",
     path: "/inbound-sources",
-    accessToken,
     workspaceId,
   });
   if (Array.isArray(payload)) return payload;
@@ -3407,12 +3349,11 @@ export async function fetchInboundSources(
 }
 
 export async function createInboundSource(
-  accessToken: string | null,
   workspaceId: string,
   input: CreateInboundSourceInput,
   demoMode: boolean
 ): Promise<InboundSourceItem> {
-  if (demoMode || !accessToken) {
+  if (demoMode) {
     const now = new Date().toISOString();
     const autoSlug = `${slugifyWorkspaceName(input.name)}-${makeHex(6)}`;
     const created: InboundSourceItem = {
@@ -3439,7 +3380,6 @@ export async function createInboundSource(
   return restRequest<InboundSourceItem>({
     method: "POST",
     path: "/inbound-sources",
-    accessToken,
     workspaceId,
     body: {
       name: input.name.trim(),
@@ -3457,12 +3397,11 @@ export async function createInboundSource(
 }
 
 export async function pauseInboundSource(
-  accessToken: string | null,
   workspaceId: string,
   sourceId: string,
   demoMode: boolean
 ): Promise<InboundSourceItem> {
-  if (demoMode || !accessToken) {
+  if (demoMode) {
     const idx = demoState.inboundSources.findIndex((s) => s.id === sourceId);
     if (idx < 0) throw new Error(`Inbound source ${sourceId} not found`);
     const updated: InboundSourceItem = {
@@ -3479,19 +3418,17 @@ export async function pauseInboundSource(
   >({
     method: "POST",
     path: `/inbound-sources/${encodeURIComponent(sourceId)}/pause`,
-    accessToken,
     workspaceId,
   });
   return "source" in resp ? resp.source : resp;
 }
 
 export async function resumeInboundSource(
-  accessToken: string | null,
   workspaceId: string,
   sourceId: string,
   demoMode: boolean
 ): Promise<ResumeInboundSourceResponse> {
-  if (demoMode || !accessToken) {
+  if (demoMode) {
     const idx = demoState.inboundSources.findIndex((s) => s.id === sourceId);
     if (idx < 0) throw new Error(`Inbound source ${sourceId} not found`);
     const prevBuffered = demoState.inboundSources[idx].bufferedCount ?? 0;
@@ -3513,7 +3450,6 @@ export async function resumeInboundSource(
   >({
     method: "POST",
     path: `/inbound-sources/${encodeURIComponent(sourceId)}/resume`,
-    accessToken,
     workspaceId,
   });
 
@@ -3524,12 +3460,11 @@ export async function resumeInboundSource(
 }
 
 export async function deleteInboundSource(
-  accessToken: string | null,
   workspaceId: string,
   sourceId: string,
   demoMode: boolean
 ): Promise<void> {
-  if (demoMode || !accessToken) {
+  if (demoMode) {
     demoState.inboundSources = demoState.inboundSources.filter(
       (s) => s.id !== sourceId
     );
@@ -3539,17 +3474,15 @@ export async function deleteInboundSource(
   await restRequest<void>({
     method: "DELETE",
     path: `/inbound-sources/${encodeURIComponent(sourceId)}`,
-    accessToken,
     workspaceId,
   });
 }
 
 export async function fetchWorkspaceApiKeys(
-  accessToken: string | null,
   workspaceId: string,
   demoMode: boolean
 ): Promise<ApiKeyItem[]> {
-  if (demoMode || !accessToken) {
+  if (demoMode) {
     return demoState.apiKeys.map((k) => ({ ...k, workspaceId }));
   }
 
@@ -3557,12 +3490,11 @@ export async function fetchWorkspaceApiKeys(
 }
 
 export async function createWorkspaceApiKey(
-  accessToken: string | null,
   workspaceId: string,
   name: string,
   demoMode: boolean
 ): Promise<CreatedApiKeyResponse> {
-  if (demoMode || !accessToken) {
+  if (demoMode) {
     const now = new Date().toISOString();
     const rawHex = makeHex(48);
     const fullKey = `kmq_live_${rawHex}`;
@@ -3593,7 +3525,6 @@ export async function createWorkspaceApiKey(
   const created = await restRequest<CreatedApiKeyResponse>({
     method: "POST",
     path: `/workspaces/${encodeURIComponent(workspaceId)}/api-keys`,
-    accessToken,
     workspaceId,
     body: { name: name.trim() },
   });
@@ -3605,12 +3536,11 @@ export async function createWorkspaceApiKey(
 }
 
 export async function revokeWorkspaceApiKey(
-  accessToken: string | null,
   workspaceId: string,
   keyId: string,
   demoMode: boolean
 ): Promise<void> {
-  if (demoMode || !accessToken) {
+  if (demoMode) {
     demoState.apiKeys = demoState.apiKeys.filter((k) => k.id !== keyId);
     return;
   }
@@ -3623,11 +3553,10 @@ export async function revokeWorkspaceApiKey(
 }
 
 export async function rotateWorkspaceWebhookSecret(
-  accessToken: string | null,
   workspaceId: string,
   demoMode: boolean
 ): Promise<RotatedWebhookSecretResponse> {
-  if (demoMode || !accessToken) {
+  if (demoMode) {
     return {
       id: workspaceId,
       webhookSigningSecret: `whsec_${makeHex(64)}`,
@@ -3638,7 +3567,6 @@ export async function rotateWorkspaceWebhookSecret(
   const rotated = await restRequest<RotatedWebhookSecretResponse>({
     method: "POST",
     path: `/workspaces/${encodeURIComponent(workspaceId)}/rotate-secret`,
-    accessToken,
     workspaceId,
   });
   patchPersistedLiveWorkspaceEverywhere(workspaceId, {
@@ -3653,7 +3581,6 @@ export async function rotateWorkspaceWebhookSecret(
 // ---------------------------------------------------------------------------
 
 export async function getWorkspaceDetails(
-  accessToken: string | null,
   workspaceId: string,
   demoMode: boolean,
   fallback?: WorkspaceSummary | null
@@ -3679,18 +3606,16 @@ export async function getWorkspaceDetails(
     };
   };
 
-  if (demoMode || !accessToken) return withDefaults({});
+  if (demoMode) return withDefaults({});
 
   const remote = await restRequest<Partial<WorkspaceSummary>>({
     path: `/workspaces/${encodeURIComponent(workspaceId)}`,
-    accessToken,
     workspaceId,
   });
   return withDefaults(remote);
 }
 
 export async function updateWorkspaceSettings(
-  accessToken: string | null,
   workspaceId: string,
   input: UpdateWorkspaceInput,
   demoMode: boolean
@@ -3703,7 +3628,7 @@ export async function updateWorkspaceSettings(
     updatedAt: new Date().toISOString(),
   };
 
-  if (demoMode || !accessToken) {
+  if (demoMode) {
     return localPatch;
   }
 
@@ -3712,12 +3637,11 @@ export async function updateWorkspaceSettings(
 }
 
 export async function fetchWorkspaceMembers(
-  accessToken: string | null,
   workspaceId: string,
   demoMode: boolean,
   currentUser?: AuthUser | null
 ): Promise<WorkspaceMemberItem[]> {
-  if (demoMode || !accessToken) {
+  if (demoMode) {
     return demoState.members.map((m) => ({ ...m, workspaceId }));
   }
 
@@ -3725,12 +3649,11 @@ export async function fetchWorkspaceMembers(
 }
 
 export async function inviteWorkspaceMember(
-  accessToken: string | null,
   workspaceId: string,
   input: InviteWorkspaceMemberInput,
   demoMode: boolean
 ): Promise<WorkspaceMemberItem> {
-  if (demoMode || !accessToken) {
+  if (demoMode) {
     const email = input.email.trim().toLowerCase();
     const existing = demoState.members.find(
       (m) => m.email.toLowerCase() === email
@@ -3768,7 +3691,6 @@ export async function inviteWorkspaceMember(
   const resp = await restRequest<Record<string, unknown>>({
     method: "POST",
     path: `/workspaces/${encodeURIComponent(workspaceId)}/members`,
-    accessToken,
     workspaceId,
     body: {
       email: input.email.trim(),
@@ -3820,13 +3742,12 @@ export async function inviteWorkspaceMember(
 }
 
 export async function changeWorkspaceMemberRole(
-  accessToken: string | null,
   workspaceId: string,
   member: WorkspaceMemberItem,
   role: WorkspaceRole,
   demoMode: boolean
 ): Promise<WorkspaceMemberItem> {
-  if (demoMode || !accessToken) {
+  if (demoMode) {
     const idx = demoState.members.findIndex((m) => m.id === member.id);
     if (idx >= 0) {
       demoState.members[idx] = { ...demoState.members[idx], role };
@@ -3846,12 +3767,11 @@ export async function changeWorkspaceMemberRole(
 }
 
 export async function removeWorkspaceMember(
-  accessToken: string | null,
   workspaceId: string,
   member: WorkspaceMemberItem,
   demoMode: boolean
 ): Promise<void> {
-  if (demoMode || !accessToken) {
+  if (demoMode) {
     demoState.members = demoState.members.filter((m) => m.id !== member.id);
     return;
   }
