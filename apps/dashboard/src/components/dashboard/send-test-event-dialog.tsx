@@ -67,7 +67,7 @@ export function deriveEventTypeFromPattern(pattern: string): string | null {
   if (!trimmed.includes("*")) {
     candidate = trimmed;
   } else if (trimmed === "*") {
-    candidate = "order.created";
+    candidate = "test.event";
   } else if (trimmed.endsWith(".*")) {
     const prefix = trimmed.slice(0, -2);
     const root = prefix.split(".")[0] ?? prefix;

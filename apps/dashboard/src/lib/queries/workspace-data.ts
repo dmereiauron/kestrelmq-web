@@ -14,6 +14,10 @@ import {
   deleteWorkspaceRule,
   deleteWorkspaceSchema,
   fetchInboundSources,
+  fetchSandboxConfig,
+  fetchSandboxRequests,
+  updateSandboxConfig,
+  pingSandboxSink,
   fetchWorkspaceApiKeys,
   fetchWorkspaceIntegrations,
   fetchWorkspaceMembers,
@@ -37,6 +41,7 @@ import {
   type CreateRoutingRuleInput,
   type CreateTemplateInput,
   type InviteWorkspaceMemberInput,
+  type SandboxSimulateMode,
   type UpdateRoutingRuleInput,
   type UpdateWorkspaceInput,
   type UpsertSchemaInput,
@@ -140,6 +145,53 @@ export function useInboundSourcesQuery() {
     inboundSourcesOptions(useKestrelScope()),
     "/v1/inbound-sources"
   );
+}
+
+export function useSandboxRequestsQuery({ enabled = true } = {}) {
+  const s = useKestrelScope();
+  return useKestrelQuery(
+    queryOptions({
+      queryKey: kestrelKeys.sandbox.list(s.workspaceId, s.isDemo),
+      queryFn: () => fetchSandboxRequests(s.workspaceId!, s.isDemo),
+      enabled: s.enabled && enabled,
+      refetchInterval: 5000,
+    }),
+    `/v1/sandbox/sink/${s.workspaceId}/requests`
+  );
+}
+
+export function useSandboxConfigQuery() {
+  const s = useKestrelScope();
+  return useKestrelQuery(
+    queryOptions({
+      queryKey: [...kestrelKeys.sandbox.all(s.workspaceId, s.isDemo), "config"],
+      queryFn: () => fetchSandboxConfig(s.workspaceId!, s.isDemo),
+      enabled: s.enabled,
+    }),
+    `/v1/sandbox/sink/${s.workspaceId}/config`
+  );
+}
+
+export function useUpdateSandboxConfig() {
+  const c = useMutationContext();
+  return useKestrelMutation({
+    mutationFn: (mode: SandboxSimulateMode) =>
+      c.run((ws) => updateSandboxConfig(ws, mode, c.isDemo)),
+    instance: `/v1/sandbox/sink/${c.workspaceId}/config`,
+    invalidates: [
+      [...kestrelKeys.sandbox.all(c.workspaceId, c.isDemo), "config"],
+    ],
+  });
+}
+
+export function usePingSandbox() {
+  const c = useMutationContext();
+  return useKestrelMutation({
+    mutationFn: (mode: SandboxSimulateMode) =>
+      c.run((ws) => pingSandboxSink(ws, mode, c.isDemo)),
+    instance: `/v1/sandbox/sink/${c.workspaceId}`,
+    invalidates: [kestrelKeys.sandbox.all(c.workspaceId, c.isDemo)],
+  });
 }
 
 export function useApiKeysQuery() {

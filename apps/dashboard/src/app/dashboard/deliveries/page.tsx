@@ -41,6 +41,7 @@ import {
   type DeliveryStatus,
   type IntegrationItem,
 } from "@kestrelmq/api-client";
+import { useCreateEchoSandbox } from "@/components/dashboard/echo-sandbox-panel";
 import { useAuth } from "@/lib/auth-context";
 import {
   useAnalyticsSummary,
@@ -103,19 +104,33 @@ function OnboardingChecklist({
   hasIntegrations: boolean;
   hasRules: boolean;
 }) {
+  const { createSandbox, isCreating: isCreatingSandbox } = useCreateEchoSandbox();
   const steps: OnboardingStep[] = [
     {
-      title: "Add an Integration",
+      title: "Add Integration or Echo Sandbox",
       description:
-        "Connect a Webhook, Mailgun, or Telegram destination for your events.",
+        "Connect a Webhook, Mailgun, or Telegram destination, or spin up the built-in Echo Sandbox.",
       done: hasIntegrations,
       cta: (
-        <Link
+        <div className="flex flex-wrap items-center gap-2">
+          {!hasIntegrations && (
+            <button
+              type="button"
+              disabled={isCreatingSandbox}
+              onClick={() => createSandbox()}
+              className="inline-flex h-8 items-center gap-1.5 rounded-[7px] border border-accent-primary/50 bg-state-warn-bg px-3 font-sans text-xs font-semibold text-accent-primary transition-colors hover:bg-[#1F1F23] disabled:opacity-60"
+            >
+              {isCreatingSandbox && <Loader2 className="size-3.5 animate-spin" />}
+              Use Echo Sandbox
+            </button>
+          )}
+          <Link
           href="/dashboard/rules?tab=integrations"
           className="inline-flex h-8 items-center rounded-[7px] border border-[#242429] bg-[#18181B] px-3 font-sans text-xs font-semibold text-text-primary transition-colors hover:bg-[#1F1F23]"
         >
           {hasIntegrations ? "Manage integrations" : "Add integration"}
-        </Link>
+          </Link>
+        </div>
       ),
     },
     {

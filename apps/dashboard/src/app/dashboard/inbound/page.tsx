@@ -48,6 +48,7 @@ import {
   type InboundProviderType,
   type InboundSourceItem,
 } from "@kestrelmq/api-client";
+import { McpSetupCard } from "@/components/dashboard/mcp-setup-card";
 import { useAuth } from "@/lib/auth-context";
 import {
   useApiKeysQuery,
@@ -708,6 +709,8 @@ export default function InboundAndKeysPage() {
           )}
         </div>
       </section>
+
+      <McpSetupCard />
 
       {/* =================================================================== */}
       {/* DIALOG 1: CREATE INBOUND SOURCE (POST /v1/inbound-sources)          */}

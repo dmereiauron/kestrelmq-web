@@ -28,6 +28,7 @@ import {
   WorkspaceSwitcher,
 } from "@/components/dashboard/sidebar";
 import { MobileTabBar } from "@/components/dashboard/mobile-tab-bar";
+import { EmailVerifyBanner } from "@/components/dashboard/email-verify-banner";
 import { QuotaBanner } from "@/components/dashboard/quota-banner";
 import { SendTestEventDialog } from "@/components/dashboard/send-test-event-dialog";
 import { useAuth } from "@/lib/auth-context";
@@ -373,7 +374,10 @@ function DashboardShellInner({ children }: { children: React.ReactNode }) {
             )}
           >
             {!showBlockingState && !needsWorkspaceOnboarding && (
-              <QuotaBanner className="mb-5" />
+              <>
+                <EmailVerifyBanner className="mb-4" />
+                <QuotaBanner className="mb-5" />
+              </>
             )}
             {children}
           </div>

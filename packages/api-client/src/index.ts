@@ -111,6 +111,8 @@ export interface AuthUser {
   email: string;
   fullName: string;
   createdAt: string;
+  /** ISO timestamp once the email is verified; `null` while unverified (cloud mode). */
+  emailVerifiedAt?: string | null;
 }
 
 /** Auth responses set HttpOnly cookies; the body carries only the user. */
@@ -2919,6 +2921,173 @@ export async function createWorkspaceIntegration(
       isActive: input.isActive ?? true,
     },
   });
+}
+
+// ---------------------------------------------------------------------------
+// Echo Sandbox (`/v1/sandbox/sink/:workspaceId`)
+// ---------------------------------------------------------------------------
+
+export type SandboxSimulateMode = "200" | "500" | "429" | "timeout";
+
+export interface SandboxRequestItem {
+  id: string;
+  receivedAt: string;
+  method: string;
+  headers: Record<string, string>;
+  body: unknown;
+  /** Status the sink answered with, when recorded. */
+  responseStatus?: number;
+}
+
+/** Public sink URL; the response mode is stored server-side via `/config`. */
+export function getSandboxSinkUrl(workspaceId: string): string {
+  return `${getApiV1BaseUrl()}/sandbox/sink/${encodeURIComponent(workspaceId)}`;
+}
+
+const DEMO_SANDBOX_REQUESTS: SandboxRequestItem[] = [];
+let demoSandboxMode: SandboxSimulateMode = "200";
+
+const SANDBOX_MODES: readonly string[] = ["200", "500", "429", "timeout"];
+
+function parseSandboxMode(raw: unknown): SandboxSimulateMode {
+  const r = (raw ?? {}) as Record<string, unknown>;
+  const value = String(r.mode ?? r.simulate ?? r.status ?? "200");
+  return SANDBOX_MODES.includes(value) ? (value as SandboxSimulateMode) : "200";
+}
+
+/** `GET /v1/sandbox/sink/:workspaceId/config` */
+export async function fetchSandboxConfig(
+  workspaceId: string,
+  demoMode: boolean
+): Promise<SandboxSimulateMode> {
+  if (demoMode) return demoSandboxMode;
+  const raw = await restRequest<unknown>({
+    method: "GET",
+    path: `/sandbox/sink/${encodeURIComponent(workspaceId)}/config`,
+    workspaceId,
+  });
+  return parseSandboxMode(raw);
+}
+
+/** `PATCH /v1/sandbox/sink/:workspaceId/config` */
+export async function updateSandboxConfig(
+  workspaceId: string,
+  mode: SandboxSimulateMode,
+  demoMode: boolean
+): Promise<SandboxSimulateMode> {
+  if (demoMode) {
+    demoSandboxMode = mode;
+    return mode;
+  }
+  const raw = await restRequest<unknown>({
+    method: "PATCH",
+    path: `/sandbox/sink/${encodeURIComponent(workspaceId)}/config`,
+    workspaceId,
+    body: { mode },
+  });
+  return raw && typeof raw === "object" ? parseSandboxMode(raw) : mode;
+}
+
+function normalizeSandboxRequests(raw: unknown): SandboxRequestItem[] {
+  const list: unknown[] = Array.isArray(raw)
+    ? raw
+    : raw && typeof raw === "object"
+      ? ((raw as { data?: unknown[]; requests?: unknown[] }).data ??
+        (raw as { requests?: unknown[] }).requests ??
+        [])
+      : [];
+  return list.slice(0, 20).map((entry, index) => {
+    const r = (entry ?? {}) as Record<string, unknown>;
+    return {
+      id: typeof r.id === "string" ? r.id : `req_${index}`,
+      receivedAt:
+        typeof r.receivedAt === "string"
+          ? r.receivedAt
+          : typeof r.createdAt === "string"
+            ? r.createdAt
+            : new Date().toISOString(),
+      method: typeof r.method === "string" ? r.method : "POST",
+      headers:
+        r.headers && typeof r.headers === "object"
+          ? (r.headers as Record<string, string>)
+          : {},
+      body: r.body ?? r.payload ?? null,
+      ...(typeof r.responseStatus === "number"
+        ? { responseStatus: r.responseStatus }
+        : {}),
+    };
+  });
+}
+
+export async function fetchSandboxRequests(
+  workspaceId: string,
+  demoMode: boolean
+): Promise<SandboxRequestItem[]> {
+  if (demoMode) return DEMO_SANDBOX_REQUESTS.slice(0, 20);
+  const raw = await restRequest<unknown>({
+    method: "GET",
+    path: `/sandbox/sink/${encodeURIComponent(workspaceId)}/requests`,
+    workspaceId,
+  });
+  return normalizeSandboxRequests(raw);
+}
+
+export interface SandboxPingResult {
+  status: number;
+  durationMs: number;
+  timedOut: boolean;
+}
+
+/** Fires a test POST at the sink (live: uses the saved mode); non-2xx outcomes are results, not errors. */
+export async function pingSandboxSink(
+  workspaceId: string,
+  mode: SandboxSimulateMode,
+  demoMode: boolean
+): Promise<SandboxPingResult> {
+  const started = Date.now();
+  const body = {
+    event: "sandbox.ping",
+    sentAt: new Date().toISOString(),
+    simulate: mode,
+  };
+  if (demoMode) {
+    const status = mode === "timeout" ? 0 : Number(mode);
+    DEMO_SANDBOX_REQUESTS.unshift({
+      id: `req_${makeUuid().slice(0, 8)}`,
+      receivedAt: new Date().toISOString(),
+      method: "POST",
+      headers: { "content-type": "application/json", "user-agent": "KestrelMQ-Dashboard" },
+      body,
+      responseStatus: status,
+    });
+    DEMO_SANDBOX_REQUESTS.length = Math.min(DEMO_SANDBOX_REQUESTS.length, 20);
+    return { status, durationMs: 12, timedOut: mode === "timeout" };
+  }
+  try {
+    await restRequest<unknown>({
+      method: "POST",
+      path: `/sandbox/sink/${encodeURIComponent(workspaceId)}`,
+      workspaceId,
+      body,
+      timeoutMs: 8000,
+    });
+    return { status: 200, durationMs: Date.now() - started, timedOut: false };
+  } catch (err) {
+    if (err instanceof KestrelTimeoutError) {
+      return { status: 0, durationMs: Date.now() - started, timedOut: true };
+    }
+    const status = (err as { status?: number } | null)?.status;
+    if (typeof status === "number") {
+      return { status, durationMs: Date.now() - started, timedOut: false };
+    }
+    throw err;
+  }
+}
+
+/** Re-sends the email verification link (cloud mode). */
+export async function resendVerificationEmail(demoMode = false): Promise<void> {
+  if (demoMode) return;
+  await restRequest<void>({ method: "POST", path: "/auth/resend-verification" });
 }
 
 export async function testWorkspaceIntegration(
