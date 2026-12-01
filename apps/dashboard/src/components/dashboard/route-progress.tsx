@@ -46,7 +46,6 @@ export function RouteProgress() {
 
     const onClick = (event: MouseEvent) => {
       if (
-        event.defaultPrevented ||
         event.button !== 0 ||
         event.metaKey ||
         event.ctrlKey ||
@@ -70,10 +69,11 @@ export function RouteProgress() {
       start();
     };
 
-    document.addEventListener("click", onClick);
+    // Capture phase + no defaultPrevented check: next/link prevents default and handles the click itself.
+    document.addEventListener("click", onClick, true);
     window.addEventListener("popstate", start);
     return () => {
-      document.removeEventListener("click", onClick);
+      document.removeEventListener("click", onClick, true);
       window.removeEventListener("popstate", start);
       clearTimers();
     };

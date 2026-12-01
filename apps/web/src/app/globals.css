@@ -201,66 +201,24 @@
   line-height: 1.65;
 }
 
-/* Route transitions: 160ms cross-fade + 4px vertical settle (content only). */
-:root {
-  --kmq-route-ease: cubic-bezier(0.22, 1, 0.36, 1);
-}
-
-@keyframes kmq-route-fade {
+/* Route enter: single CSS entrance on the page content (templates remount per navigation). */
+@keyframes kmq-route-enter {
   from {
-    opacity: 0;
+    opacity: 0.01;
+    transform: translateY(6px);
   }
   to {
     opacity: 1;
-  }
-}
-
-@keyframes kmq-route-settle {
-  from {
-    transform: translateY(4px);
-  }
-  to {
     transform: translateY(0);
   }
 }
 
-/* Suppress the default full-page root cross-fade so persistent chrome stays pinned. */
-::view-transition {
-  pointer-events: none;
-}
-::view-transition-old(root) {
-  display: none;
-}
-::view-transition-new(root) {
-  animation: none;
-}
-
-::view-transition-old(.kmq-route-exit) {
-  animation: 160ms var(--kmq-route-ease) both kmq-route-fade reverse;
-}
-::view-transition-new(.kmq-route-enter) {
-  animation:
-    160ms var(--kmq-route-ease) both kmq-route-fade,
-    160ms var(--kmq-route-ease) both kmq-route-settle;
-}
-
-/* Browsers without native View Transitions: animate on template remount. */
-@supports not (view-transition-name: none) {
-  .kmq-route-fallback {
-    animation:
-      160ms var(--kmq-route-ease) both kmq-route-fade,
-      160ms var(--kmq-route-ease) both kmq-route-settle;
-  }
+.kmq-route-enter {
+  animation: kmq-route-enter 180ms cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
 @media (prefers-reduced-motion: reduce) {
-  ::view-transition-old(*),
-  ::view-transition-new(*),
-  ::view-transition-group(*) {
-    animation-duration: 0s !important;
-    animation-delay: 0s !important;
-  }
-  .kmq-route-fallback {
-    animation: none !important;
+  .kmq-route-enter {
+    animation: none;
   }
 }

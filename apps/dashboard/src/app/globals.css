@@ -3,11 +3,11 @@
 @source "../**/*.{ts,tsx}";
 @source "../../../../packages/ui/src/**/*.{ts,tsx}";
 
-/* Dashboard main pane enter: 140ms fade + 3px settle (sidebar/topbar static). */
-@keyframes kmq-pane-enter {
+/* Dashboard main pane enter: 160ms fade + 4px settle (sidebar/topbar static). */
+@keyframes animate-route-enter {
   from {
     opacity: 0;
-    transform: translateY(3px);
+    transform: translateY(4px);
   }
   to {
     opacity: 1;
@@ -15,8 +15,8 @@
   }
 }
 
-.kmq-pane-enter {
-  animation: kmq-pane-enter 140ms ease-out both;
+.animate-route-enter {
+  animation: animate-route-enter 160ms ease-out both;
 }
 
 /* Top route progress bar. */
@@ -44,7 +44,7 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .kmq-pane-enter {
+  .animate-route-enter {
     animation: none;
   }
   .kmq-route-progress,
