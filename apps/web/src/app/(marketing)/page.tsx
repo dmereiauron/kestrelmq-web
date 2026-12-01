@@ -218,7 +218,7 @@ export default function LandingPage() {
                 <div className="rounded-[7px] border border-border bg-bg-elevated px-3 py-2 font-mono text-[11px] text-text-secondary">
                   <span className="text-state-error">400</span>{" "}
                   <span className="text-text-muted">·</span>{" "}
-                  <span>errors.kestrelmq.io/bad-request</span>
+                  <span>errors.kestrelmq.dev/bad-request</span>
                 </div>
               </div>
             </div>

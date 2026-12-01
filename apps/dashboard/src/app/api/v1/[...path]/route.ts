@@ -87,7 +87,7 @@ async function proxyToKestrelBackend(
   } catch {
     return new Response(
       JSON.stringify({
-        type: "https://errors.kestrelmq.io/backend-unreachable",
+        type: "https://errors.kestrelmq.dev/backend-unreachable",
         title: "Control Plane API Unreachable",
         status: 503,
         detail: `Could not reach NestJS API at ${UPSTREAM_API_BASE}.`,

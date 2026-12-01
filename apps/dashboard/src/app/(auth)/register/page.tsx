@@ -291,7 +291,7 @@ export default function RegisterPage() {
               name="email"
               type="email"
               autoComplete="email"
-              placeholder="ada@kestrelmq.io"
+              placeholder="ada@kestrelmq.dev"
               value={email}
               onChange={(e) => {
                 setEmail(e.target.value);

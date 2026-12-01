@@ -41,7 +41,7 @@ export interface ProblemDetailsBannerProps
 }
 
 const DEFAULT_PROBLEM: ProblemDetailsPayload = {
-  type: "https://errors.kestrelmq.io/too-many-requests",
+  type: "https://errors.kestrelmq.dev/too-many-requests",
   title: "Too Many Requests",
   status: 429,
   instance: "/v1/events",

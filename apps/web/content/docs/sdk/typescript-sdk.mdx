@@ -165,7 +165,7 @@ try {
   if (err instanceof KestrelApiError) {
     console.error({
       status: err.status,             // 400 (or 429 on rate limit)
-      type: err.type,                 // "https://errors.kestrelmq.io/bad-request"
+      type: err.type,                 // "https://errors.kestrelmq.dev/bad-request"
       title: err.title,               // "Bad Request"
       detail: err.detail,
       instance: err.instance,         // "/v1/events"
