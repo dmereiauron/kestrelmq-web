@@ -14,6 +14,7 @@ import {
   ShieldCheck,
 } from "lucide-react";
 import { toast } from "sonner";
+import { Turnstile, type TurnstileInstance } from "@marsidev/react-turnstile";
 import { WEB_URL } from "@kestrelmq/ui/config/site";
 import { cn } from "@kestrelmq/ui/lib/utils";
 import {
@@ -25,6 +26,8 @@ import {
   AuthErrorAlert,
   formatAuthErrorMessage,
 } from "../auth-error-alert";
+
+const TURNSTILE_SITE_KEY = process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY;
 
 const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
@@ -73,6 +76,10 @@ export default function LoginPage() {
   const [showPassword, setShowPassword] = React.useState(false);
   const [keepSignedIn, setKeepSignedIn] = React.useState(true);
   const [isSubmitting, setIsSubmitting] = React.useState(false);
+  const [turnstileToken, setTurnstileToken] = React.useState<string | null>(
+    null
+  );
+  const turnstileRef = React.useRef<TurnstileInstance | null>(null);
 
   const [fieldErrors, setFieldErrors] = React.useState<{
     email?: string;
@@ -113,12 +120,18 @@ export default function LoginPage() {
 
     setIsSubmitting(true);
     try {
-      await login({ email: email.trim(), password });
+      await login({
+        email: email.trim(),
+        password,
+        turnstileToken: turnstileToken ?? undefined,
+      });
       toast.success("Signed in to KestrelMQ", {
         description: `Connected to ${KESTREL_API_URL}`,
       });
       router.push("/dashboard/deliveries");
     } catch (err) {
+      setTurnstileToken(null);
+      turnstileRef.current?.reset();
       const normalized = normalizeProblemError(err, "/v1/auth/login");
       const message = formatAuthErrorMessage(normalized, "login");
       setErrorMessage(message);
@@ -327,10 +340,23 @@ export default function LoginPage() {
           </a>
         </div>
 
+        {TURNSTILE_SITE_KEY && (
+          <Turnstile
+            ref={turnstileRef}
+            siteKey={TURNSTILE_SITE_KEY}
+            options={{ theme: "dark", size: "flexible" }}
+            onSuccess={setTurnstileToken}
+            onExpire={() => setTurnstileToken(null)}
+            onError={() => setTurnstileToken(null)}
+          />
+        )}
+
         {/* Primary Submit */}
         <button
           type="submit"
-          disabled={isSubmitting}
+          disabled={
+            isSubmitting || (Boolean(TURNSTILE_SITE_KEY) && !turnstileToken)
+          }
           className="mt-0.5 inline-flex h-[44px] w-full items-center justify-center gap-2 rounded-[9px] bg-accent-primary px-[18px] font-sans text-[14px] font-semibold text-[#09090B] transition-colors hover:bg-accent-primary-hover focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none disabled:pointer-events-none disabled:opacity-60"
         >
           {isSubmitting ? (
