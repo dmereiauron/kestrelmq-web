@@ -861,7 +861,6 @@ export function slugifyWorkspaceName(name: string): string {
 
 const LIVE_WORKSPACES_STORAGE_PREFIX = "kmq.live_workspaces.";
 const LIVE_API_KEYS_STORAGE_PREFIX = "kmq.live_api_keys.";
-const LIVE_MEMBERS_STORAGE_PREFIX = "kmq.live_members.";
 
 function readStorageJson<T>(key: string, fallback: T): T {
   if (typeof window === "undefined") return fallback;
@@ -965,45 +964,6 @@ function recordMintedLiveApiKey(created: CreatedApiKeyResponse): void {
   ]);
 }
 
-function getPersistedLiveMembers(
-  workspaceId: string,
-  seedOwner?: AuthUser | null
-): WorkspaceMemberItem[] {
-  if (!workspaceId) return [];
-  const stored = readStorageJson<WorkspaceMemberItem[]>(
-    `${LIVE_MEMBERS_STORAGE_PREFIX}${workspaceId}`,
-    []
-  );
-  if (Array.isArray(stored) && stored.length > 0) {
-    return stored;
-  }
-  if (seedOwner) {
-    const seeded: WorkspaceMemberItem[] = [
-      {
-        id: `${workspaceId}:${seedOwner.id}`,
-        userId: seedOwner.id,
-        workspaceId,
-        email: seedOwner.email,
-        fullName: seedOwner.fullName || seedOwner.email.split("@")[0],
-        role: "OWNER",
-        lastActiveLabel: "active session",
-        createdAt: seedOwner.createdAt ?? new Date().toISOString(),
-      },
-    ];
-    savePersistedLiveMembers(workspaceId, seeded);
-    return seeded;
-  }
-  return [];
-}
-
-function savePersistedLiveMembers(
-  workspaceId: string,
-  members: WorkspaceMemberItem[]
-): void {
-  if (!workspaceId) return;
-  writeStorageJson(`${LIVE_MEMBERS_STORAGE_PREFIX}${workspaceId}`, members);
-}
-
 export async function listWorkspaces(
   userId?: string | null
 ): Promise<WorkspaceSummary[]> {
@@ -1032,7 +992,6 @@ export async function createWorkspace(
       ...existing.filter((ws) => ws.id !== created.id),
       created,
     ]);
-    getPersistedLiveMembers(created.id, ownerUser);
   }
 
   return created;
@@ -3886,7 +3845,36 @@ export async function fetchWorkspaceMembers(
     return demoState.members.map((m) => ({ ...m, workspaceId }));
   }
 
-  return getPersistedLiveMembers(workspaceId, currentUser);
+  const rows = await restRequest<Array<Record<string, unknown>>>({
+    path: `/workspaces/${encodeURIComponent(workspaceId)}/members`,
+    workspaceId,
+  });
+  return rows.map((r) => toWorkspaceMemberItem(r, workspaceId));
+}
+
+function toWorkspaceMemberItem(
+  r: Record<string, unknown>,
+  workspaceId: string
+): WorkspaceMemberItem {
+  const user =
+    typeof r.user === "object" && r.user !== null
+      ? (r.user as Record<string, unknown>)
+      : {};
+  const str = (v: unknown): string | null =>
+    typeof v === "string" && v ? v : null;
+  const email = str(r.email) ?? str(user.email) ?? "";
+  return {
+    id: String(r.id),
+    userId: str(r.userId) ?? str(user.id) ?? String(r.id),
+    workspaceId,
+    email,
+    fullName: str(r.fullName) ?? str(user.fullName) ?? email.split("@")[0],
+    role:
+      r.role === "OWNER" || r.role === "ADMIN" || r.role === "VIEWER"
+        ? r.role
+        : "VIEWER",
+    createdAt: str(r.createdAt) ?? new Date().toISOString(),
+  };
 }
 
 export async function inviteWorkspaceMember(
@@ -3973,12 +3961,6 @@ export async function inviteWorkspaceMember(
         : new Date().toISOString(),
   };
 
-  const existing = getPersistedLiveMembers(workspaceId);
-  savePersistedLiveMembers(workspaceId, [
-    ...existing.filter((m) => m.userId !== createdMember.userId),
-    createdMember,
-  ]);
-
   return createdMember;
 }
 
@@ -4010,12 +3992,6 @@ export async function changeWorkspaceMemberRole(
         ? resp.role
         : role,
   };
-  savePersistedLiveMembers(
-    workspaceId,
-    getPersistedLiveMembers(workspaceId).map((m) =>
-      m.userId === member.userId ? updated : m
-    )
-  );
   return updated;
 }
 
@@ -4034,10 +4010,4 @@ export async function removeWorkspaceMember(
     path: `/workspaces/${encodeURIComponent(workspaceId)}/members/${encodeURIComponent(member.id)}`,
     workspaceId,
   });
-  savePersistedLiveMembers(
-    workspaceId,
-    getPersistedLiveMembers(workspaceId).filter(
-      (m) => m.userId !== member.userId
-    )
-  );
 }

@@ -533,7 +533,7 @@ export function useChangeMemberRole() {
       c.run((ws) =>
         changeWorkspaceMemberRole(ws, v.member, v.role, c.isDemo)
       ),
-    instance: (v) => `/v1/workspaces/${c.workspaceId}/members/${v.member.userId}`,
+    instance: (v) => `/v1/workspaces/${c.workspaceId}/members/${v.member.id}`,
     invalidates: [kestrelKeys.members.all(c.workspaceId, c.isDemo)],
   });
 }
@@ -544,7 +544,7 @@ export function useRemoveMember() {
     mutationFn: (member: WorkspaceMemberItem) =>
       c.run((ws) => removeWorkspaceMember(ws, member, c.isDemo)),
     instance: (member) =>
-      `/v1/workspaces/${c.workspaceId}/members/${member.userId}`,
+      `/v1/workspaces/${c.workspaceId}/members/${member.id}`,
     invalidates: [kestrelKeys.members.all(c.workspaceId, c.isDemo)],
   });
 }
