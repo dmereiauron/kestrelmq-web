@@ -1,23 +1,24 @@
-import { source, blogSource } from "@/lib/source";
+import { getAllMarkdownPages, markdownUrl } from "@/lib/markdown";
 import { getSiteUrl } from "@/lib/site-url";
 
 export function GET() {
   const site = getSiteUrl();
-  const docs = source
-    .getPages()
-    .map((p) => `- [${p.data.title}](${site}${p.url}): ${p.data.description ?? ""}`)
-    .join("\n");
-  const posts = blogSource
-    .getPages()
-    .sort((a, b) => b.data.date.localeCompare(a.data.date))
-    .map((p) => `- [${p.data.title}](${site}${p.url}): ${p.data.description ?? ""}`)
-    .join("\n");
+  const line = (p: { title: string; url: string; description: string }) =>
+    `- [${p.title}](${markdownUrl(p.url)}): ${p.description}`;
+  const docs = getAllMarkdownPages("docs").map(line).join("\n");
+  const posts = getAllMarkdownPages("blog").map(line).join("\n");
 
   const body = `# KestrelMQ
 
 Publisher and maintainer: KestrelMQ Engineering (KestrelMQ Core Maintainers), https://github.com/dmereiauron/kestrelmq
 
 > KestrelMQ is an open-source (MIT), self-hosted notification orchestration and guaranteed webhook delivery platform. Events are ingested over a REST API, routed by rules, and delivered to webhooks, email, Telegram and other channels with at-least-once semantics, retries, and a dead-letter queue.
+
+## Pricing
+
+- Self-hosted: $0, MIT licensed, unlimited.
+- Cloud Free: $0, 10k deliveries/month.
+- Cloud Pro: $29/month, 500k deliveries/month.
 
 ## Architecture
 
@@ -43,7 +44,12 @@ Publisher and maintainer: KestrelMQ Engineering (KestrelMQ Core Maintainers), ht
 - Apply migrations: \`docker compose --profile prod exec api npm run prisma:migrate:deploy\`.
 - Guide: ${site}/docs/getting-started/docker-quickstart
 
-## MCP server tools
+## Key Endpoints & MCP
+
+- API: https://api.kestrelmq.dev
+- MCP: https://api.kestrelmq.dev/mcp (6 tools, 2 resources)
+- SDK: \`@kestrelmq/sdk\` (${"https://www.npmjs.com/package/@kestrelmq/sdk"})
+- Full text of all docs and posts: ${site}/llms-full.txt
 
 Endpoint \`POST /mcp\` (stateless Streamable HTTP, \`Authorization: Bearer kmq_live_...\`). Tools: \`send_event\`, \`list_deliveries\`, \`inspect_delivery\`, \`replay_delivery\`, \`get_analytics_summary\`, \`toggle_inbound_source\` (6 total, strict Zod schemas). Resources: \`kestrelmq://schemas\`, \`kestrelmq://templates\`.
 - Reference: ${site}/docs/mcp/mcp-server
@@ -54,7 +60,6 @@ ${docs}
 
 ## Blog
 
-- [Engineering blog index](${site}/blog)
 ${posts}
 
 ## Company and Trust
@@ -65,6 +70,8 @@ ${posts}
 - [Terms of Service](${site}/terms)
 
 ## Optional
+
+- Append \`.md\` to any docs/blog URL, or send \`Accept: text/markdown\`, to get Markdown.
 
 - Source code: https://github.com/dmereiauron/kestrelmq
 - Sitemap: ${site}/sitemap.xml
