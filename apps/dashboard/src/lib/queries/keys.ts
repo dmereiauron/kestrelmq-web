@@ -49,6 +49,7 @@ export const kestrelKeys = {
   schemas: domain("schemas"),
   inbound: domain("inbound"),
   keys: domain("keys"),
+  sandbox: domain("sandbox"),
   members: domain("members"),
   workspace: {
     detail: (ws: WorkspaceKeyId, isDemo: boolean) =>

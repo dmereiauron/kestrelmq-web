@@ -38,6 +38,7 @@ import {
   type RoutingRuleItem,
   type TemplateItem,
 } from "@kestrelmq/api-client";
+import { EchoSandboxPanel } from "@/components/dashboard/echo-sandbox-panel";
 import { useAuth } from "@/lib/auth-context";
 import {
   useCreateIntegration,
@@ -558,7 +559,8 @@ export default function RoutingRulesAndIntegrationsPage() {
         </TabsContent>
 
         {/* TAB 2: OUTBOUND INTEGRATIONS */}
-        <TabsContent value="integrations" className="mt-0">
+        <TabsContent value="integrations" className="mt-0 flex flex-col gap-4">
+          <EchoSandboxPanel />
           {isLoading ? (
             <div className="flex items-center justify-center gap-2 rounded-[12px] border border-[#242429] bg-[#101012] py-16 font-mono text-xs text-text-muted">
               <Loader2 className="size-4 animate-spin text-accent-primary" />
