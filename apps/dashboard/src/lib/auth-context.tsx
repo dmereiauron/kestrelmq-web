@@ -6,6 +6,12 @@ import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { toast } from "sonner";
 import {
   checkBackendHealth,
+  cloudLogin,
+  cloudLogout,
+  cloudRegister,
+  fetchCloudSession,
+  hasCloudSessionToken,
+  invalidateCoreToken,
   createKestrelSdkClient,
   createWorkspace,
   DEMO_USER,
@@ -25,9 +31,11 @@ import {
   type CreateWorkspaceInput,
   type KestrelClient,
   type LoginInput,
+  type CloudSession,
   type RegisterInput,
   type WorkspaceSummary,
 } from "@kestrelmq/api-client";
+import { isCloudMode } from "@/config/deployment";
 
 const STORAGE_KEY = "kmq.auth.session.v1";
 const DEFAULT_ACCESS_TTL_SEC = 900;
@@ -215,6 +223,19 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     setIsDemoMode(false);
   }, []);
 
+  const applyCloudSession = React.useCallback(
+    (session: CloudSession, preferredWorkspaceId?: string | null) => {
+      setUser(session.user);
+      setIsDemoMode(false);
+      setLiveWorkspaces(session.workspaces);
+      const matched = preferredWorkspaceId
+        ? session.workspaces.find((w) => w.id === preferredWorkspaceId)
+        : null;
+      setActiveWorkspaceId((matched ?? session.workspaces[0])?.id ?? null);
+    },
+    []
+  );
+
   const clearSession = React.useCallback(() => {
     setUser(null);
     setLiveWorkspaces([]);
@@ -223,6 +244,11 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
   // Rotates the cookie pair via POST /v1/auth/refresh (credentials: include).
   const refresh = React.useCallback(async (): Promise<boolean> => {
+    if (isCloudMode) {
+      // Cloud has no refresh flow: drop cached Core tokens so the next call re-exchanges.
+      invalidateCoreToken();
+      return hasCloudSessionToken();
+    }
     if (refreshInFlightPromise) {
       return refreshInFlightPromise;
     }
@@ -318,7 +344,33 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
       const onDashboardRoute =
         typeof window !== "undefined" &&
-        window.location.pathname.startsWith("/dashboard");
+        (window.location.pathname.startsWith("/dashboard") ||
+          window.location.pathname.startsWith("/settings"));
+
+      if (isCloudMode) {
+        if (!hasCloudSessionToken()) {
+          if (!cancelled) setIsLoading(false);
+          return;
+        }
+        try {
+          const session = await fetchCloudSession();
+          if (cancelled) return;
+          applyCloudSession(session, saved?.activeWorkspaceId);
+        } catch (err) {
+          if (cancelled) return;
+          if (isNetworkUnreachableError(err) && onDashboardRoute) {
+            setUser(DEMO_USER);
+            setIsDemoMode(true);
+            setActiveWorkspaceId(INITIAL_DEMO_WORKSPACES[0].id);
+            toast.info("Backend offline — Demo Mode enabled", {
+              description: "Could not reach the KestrelMQ Cloud API.",
+            });
+          }
+          // An expired Cloud token was already cleared by the API layer -> unauthenticated.
+        }
+        if (!cancelled) setIsLoading(false);
+        return;
+      }
 
       try {
         let me: AuthUser;
@@ -356,11 +408,11 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     return () => {
       cancelled = true;
     };
-  }, [hydrateWorkspaces, enterDemoMode]);
+  }, [hydrateWorkspaces, enterDemoMode, applyCloudSession]);
 
   // Proactive silent cookie rotation 60s before the access token expires
   React.useEffect(() => {
-    if (isDemoMode || !user) return;
+    if (isCloudMode || isDemoMode || !user) return;
     const intervalMs = Math.max(30, accessTtlSec - 60) * 1000;
     const timer = window.setInterval(() => {
       void refresh();
@@ -370,26 +422,38 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
   const login = React.useCallback(
     async (input: LoginInput) => {
+      if (isCloudMode) {
+        applyCloudSession(await cloudLogin(input));
+        return;
+      }
       const auth = await loginAccount(input);
       applyAuthResponse(auth);
       await hydrateWorkspaces(auth.user.id, null);
     },
-    [applyAuthResponse, hydrateWorkspaces]
+    [applyAuthResponse, applyCloudSession, hydrateWorkspaces]
   );
 
   const register = React.useCallback(
     async (input: RegisterInput) => {
+      if (isCloudMode) {
+        applyCloudSession(await cloudRegister(input));
+        return;
+      }
       const auth = await registerAccount(input);
       applyAuthResponse(auth);
       await hydrateWorkspaces(auth.user.id, null);
     },
-    [applyAuthResponse, hydrateWorkspaces]
+    [applyAuthResponse, applyCloudSession, hydrateWorkspaces]
   );
 
   const logout = React.useCallback(async () => {
     clearSession();
     setIsDemoMode(false);
     writePersistedSession(null);
+    if (isCloudMode) {
+      cloudLogout();
+      return;
+    }
     try {
       await logoutSession();
     } catch {
@@ -417,7 +481,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
           const updated = prev.map((ws) =>
             ws.id === targetId ? { ...ws, ...patch } : ws
           );
-          if (user?.id) {
+          if (user?.id && !isCloudMode) {
             savePersistedLiveWorkspaces(user.id, updated);
           }
           return updated;
@@ -455,6 +519,11 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       if (!user) {
         throw new Error("Sign in required to create a live workspace.");
       }
+      if (isCloudMode) {
+        throw new Error(
+          "Creating additional workspaces is not available on KestrelMQ Cloud yet."
+        );
+      }
 
       const created = await createWorkspace(input, user);
       setLiveWorkspaces((prev) => {
@@ -491,6 +560,13 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       }
 
       try {
+        if (isCloudMode) {
+          applyCloudSession(await fetchCloudSession(), activeWorkspaceId);
+          toast.success("Connected to Live API", {
+            description: KESTREL_API_URL,
+          });
+          return true;
+        }
         const me = await fetchCurrentUser();
         setUser(me);
         await hydrateWorkspaces(
@@ -516,11 +592,16 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       liveWorkspaces,
       enterDemoMode,
       hydrateWorkspaces,
+      applyCloudSession,
     ]
   );
 
   const reloadWorkspaces = React.useCallback(async () => {
     if (isDemoMode || !user) return;
+    if (isCloudMode) {
+      applyCloudSession(await fetchCloudSession(), activeWorkspaceId);
+      return;
+    }
     await hydrateWorkspaces(
       user.id,
       activeWorkspaceId,
@@ -532,6 +613,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     activeWorkspaceId,
     liveWorkspaces,
     hydrateWorkspaces,
+    applyCloudSession,
   ]);
 
   const kestrel = React.useMemo(

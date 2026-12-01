@@ -14,20 +14,27 @@ import {
   User,
 } from "lucide-react";
 import { toast } from "sonner";
-import { Turnstile, type TurnstileInstance } from "@marsidev/react-turnstile";
+import dynamic from "next/dynamic";
 import { WEB_URL } from "@kestrelmq/ui/config/site";
 import { cn } from "@kestrelmq/ui/lib/utils";
 import {
   KESTREL_API_URL,
   normalizeProblemError,
 } from "@kestrelmq/api-client";
+import { isCloudMode, turnstileSiteKey } from "@/config/deployment";
 import { useAuth } from "@/lib/auth-context";
 import {
   AuthErrorAlert,
   formatAuthErrorMessage,
 } from "../auth-error-alert";
 
-const TURNSTILE_SITE_KEY = process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY;
+const TurnstileField = dynamic(
+  () => import("@/components/auth/turnstile-field"),
+  { ssr: false }
+);
+
+// Turnstile is a Cloud-only registration challenge; never rendered (or loaded) when self-hosted.
+const SHOW_TURNSTILE = isCloudMode && Boolean(turnstileSiteKey);
 
 const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
@@ -79,7 +86,7 @@ export default function RegisterPage() {
   const [turnstileToken, setTurnstileToken] = React.useState<string | null>(
     null
   );
-  const turnstileRef = React.useRef<TurnstileInstance | null>(null);
+  const [turnstileResetKey, setTurnstileResetKey] = React.useState(0);
 
   const [fieldErrors, setFieldErrors] = React.useState<{
     fullName?: string;
@@ -97,7 +104,9 @@ export default function RegisterPage() {
     const trimmedName = fullName.trim();
     const trimmedEmail = email.trim();
 
-    if (!trimmedName) {
+    if (isCloudMode) {
+      // Cloud accounts are identified by email only.
+    } else if (!trimmedName) {
       nextErrors.fullName = "Full name is required.";
     } else if (trimmedName.length < 2) {
       nextErrors.fullName = "Full name must be at least 2 characters.";
@@ -125,8 +134,9 @@ export default function RegisterPage() {
 
     if (!validate()) {
       toast.error("Check highlighted fields", {
-        description:
-          "Provide your full name, a valid email, and a password of 8+ characters.",
+        description: isCloudMode
+          ? "Provide a valid email and a password of 8+ characters."
+          : "Provide your full name, a valid email, and a password of 8+ characters.",
       });
       return;
     }
@@ -137,7 +147,7 @@ export default function RegisterPage() {
         fullName: fullName.trim(),
         email: email.trim(),
         password,
-        turnstileToken: turnstileToken ?? undefined,
+        turnstileToken: SHOW_TURNSTILE ? (turnstileToken ?? undefined) : undefined,
       });
       toast.success("Operator account created", {
         description: `Provisioned workspace on ${KESTREL_API_URL}`,
@@ -145,7 +155,7 @@ export default function RegisterPage() {
       router.push("/dashboard/deliveries");
     } catch (err) {
       setTurnstileToken(null);
-      turnstileRef.current?.reset();
+      setTurnstileResetKey((n) => n + 1);
       const normalized = normalizeProblemError(err, "/v1/auth/register");
       const message = formatAuthErrorMessage(normalized, "register");
       setErrorMessage(message);
@@ -188,7 +198,9 @@ export default function RegisterPage() {
             Create operator account
           </h2>
           <p className="font-sans text-[12.5px] text-text-muted">
-            Provision your self-hosted KestrelMQ control plane
+            {isCloudMode
+              ? "Create your KestrelMQ Cloud account"
+              : "Provision your self-hosted KestrelMQ control plane"}
           </p>
         </div>
       </div>
@@ -226,47 +238,49 @@ export default function RegisterPage() {
       >
         {errorMessage && <AuthErrorAlert message={errorMessage} />}
 
-        {/* Full Name Field */}
-        <div className="flex flex-col gap-2">
-          <label
-            htmlFor="register-full-name"
-            className="font-sans text-[11.5px] font-medium text-text-secondary"
-          >
-            Full name
-          </label>
-          <div
-            className={cn(
-              "flex items-center gap-2.5 rounded-[8px] border bg-[#18181B] px-[13px] py-3 transition-colors focus-within:border-accent-primary",
-              fieldErrors.fullName ? "border-state-error" : "border-[#242429]"
+        {/* Full Name Field (self-hosted only) */}
+        {!isCloudMode && (
+          <div className="flex flex-col gap-2">
+            <label
+              htmlFor="register-full-name"
+              className="font-sans text-[11.5px] font-medium text-text-secondary"
+            >
+              Full name
+            </label>
+            <div
+              className={cn(
+                "flex items-center gap-2.5 rounded-[8px] border bg-[#18181B] px-[13px] py-3 transition-colors focus-within:border-accent-primary",
+                fieldErrors.fullName ? "border-state-error" : "border-[#242429]"
+              )}
+            >
+              <User
+                aria-hidden="true"
+                className="size-3.5 shrink-0 text-text-muted"
+              />
+              <input
+                id="register-full-name"
+                name="fullName"
+                type="text"
+                autoComplete="name"
+                placeholder="Ada Lovelace"
+                value={fullName}
+                onChange={(e) => {
+                  setFullName(e.target.value);
+                  if (fieldErrors.fullName) {
+                    setFieldErrors((prev) => ({ ...prev, fullName: undefined }));
+                  }
+                }}
+                aria-invalid={Boolean(fieldErrors.fullName)}
+                className="w-full bg-transparent font-sans text-[13px] text-text-primary placeholder:text-text-muted focus:outline-none"
+              />
+            </div>
+            {fieldErrors.fullName && (
+              <p className="font-sans text-[11.5px] text-state-error">
+                {fieldErrors.fullName}
+              </p>
             )}
-          >
-            <User
-              aria-hidden="true"
-              className="size-3.5 shrink-0 text-text-muted"
-            />
-            <input
-              id="register-full-name"
-              name="fullName"
-              type="text"
-              autoComplete="name"
-              placeholder="Ada Lovelace"
-              value={fullName}
-              onChange={(e) => {
-                setFullName(e.target.value);
-                if (fieldErrors.fullName) {
-                  setFieldErrors((prev) => ({ ...prev, fullName: undefined }));
-                }
-              }}
-              aria-invalid={Boolean(fieldErrors.fullName)}
-              className="w-full bg-transparent font-sans text-[13px] text-text-primary placeholder:text-text-muted focus:outline-none"
-            />
           </div>
-          {fieldErrors.fullName && (
-            <p className="font-sans text-[11.5px] text-state-error">
-              {fieldErrors.fullName}
-            </p>
-          )}
-        </div>
+        )}
 
         {/* Email Field */}
         <div className="flex flex-col gap-2">
@@ -369,14 +383,11 @@ export default function RegisterPage() {
           )}
         </div>
 
-        {TURNSTILE_SITE_KEY && (
-          <Turnstile
-            ref={turnstileRef}
-            siteKey={TURNSTILE_SITE_KEY}
-            options={{ theme: "dark", size: "flexible" }}
-            onSuccess={setTurnstileToken}
-            onExpire={() => setTurnstileToken(null)}
-            onError={() => setTurnstileToken(null)}
+        {SHOW_TURNSTILE && (
+          <TurnstileField
+            siteKey={turnstileSiteKey}
+            onToken={setTurnstileToken}
+            resetKey={turnstileResetKey}
           />
         )}
 
@@ -384,7 +395,7 @@ export default function RegisterPage() {
         <button
           type="submit"
           disabled={
-            isSubmitting || (Boolean(TURNSTILE_SITE_KEY) && !turnstileToken)
+            isSubmitting || (SHOW_TURNSTILE && !turnstileToken)
           }
           className="mt-1 inline-flex h-[44px] w-full items-center justify-center gap-2 rounded-[9px] bg-accent-primary px-[18px] font-sans text-[14px] font-semibold text-[#09090B] transition-colors hover:bg-accent-primary-hover focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none disabled:pointer-events-none disabled:opacity-60"
         >

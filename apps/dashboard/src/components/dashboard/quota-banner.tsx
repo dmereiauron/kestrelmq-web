@@ -3,7 +3,9 @@
 import * as React from "react";
 import { OctagonAlert, TriangleAlert } from "lucide-react";
 import { cn } from "@kestrelmq/ui/lib/utils";
+import Link from "next/link";
 import type { WorkspaceDetails } from "@kestrelmq/api-client";
+import { isCloudMode } from "@/config/deployment";
 import { useWorkspaceDetailsQuery } from "@/lib/queries/workspace-data";
 
 const nf = new Intl.NumberFormat("en-US");
@@ -101,6 +103,16 @@ export function QuotaBanner({ className }: { className?: string }) {
         <p className="font-sans text-[13px] leading-[1.55] text-text-secondary">
           {content.body}
         </p>
+        {isCloudMode &&
+          data?.plan === "FREE" &&
+          (data.quotaState === "WARNING" || data.quotaState === "EXCEEDED") && (
+            <Link
+              href="/settings/billing"
+              className="font-sans text-[13px] font-semibold text-accent-primary underline-offset-2 hover:underline"
+            >
+              Upgrade to Pro
+            </Link>
+          )}
       </div>
     </div>
   );

@@ -9,6 +9,7 @@ import {
   Braces,
   Check,
   ChevronsUpDown,
+  CreditCard,
   Download,
   GitBranch,
   KeyRound,
@@ -47,6 +48,7 @@ import {
   resolveWorkspacePlan,
   slugifyWorkspaceName,
 } from "@kestrelmq/api-client";
+import { isCloudMode } from "@/config/deployment";
 import { useAuth } from "@/lib/auth-context";
 
 export interface DashboardNavItem {
@@ -87,6 +89,17 @@ export const DASHBOARD_NAV_ITEMS: DashboardNavItem[] = [
     icon: Settings,
     matchPrefixes: ["/dashboard/settings"],
   },
+  // Billing exists only on KestrelMQ Cloud; self-hosted builds never list or route it.
+  ...(isCloudMode
+    ? [
+        {
+          label: "Billing",
+          href: "/settings/billing",
+          icon: CreditCard,
+          matchPrefixes: ["/settings/billing", "/dashboard/settings/billing"],
+        },
+      ]
+    : []),
 ];
 
 export function getInitials(fullName?: string | null, email?: string | null): string {
@@ -248,15 +261,20 @@ export function WorkspaceSwitcher({
             );
           })}
 
-          <DropdownMenuSeparator className="my-1 bg-[#242429]" />
+          {/* Cloud workspaces are provisioned at registration; no create endpoint yet. */}
+          {!isCloudMode && (
+            <>
+              <DropdownMenuSeparator className="my-1 bg-[#242429]" />
 
-          <DropdownMenuItem
-            onClick={handleOpenCreate}
-            className="flex cursor-pointer items-center gap-2 rounded-[7px] px-2.5 py-2 font-sans text-[12.5px] font-medium text-accent-primary focus:bg-[#101012] focus:text-accent-primary"
-          >
-            <Plus className="size-3.5 text-accent-primary" />
-            <span>Create Workspace</span>
-          </DropdownMenuItem>
+              <DropdownMenuItem
+                onClick={handleOpenCreate}
+                className="flex cursor-pointer items-center gap-2 rounded-[7px] px-2.5 py-2 font-sans text-[12.5px] font-medium text-accent-primary focus:bg-[#101012] focus:text-accent-primary"
+              >
+                <Plus className="size-3.5 text-accent-primary" />
+                <span>Create Workspace</span>
+              </DropdownMenuItem>
+            </>
+          )}
         </DropdownMenuContent>
       </DropdownMenu>
 

@@ -20,6 +20,31 @@ import {
   type SendEventInput,
   type SendEventResponse,
 } from "@kestrelmq/sdk";
+import {
+  cloudApiUrl,
+  coreApiUrl,
+  isCloudMode,
+} from "./deployment";
+import {
+  cacheCoreToken,
+  clearCloudSessionState,
+  getCachedCoreToken,
+  getCloudToken,
+  getCloudWorkspaceId,
+  invalidateCoreToken,
+  markWorkspaceSuspended,
+  registerCloudWorkspaceIds,
+  setCloudToken,
+  singleFlightExchange,
+} from "./cloud-state";
+
+export * from "./deployment";
+export {
+  clearWorkspaceSuspended,
+  getSuspendedWorkspacesSnapshot,
+  invalidateCoreToken,
+  subscribeSuspendedWorkspaces,
+} from "./cloud-state";
 export interface BannerProblemDetails {
   type: string;
   title: string;
@@ -62,11 +87,8 @@ export type {
   SendEventResponse,
 };
 
-export const KESTREL_API_URL = (
-  process.env.NEXT_PUBLIC_KESTREL_API_URL?.trim() ||
-  process.env.NEXT_PUBLIC_API_URL?.trim() ||
-  "http://localhost:3000"
-).replace(/\/+$/, "");
+/** Core API base URL (alias of `coreApiUrl`). */
+export const KESTREL_API_URL = coreApiUrl;
 
 /**
  * Browser and server requests go directly to `KESTREL_API_URL` with
@@ -141,6 +163,8 @@ export interface WorkspaceSummary {
   plan: ApiWorkspacePlan;
   role: WorkspaceRole;
   webhookSigningSecret?: string;
+  /** Cloud mode only: the Cloud control-plane workspace id (`id` is the Core workspace id). */
+  cloudWorkspaceId?: string;
   /** `cloud` = plan is managed by Cloud Billing; `self-hosted` = operator-managed. */
   billingMode?: BillingMode;
   /** When `false`, the plan cannot be switched from the dashboard. */
@@ -665,46 +689,127 @@ interface RestRequestOptions {
   body?: unknown;
   workspaceId?: string | null;
   timeoutMs?: number;
+  /** Target API: Core (default) or the Cloud control plane (cloud mode only). */
+  api?: "core" | "cloud";
+  /** Cloud API only: send the Cloud session token (default `true`). */
+  authenticated?: boolean;
+}
+
+const WORKSPACE_PATH_PATTERN = /^\/workspaces\/([^/?#]+)/;
+
+function resolveCoreWorkspaceId(options: RestRequestOptions): string | null {
+  if (options.workspaceId) return options.workspaceId;
+  const match = WORKSPACE_PATH_PATTERN.exec(options.path.startsWith("/") ? options.path : `/${options.path}`);
+  return match?.[1] ? decodeURIComponent(match[1]) : null;
+}
+
+interface CoreSessionExchange {
+  coreAccessToken: string;
+  coreWorkspaceId: string;
+  coreApiUrl?: string;
+}
+
+/**
+ * Cloud mode: returns a Core JWT scoped to `coreWorkspaceId`, exchanging the active Cloud workspace via
+ * `POST {cloudApiUrl}/v1/workspaces/:cloudWorkspaceId/core-session`. Cached in memory; concurrent callers
+ * share one exchange. `force` bypasses the cache (used after a Core 401).
+ */
+export async function getCoreAccessToken(
+  coreWorkspaceId: string,
+  force = false
+): Promise<string> {
+  if (!force) {
+    const cached = getCachedCoreToken(coreWorkspaceId);
+    if (cached) return cached;
+  }
+  return singleFlightExchange(coreWorkspaceId, async () => {
+    const cloudWorkspaceId = getCloudWorkspaceId(coreWorkspaceId);
+    if (!cloudWorkspaceId) {
+      throw new KestrelRestError({
+        status: 401,
+        type: "https://errors.kestrelmq.dev/unknown-cloud-workspace",
+        title: "Unknown workspace",
+        detail: "No Cloud workspace is registered for this Core workspace. Sign in again.",
+        instance: `/workspaces/${coreWorkspaceId}`,
+      });
+    }
+    const session = await restRequest<CoreSessionExchange>({
+      api: "cloud",
+      method: "POST",
+      path: `/workspaces/${encodeURIComponent(cloudWorkspaceId)}/core-session`,
+    });
+    cacheCoreToken(coreWorkspaceId, session.coreAccessToken);
+    return session.coreAccessToken;
+  });
 }
 
 async function restRequest<T>(options: RestRequestOptions): Promise<T> {
-  const baseUrl = getApiV1BaseUrl();
+  const isCloudApi = options.api === "cloud";
+  const baseUrl = isCloudApi ? getApiV1BaseUrl(cloudApiUrl) : getApiV1BaseUrl();
   const normalizedPath = options.path.startsWith("/")
     ? options.path
     : `/${options.path}`;
   const url = `${baseUrl}${normalizedPath}`;
+  const coreWorkspaceId =
+    isCloudMode && !isCloudApi ? resolveCoreWorkspaceId(options) : null;
 
-  const headers: Record<string, string> = {
-    Accept: "application/json, application/problem+json",
+  const timeoutMs = options.timeoutMs ?? DEFAULT_SDK_TIMEOUT_MS;
+
+  const send = async (bearer: string | null): Promise<Response> => {
+    const headers: Record<string, string> = {
+      Accept: "application/json, application/problem+json",
+    };
+    if (!isCloudApi && options.workspaceId) {
+      headers["X-Workspace-Id"] = options.workspaceId;
+    }
+    if (bearer) {
+      headers["Authorization"] = `Bearer ${bearer}`;
+    }
+    if (options.body !== undefined) {
+      headers["Content-Type"] = "application/json";
+    }
+
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), timeoutMs);
+    try {
+      return await fetch(url, {
+        method: options.method ?? "GET",
+        headers,
+        body:
+          options.body !== undefined ? JSON.stringify(options.body) : undefined,
+        // Self-hosted: HttpOnly cookies on the Core origin. Cloud mode uses Bearer tokens only.
+        credentials: isCloudMode ? "omit" : "include",
+        signal: controller.signal,
+      });
+    } catch (err) {
+      if (controller.signal.aborted) {
+        throw new KestrelTimeoutError(url, timeoutMs);
+      }
+      throw err;
+    } finally {
+      clearTimeout(timer);
+    }
   };
 
-  if (options.workspaceId) {
-    headers["X-Workspace-Id"] = options.workspaceId;
-  }
-  if (options.body !== undefined) {
-    headers["Content-Type"] = "application/json";
-  }
-
-  const controller = new AbortController();
-  const timeoutMs = options.timeoutMs ?? DEFAULT_SDK_TIMEOUT_MS;
-  const timer = setTimeout(() => controller.abort(), timeoutMs);
-
   let response: Response;
-  try {
-    response = await fetch(url, {
-      method: options.method ?? "GET",
-      headers,
-      body: options.body !== undefined ? JSON.stringify(options.body) : undefined,
-      credentials: "include",
-      signal: controller.signal,
-    });
-  } catch (err) {
-    if (controller.signal.aborted) {
-      throw new KestrelTimeoutError(url, timeoutMs);
+  if (isCloudApi) {
+    const cloudToken = options.authenticated === false ? null : getCloudToken();
+    response = await send(cloudToken);
+    if (response.status === 401 && cloudToken) {
+      // Cloud session expired or revoked (no refresh flow): force a fresh sign-in.
+      setCloudToken(null);
     }
-    throw err;
-  } finally {
-    clearTimeout(timer);
+  } else if (coreWorkspaceId) {
+    response = await send(await getCoreAccessToken(coreWorkspaceId));
+    if (response.status === 401) {
+      invalidateCoreToken(coreWorkspaceId);
+      response = await send(await getCoreAccessToken(coreWorkspaceId, true));
+    }
+    if (response.status === 402) {
+      markWorkspaceSuspended(coreWorkspaceId);
+    }
+  } else {
+    response = await send(null);
   }
 
   if (!response.ok) {
@@ -822,6 +927,205 @@ export async function fetchCurrentUser(): Promise<AuthUser> {
 
 export async function logoutSession(): Promise<void> {
   await restRequest<void>({ method: "POST", path: "/auth/logout" });
+}
+
+// ---------------------------------------------------------------------------
+// Cloud control plane (cloud mode only): auth, workspaces and billing
+// ---------------------------------------------------------------------------
+
+export type CloudMemberRole = "OWNER" | "ADMIN" | "MEMBER";
+export type CloudBillingInterval = "MONTHLY" | "YEARLY";
+
+export const CLOUD_FREE_INCLUDED_DELIVERIES = 10_000;
+export const CLOUD_PRO_INCLUDED_DELIVERIES = 500_000;
+
+/** Workspace row returned by Cloud `/v1/auth/*`. */
+export interface CloudWorkspaceDto {
+  id: string;
+  coreWorkspaceId: string;
+  name: string;
+  plan: WorkspacePlan;
+  role?: CloudMemberRole;
+  includedMonthlyDeliveries: number;
+  currentMonthDeliveries: number;
+  isSuspended: boolean;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface CloudUserDto {
+  id: string;
+  email: string;
+  createdAt?: string;
+}
+
+export interface CloudSession {
+  user: AuthUser;
+  workspaces: WorkspaceSummary[];
+}
+
+export interface CloudBillingState {
+  plan: WorkspacePlan;
+  billingInterval: CloudBillingInterval;
+  includedMonthlyDeliveries: number;
+  currentMonthDeliveries: number;
+  overageDeliveries: number;
+  estimatedOverageUsd: number;
+  isSuspended: boolean;
+  subscriptionStatus: string | null;
+  currentPeriodEnd: string | null;
+  cancelAtPeriodEnd: boolean;
+}
+
+function mapCloudUser(user: CloudUserDto): AuthUser {
+  return {
+    id: user.id,
+    email: user.email,
+    // Cloud accounts have no display name; derive one from the email local part.
+    fullName: user.email.split("@")[0] ?? user.email,
+    createdAt: user.createdAt ?? new Date().toISOString(),
+  };
+}
+
+function cloudQuotaState(ws: CloudWorkspaceDto): QuotaState {
+  const { plan, currentMonthDeliveries: used, includedMonthlyDeliveries: included } = ws;
+  if (plan === "PRO") {
+    if (used > included) return "OVERAGE";
+  } else if (used >= included || ws.isSuspended) {
+    return "EXCEEDED";
+  }
+  return included > 0 && used / included >= 0.8 ? "WARNING" : "OK";
+}
+
+/** Maps a Cloud workspace onto the dashboard model (`id` = Core workspace id). */
+export function mapCloudWorkspace(ws: CloudWorkspaceDto): WorkspaceSummary {
+  const plan = resolveWorkspacePlan(ws.plan);
+  const spec = PLAN_SPECIFICATIONS[plan];
+  return {
+    id: ws.coreWorkspaceId,
+    cloudWorkspaceId: ws.id,
+    name: ws.name,
+    slug: slugifyWorkspaceName(ws.name) || ws.coreWorkspaceId,
+    plan,
+    // Cloud `MEMBER`s operate webhooks with an OWNER-scoped Core token, so surface them as ADMIN.
+    role: ws.role === "OWNER" ? "OWNER" : "ADMIN",
+    billingMode: "cloud",
+    canSelfManagePlan: false,
+    monthlyDeliveries: ws.includedMonthlyDeliveries,
+    monthlyDeliveriesUsed: ws.currentMonthDeliveries,
+    quotaState: cloudQuotaState(ws),
+    ...(plan === "PRO"
+      ? {
+          overageCount: Math.max(
+            0,
+            ws.currentMonthDeliveries - ws.includedMonthlyDeliveries
+          ),
+        }
+      : {}),
+    retentionDays: spec.retentionDays,
+    rateLimitPerMinute: spec.rateLimitPerMin,
+    createdAt: ws.createdAt,
+    updatedAt: ws.updatedAt,
+  };
+}
+
+function applyCloudSession(
+  user: CloudUserDto,
+  workspaces: CloudWorkspaceDto[]
+): CloudSession {
+  registerCloudWorkspaceIds(
+    workspaces.map((w) => ({
+      coreWorkspaceId: w.coreWorkspaceId,
+      cloudWorkspaceId: w.id,
+    }))
+  );
+  return { user: mapCloudUser(user), workspaces: workspaces.map(mapCloudWorkspace) };
+}
+
+export async function cloudLogin(input: LoginInput): Promise<CloudSession> {
+  const res = await restRequest<{
+    accessToken: string;
+    user: CloudUserDto;
+    workspaces: CloudWorkspaceDto[];
+  }>({
+    api: "cloud",
+    authenticated: false,
+    method: "POST",
+    path: "/auth/login",
+    // Cloud login rejects unknown fields; Turnstile is registration-only.
+    body: { email: input.email.trim(), password: input.password },
+  });
+  setCloudToken(res.accessToken);
+  return applyCloudSession(res.user, res.workspaces);
+}
+
+export async function cloudRegister(input: RegisterInput): Promise<CloudSession> {
+  const res = await restRequest<{
+    accessToken: string;
+    user: CloudUserDto;
+    workspace: CloudWorkspaceDto;
+  }>({
+    api: "cloud",
+    authenticated: false,
+    method: "POST",
+    path: "/auth/register",
+    body: {
+      email: input.email.trim(),
+      password: input.password,
+      ...(input.turnstileToken ? { turnstileToken: input.turnstileToken } : {}),
+    },
+  });
+  setCloudToken(res.accessToken);
+  return applyCloudSession(res.user, [{ ...res.workspace, role: "OWNER" }]);
+}
+
+/** `GET /v1/auth/me` on Cloud; resolves the stored Cloud session into user + workspaces. */
+export async function fetchCloudSession(): Promise<CloudSession> {
+  const res = await restRequest<{
+    user: CloudUserDto;
+    workspaces: CloudWorkspaceDto[];
+  }>({ api: "cloud", method: "GET", path: "/auth/me" });
+  return applyCloudSession(res.user, res.workspaces);
+}
+
+export function hasCloudSessionToken(): boolean {
+  return getCloudToken() !== null;
+}
+
+export function cloudLogout(): void {
+  clearCloudSessionState();
+}
+
+export async function fetchCloudBilling(
+  cloudWorkspaceId: string
+): Promise<CloudBillingState> {
+  return restRequest<CloudBillingState>({
+    api: "cloud",
+    method: "GET",
+    path: `/workspaces/${encodeURIComponent(cloudWorkspaceId)}/billing`,
+  });
+}
+
+export async function createCloudCheckout(
+  cloudWorkspaceId: string,
+  interval: CloudBillingInterval
+): Promise<{ url: string }> {
+  return restRequest<{ url: string }>({
+    api: "cloud",
+    method: "POST",
+    path: `/workspaces/${encodeURIComponent(cloudWorkspaceId)}/billing/checkout`,
+    body: { interval },
+  });
+}
+
+export async function createCloudPortal(
+  cloudWorkspaceId: string
+): Promise<{ url: string }> {
+  return restRequest<{ url: string }>({
+    api: "cloud",
+    method: "POST",
+    path: `/workspaces/${encodeURIComponent(cloudWorkspaceId)}/billing/portal`,
+  });
 }
 
 export interface BrowserSessionResult {
@@ -2765,13 +3069,22 @@ export function createKestrelSdkClient(
       parsedUrl.pathname.endsWith("/v1/events") ||
       parsedUrl.pathname.endsWith("/v1/events/bulk");
 
-    const send = (apiKey: string | null): Promise<Response> => {
+    const send = async (
+      apiKey: string | null,
+      forceCoreToken = false
+    ): Promise<Response> => {
       const merged = new Headers(init?.headers);
       // The SDK always sets a placeholder Authorization header; cookies replace it.
       merged.delete("Authorization");
       if (apiKey && apiKey.startsWith("kmq_live_")) {
         merged.set("Authorization", `Bearer ${apiKey}`);
         merged.set("X-API-Key", apiKey);
+      } else if (isCloudMode && resolvedWorkspaceId) {
+        // Cloud mode: workspace-scoped Core JWT obtained via the Cloud session exchange.
+        merged.set(
+          "Authorization",
+          `Bearer ${await getCoreAccessToken(resolvedWorkspaceId, forceCoreToken)}`
+        );
       }
       if (resolvedWorkspaceId) {
         merged.set("X-Workspace-Id", resolvedWorkspaceId);
@@ -2779,7 +3092,7 @@ export function createKestrelSdkClient(
       return globalThis.fetch(input, {
         ...init,
         headers: merged,
-        credentials: "include",
+        credentials: isCloudMode ? "omit" : "include",
       });
     };
 
@@ -2806,10 +3119,23 @@ export function createKestrelSdkClient(
     if (
       response.status === 401 &&
       !isIngestionEndpoint &&
+      isCloudMode &&
+      resolvedWorkspaceId
+    ) {
+      invalidateCoreToken(resolvedWorkspaceId);
+      response = await send(null, true);
+    } else if (
+      response.status === 401 &&
+      !isIngestionEndpoint &&
+      !isCloudMode &&
       options.onRefreshSession &&
       (await options.onRefreshSession())
     ) {
       response = await send(null);
+    }
+
+    if (isCloudMode && response.status === 402 && resolvedWorkspaceId) {
+      markWorkspaceSuspended(resolvedWorkspaceId);
     }
 
     return response;
@@ -3816,7 +4142,10 @@ export async function getWorkspaceDetails(
     path: `/workspaces/${encodeURIComponent(workspaceId)}`,
     workspaceId,
   });
-  return withDefaults(remote);
+  // Cloud mode: plan and quota are owned by the control plane, not by Core.
+  return withDefaults(
+    isCloudMode && fallback ? { ...remote, ...fallback, id: workspaceId } : remote
+  );
 }
 
 export async function updateWorkspaceSettings(

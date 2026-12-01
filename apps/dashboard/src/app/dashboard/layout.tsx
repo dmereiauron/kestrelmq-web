@@ -30,6 +30,8 @@ import {
 import { MobileTabBar } from "@/components/dashboard/mobile-tab-bar";
 import { EmailVerifyBanner } from "@/components/dashboard/email-verify-banner";
 import { QuotaBanner } from "@/components/dashboard/quota-banner";
+import { WorkspaceSuspendedBanner } from "@/components/dashboard/workspace-suspended-banner";
+import { isCloudMode } from "@/config/deployment";
 import { RouteEnter } from "@/components/dashboard/route-enter";
 import { RouteProgress } from "@/components/dashboard/route-progress";
 import { SendTestEventDialog } from "@/components/dashboard/send-test-event-dialog";
@@ -389,6 +391,7 @@ function DashboardShellInner({ children }: { children: React.ReactNode }) {
             {!showBlockingState && !needsWorkspaceOnboarding && (
               <>
                 <EmailVerifyBanner className="mb-4" />
+                {isCloudMode && <WorkspaceSuspendedBanner className="mb-5" />}
                 <QuotaBanner className="mb-5" />
               </>
             )}
