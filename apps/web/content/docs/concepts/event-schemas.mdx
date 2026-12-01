@@ -90,7 +90,7 @@ During `POST /v1/events`, `POST /v1/events/bulk`, and MCP `send_event`, `EventSc
 | --- | --- | --- |
 | **`DISABLED`** *(default)* | **`202 Accepted`** | Skips Ajv validation completely while still advertising `variables` to template editors and `kestrelmq://schemas`. |
 | **`WARN`** | **`202 Accepted`** | Enqueues deliveries normally, but records Ajv issues (`{ instancePath, schemaPath, keyword, message }[]`) in `events.schema_warnings` and returns them in `schemaWarnings`. |
-| **`STRICT`** | **`400 Bad Request`** | Rejects the event before PostgreSQL/BullMQ persistence with RFC 9457 `application/problem+json` (`type: "https://errors.kestrelmq.io/bad-request"`, `errors: string[]`). |
+| **`STRICT`** | **`400 Bad Request`** | Rejects the event before PostgreSQL/BullMQ persistence with RFC 9457 `application/problem+json` (`type: "https://errors.kestrelmq.dev/bad-request"`, `errors: string[]`). |
 
 <Callout type="info" title="Safe Idempotency-Key recovery in STRICT mode">
   When `STRICT` validation rejects an event on `POST /v1/events`, `IngestionService` automatically releases the in-flight Redis `idempotency:{workspaceId}:{key}` lock (`compareAndDel`) so your service can fix the payload and retry with the same `Idempotency-Key`. In `POST /v1/events/bulk`, invalid `STRICT` rows increment `failedRows` without aborting valid rows in the CSV stream.

@@ -504,7 +504,7 @@ function extractRateLimitHeaders(headers: Headers): RateLimitHeaders {
 }
 
 const BACKEND_UNREACHABLE_TYPE =
-  "https://errors.kestrelmq.io/backend-unreachable";
+  "https://errors.kestrelmq.dev/backend-unreachable";
 
 export function isNetworkUnreachableError(error: unknown): boolean {
   if (error instanceof KestrelTimeoutError) {
@@ -564,7 +564,7 @@ export function normalizeProblemError(
   if (isNetworkUnreachableError(error)) {
     return {
       problem: {
-        type: "https://errors.kestrelmq.io/service-unavailable",
+        type: "https://errors.kestrelmq.dev/service-unavailable",
         title: "Control Plane API Unreachable",
         status: 503,
         detail: `Could not reach NestJS API at ${KESTREL_API_URL}. Start the backend server or continue in Demo Mode.`,
@@ -615,7 +615,7 @@ export function normalizeProblemError(
   if (error instanceof KestrelTimeoutError) {
     return {
       problem: {
-        type: "https://errors.kestrelmq.io/gateway-timeout",
+        type: "https://errors.kestrelmq.dev/gateway-timeout",
         title: "Request Timeout",
         status: 504,
         detail: `Request timed out after ${error.timeoutMs}ms while connecting to ${KESTREL_API_URL}.`,
@@ -630,7 +630,7 @@ export function normalizeProblemError(
   if (isNetworkUnreachableError(error)) {
     return {
       problem: {
-        type: "https://errors.kestrelmq.io/service-unavailable",
+        type: "https://errors.kestrelmq.dev/service-unavailable",
         title: "Control Plane API Unreachable",
         status: 503,
         detail: `Could not reach NestJS API at ${KESTREL_API_URL}. Start the backend server or continue in Demo Mode.`,
@@ -647,7 +647,7 @@ export function normalizeProblemError(
 
   return {
     problem: {
-      type: "https://errors.kestrelmq.io/unexpected-error",
+      type: "https://errors.kestrelmq.dev/unexpected-error",
       title: "Request Failed",
       status: 500,
       detail: message,
@@ -721,7 +721,7 @@ async function restRequest<T>(options: RestRequestOptions): Promise<T> {
     const type =
       typeof parsed?.type === "string"
         ? parsed.type
-        : `https://errors.kestrelmq.io/http-${response.status}`;
+        : `https://errors.kestrelmq.dev/http-${response.status}`;
     const title =
       typeof parsed?.title === "string"
         ? parsed.title
@@ -2201,7 +2201,7 @@ function createDemoFetch(workspaceId: string): typeof globalThis.fetch {
       if (!eventName) {
         return new Response(
           JSON.stringify({
-            type: "https://errors.kestrelmq.io/bad-request",
+            type: "https://errors.kestrelmq.dev/bad-request",
             title: "Bad Request",
             status: 400,
             detail: "Field `event` must be a non-empty event name.",
@@ -2477,7 +2477,7 @@ function createDemoFetch(workspaceId: string): typeof globalThis.fetch {
       if (!item) {
         return new Response(
           JSON.stringify({
-            type: "https://errors.kestrelmq.io/not-found",
+            type: "https://errors.kestrelmq.dev/not-found",
             title: "Not Found",
             status: 404,
             detail: `Delivery ${targetId} not found.`,
@@ -2534,7 +2534,7 @@ function createDemoFetch(workspaceId: string): typeof globalThis.fetch {
         ) {
           return new Response(
             JSON.stringify({
-              type: "https://errors.kestrelmq.io/bad-request",
+              type: "https://errors.kestrelmq.dev/bad-request",
               title: "Bad Request",
               status: 400,
               detail: `Cannot cancel delivery in terminal status ${current.status}.`,
@@ -3072,7 +3072,7 @@ export async function testWorkspaceIntegration(
     if (found?.provider === "MAILGUN" && (!target || !target.trim())) {
       throw new KestrelRestError({
         status: 400,
-        type: "https://errors.kestrelmq.io/bad-request",
+        type: "https://errors.kestrelmq.dev/bad-request",
         title: "Bad Request",
         detail:
           "Mailgun connectivity test requires a `target` recipient email address.",
@@ -3894,7 +3894,7 @@ export async function inviteWorkspaceMember(
     if (existing) {
       throw new KestrelRestError({
         status: 409,
-        type: "https://errors.kestrelmq.io/conflict",
+        type: "https://errors.kestrelmq.dev/conflict",
         title: "Conflict",
         detail: `Operator ${email} is already a member of this workspace.`,
         instance: `/v1/workspaces/${workspaceId}/members`,

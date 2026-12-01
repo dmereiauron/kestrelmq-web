@@ -1,35 +1,49 @@
 ---
-title: Managing Webhooks and Event Queues Directly from Claude Code via MCP
-description: A practical guide to connecting Claude Code to KestrelMQ's MCP server, then sending test events, inspecting deliveries, and replaying failures without leaving your terminal.
+title: Debug Failed Webhooks From Claude Code With KestrelMQ's MCP Server
+description: Connect Claude Code or Cursor to KestrelMQ's built-in MCP server with one command, then send test events, inspect failed deliveries and replay them without leaving your editor. Includes real tool responses.
 date: "2026-11-29"
+updated: "2026-12-01"
 author: KestrelMQ Engineering
 tags: [mcp, claude-code, tutorial, agents]
 faq:
   - question: How does Claude Code authenticate to the KestrelMQ MCP server?
-    answer: With a workspace API key sent as an Authorization Bearer header (or X-API-Key). The workspace is derived from the key, never from tool arguments, so an agent cannot reach another tenant's data.
+    answer: With a workspace API key (kmq_live_...) sent as an Authorization Bearer header or as X-API-Key. The workspace is derived from the key, never from tool arguments, so an agent cannot reach another tenant's data.
   - question: Which MCP tools does KestrelMQ expose?
-    answer: Six tools with strict Zod schemas - send_event, list_deliveries, inspect_delivery, replay_delivery, get_analytics_summary and toggle_inbound_source - plus the resources kestrelmq://schemas and kestrelmq://templates.
+    answer: Six tools with strict Zod schemas (send_event, list_deliveries, inspect_delivery, replay_delivery, get_analytics_summary and toggle_inbound_source) plus the resources kestrelmq://schemas and kestrelmq://templates.
+  - question: Does it work with Cursor?
+    answer: Yes. Add the server to .cursor/mcp.json with the header Authorization set to Bearer ${env:KESTRELMQ_API_KEY}. Cursor uses the ${env:NAME} interpolation syntax, which differs from Claude Code's ${NAME}.
+  - question: Do MCP calls count toward my rate limit?
+    answer: Yes. Every request to /mcp counts toward the workspace rate limit, the same quota that applies to POST /v1/events, so cap agent loops. Exceeding it returns 429 with a Retry-After header.
   - question: Is it safe to give an agent access to production webhooks?
-    answer: Use a dedicated API key, prefer a staging workspace, and rely on the fact that secrets are masked in tool output. Treat replay_delivery and toggle_inbound_source as the actions worth reviewing before approving.
+    answer: Use a dedicated API key and prefer a staging workspace. Secrets are masked in tool output, and every call is scoped to the key's workspace. Treat replay_delivery and toggle_inbound_source as the actions worth reviewing before approving.
 ---
 
-Debugging webhooks usually means context switching: dashboard, logs, `curl`, back to the editor. KestrelMQ ships a **Model Context Protocol (MCP) server** inside its API gateway, so an agent such as Claude Code can send events and inspect deliveries in the same session where it edits your code.
+Debugging a failed webhook usually means five tabs: dashboard, logs, `curl`, your handler, back to the dashboard. KestrelMQ ships a **Model Context Protocol (MCP) server** inside its API gateway, so Claude Code can read the failed delivery, read your handler and replay the fix in the same session.
 
-## Prerequisites
+## Connect in one command
 
-- A running KestrelMQ instance ([Docker quickstart](/docs/getting-started/docker-quickstart)).
-- A workspace API key (`kmq_live_...`) exported as `KESTRELMQ_API_KEY`.
+Hosted (KestrelMQ Cloud):
 
-## 1. Configure `.mcp.json`
+```bash title="terminal"
+claude mcp add --transport http kestrelmq https://api.kestrelmq.dev/mcp \
+  --header "Authorization: Bearer $KESTRELMQ_API_KEY"
+```
 
-The server speaks stateless Streamable HTTP at `/mcp`. Add it to `.mcp.json` in your project root:
+Self-hosted (Docker quickstart):
+
+```bash title="terminal"
+claude mcp add --transport http kestrelmq http://localhost:3000/mcp \
+  --header "Authorization: Bearer $KESTRELMQ_API_KEY"
+```
+
+`KESTRELMQ_API_KEY` is a workspace API key (`kmq_live_...`). Prefer a project-scoped `.mcp.json` so the whole team gets the same setup; Claude Code expands `${KESTRELMQ_API_KEY}` from your environment, so the key never lands in the repository:
 
 ```json title=".mcp.json"
 {
   "mcpServers": {
     "kestrelmq": {
       "type": "http",
-      "url": "http://localhost:3000/mcp",
+      "url": "https://api.kestrelmq.dev/mcp",
       "headers": {
         "Authorization": "Bearer ${KESTRELMQ_API_KEY}"
       }
@@ -38,100 +52,144 @@ The server speaks stateless Streamable HTTP at `/mcp`. Add it to `.mcp.json` in 
 }
 ```
 
-Sanity-check the connection with a JSON-RPC `tools/list` call:
+Cursor uses a different interpolation syntax. Put this in `.cursor/mcp.json`:
+
+```json title=".cursor/mcp.json"
+{
+  "mcpServers": {
+    "kestrelmq": {
+      "url": "https://api.kestrelmq.dev/mcp",
+      "headers": {
+        "Authorization": "Bearer ${env:KESTRELMQ_API_KEY}"
+      }
+    }
+  }
+}
+```
+
+Sanity-check with a JSON-RPC `tools/list` call (swap in `http://localhost:3000` when self-hosting), then run `/mcp` in Claude Code; `kestrelmq` should show as connected:
 
 ```bash title="terminal"
-curl -s -X POST http://localhost:3000/mcp \
+curl -s -X POST https://api.kestrelmq.dev/mcp \
   -H "Authorization: Bearer ${KESTRELMQ_API_KEY}" \
   -H "Content-Type: application/json" \
   -H "Accept: application/json, text/event-stream" \
   -d '{"jsonrpc":"2.0","id":1,"method":"tools/list"}'
 ```
 
-Restart Claude Code and run `/mcp`; `kestrelmq` should be listed as connected.
+The server is stateless Streamable HTTP, so it needs no session affinity behind a load balancer.
 
-## 2. Teach the agent your contracts first
+<Callout type="warn" title="MCP calls count toward your rate limit">
+  Every request to `/mcp` counts against the workspace rate limit, the same quota as `POST /v1/events`. Keep agent loops bounded. When the quota is exhausted you get `429` with a `Retry-After` header.
+</Callout>
 
-Before sending anything, have the agent read the two resources:
+## The six tools
 
-- `kestrelmq://schemas` — event names, validation mode, and JSON Schemas.
-- `kestrelmq://templates` — template placeholders and which routes use them.
+| Tool | Arguments | What it does |
+| --- | --- | --- |
+| `send_event` | `event`, `payload`, `recipient?`, `idempotencyKey?`, `deliverAt?` | Validates against the event schema, fans out by routing rules, returns `eventId` and `deliveryIds` |
+| `list_deliveries` | `limit?`, `cursor?`, `status?`, `eventName?`, `integrationId?` | Newest-first deliveries with keyset pagination |
+| `inspect_delivery` | `deliveryId` | Delivery plus event, integration, routing rule and every attempt, secrets masked |
+| `replay_delivery` | `deliveryId` | Resets to `PENDING` and re-enqueues with a fresh retry budget; meant for `FAILED` deliveries |
+| `get_analytics_summary` | `window?` (`24h`, `7d`, `30d`) | Totals, status counts, success rate, avg and p95 duration |
+| `toggle_inbound_source` | `sourceId`, `action` (`pause`, `resume`) | Buffers inbound webhooks as `PAUSED`, or drains them |
 
-This prevents the most common failure: a payload that doesn't match the event schema.
+Two resources let the agent learn your contracts before it sends anything: `kestrelmq://schemas` (event names, validation mode, JSON Schemas) and `kestrelmq://templates` (placeholders and the routes that use them). Every tool uses a strict schema, so unknown arguments are rejected, and none accepts a `workspaceId`.
 
-> Read `kestrelmq://schemas`, then send a test `order.paid` event that satisfies the schema.
+## A real debugging session
 
-## 3. Workflow: `send_event`
+Paste this prompt into Claude Code:
 
-The agent calls `send_event` with validated arguments. Unknown properties are rejected because tools use strict schemas.
+> Read `kestrelmq://schemas`, then list my `FAILED` deliveries from the last day. Inspect the newest one, find the cause, check my handler in `src/webhooks/orders.ts` and propose a fix. Do not replay anything yet.
 
-```json title="tool · send_event"
+**1. `list_deliveries` finds the failure.**
+
+```json title="tool call · list_deliveries"
+{ "name": "list_deliveries", "arguments": { "status": "FAILED", "limit": 5 } }
+```
+
+**2. `inspect_delivery` shows why.** The response carries the whole attempt timeline (abridged):
+
+```json title="tool response · inspect_delivery"
+{
+  "id": "9bafef5c-41d2-4e89-9a0b-3c14d78e02f1",
+  "status": "FAILED",
+  "attemptCount": 1,
+  "maxAttempts": 5,
+  "nextRetryAt": null,
+  "event": { "eventName": "order.paid", "payload": { "orderId": "ord_9001", "amount": 149.99 } },
+  "integration": { "name": "Order Fulfillment Webhook", "provider": "CUSTOM_WEBHOOK" },
+  "attempts": [
+    {
+      "attemptNumber": 1,
+      "responseStatus": 422,
+      "responseBody": "{\"error\":\"currency is required\"}",
+      "durationMs": 184
+    }
+  ]
+}
+```
+
+A fatal `422` (any `4xx` except `429` is not retried) plus your handler's code is enough for the agent to spot the missing `currency` field. It edits the handler or the event payload.
+
+**3. `send_event` tests the fix** with an idempotency key, so an agent retry never fans out duplicates:
+
+```json title="tool call · send_event"
 {
   "name": "send_event",
   "arguments": {
     "event": "order.paid",
     "payload": { "orderId": "ord_9001", "amount": 149.99, "currency": "USD" },
-    "recipient": { "email": "ava@acme.io" },
     "idempotencyKey": "mcp-test-ord_9001"
   }
 }
 ```
 
-Always set an `idempotencyKey` in agent workflows: if the agent retries the call, you will not fan out duplicate deliveries. Add `deliverAt` (ISO-8601 with offset) to test scheduled delivery.
+**4. `replay_delivery` closes the loop** for the original failure. It gives the delivery a fresh retry budget and a new job:
 
-## 4. Workflow: `inspect_delivery`
-
-The response from `send_event` includes delivery identifiers. Feed one into `inspect_delivery`:
-
-```json title="tool · inspect_delivery"
+```json title="tool response · replay_delivery"
 {
-  "name": "inspect_delivery",
-  "arguments": { "deliveryId": "9bafef5c-41d2-4e89-9a0b-3c14d78e02f1" }
+  "id": "9bafef5c-41d2-4e89-9a0b-3c14d78e02f1",
+  "status": "PENDING",
+  "attemptCount": 1,
+  "maxAttempts": 5,
+  "nextRetryAt": null,
+  "replayed": true,
+  "jobId": "9bafef5c-41d2-4e89-9a0b-3c14d78e02f1-replay-0b8d6c1e-7b53-4f0e-9d2a-5a1c3e7f9b42"
 }
 ```
 
-You get the delivery with its parent `event`, `integration`, `routingRule` and every attempt — status codes, durations, and response bodies, with credentials masked. A typical prompt:
+`replay_delivery` is intended for `FAILED` deliveries after the cause is fixed. Confirm recovery with `get_analytics_summary` (`window: "24h"`) and watch `successRate`.
 
-> Inspect the last failed delivery and tell me why it failed. Check my handler in `src/webhooks/orders.ts` and propose a fix.
+## Security model
 
-Because the agent can read both the attempt history and your code, it can correlate a `422` response with a validation rule in the handler.
+- The workspace comes from the API key hash, never from tool arguments, and another workspace's IDs return `not found`.
+- Secrets and PII in delivery records are masked before they reach the model.
+- Tools only enqueue work. The worker, not the MCP server, performs every outbound call.
+- Use a separate key for agents so you can revoke it independently, and review `replay_delivery` and `toggle_inbound_source` calls before approving them on production.
 
-## 5. Close the loop: replay and analytics
+## Next step
 
-After the fix, reset the failure and give it a fresh retry budget:
-
-```json title="tool · replay_delivery"
-{
-  "name": "replay_delivery",
-  "arguments": { "deliveryId": "9bafef5c-41d2-4e89-9a0b-3c14d78e02f1" }
-}
-```
-
-Then ask for `get_analytics_summary` with `window: "24h"` to confirm the success rate recovers. If an upstream inbound source is overwhelming you, `toggle_inbound_source` can pause and later resume it.
-
-## A full session
-
-1. "List deliveries that failed in the last day" → `list_deliveries`
-2. "Why did the newest one fail?" → `inspect_delivery`
-3. Agent edits the handler.
-4. "Replay it" → `replay_delivery`
-5. "Is the success rate back to normal?" → `get_analytics_summary`
-
-## Security notes
-
-- The workspace comes from the API key hash, not from tool arguments.
-- Secrets in delivery records are masked before they reach the model.
-- Use a separate key for agents so you can revoke it independently.
-- Review `replay_delivery` and `toggle_inbound_source` calls before approving them on production.
-
-For the complete tool reference see the [MCP server docs](/docs/mcp/mcp-server). To understand what happens after `send_event`, read [how at-least-once delivery works](/blog/at-least-once-webhook-delivery-postgres-bullmq).
+Create a workspace API key, run the one-line `claude mcp add`, and paste the debugging prompt above. The full reference is in the [MCP server docs](/docs/mcp/mcp-server); to see what happens after `send_event`, read [how at-least-once delivery works](/blog/at-least-once-webhook-delivery-postgres-bullmq). No instance yet? Follow the [Docker quickstart](/docs/getting-started/docker-quickstart).
 
 ## FAQ
 
-### How does authentication work?
+### How does Claude Code authenticate to the KestrelMQ MCP server?
 
-Bearer API key per workspace; tenancy is derived server-side.
+With a workspace API key (`kmq_live_...`) sent as an Authorization Bearer header or as X-API-Key. The workspace is derived from the key, never from tool arguments, so an agent cannot reach another tenant's data.
+
+### Which MCP tools does KestrelMQ expose?
+
+Six tools with strict Zod schemas (send_event, list_deliveries, inspect_delivery, replay_delivery, get_analytics_summary and toggle_inbound_source) plus the resources `kestrelmq://schemas` and `kestrelmq://templates`.
 
 ### Does it work with Cursor?
 
-Yes — the same server config goes in `.cursor/mcp.json`.
+Yes. Add the server to .cursor/mcp.json with the header Authorization set to Bearer `${env:KESTRELMQ_API_KEY}`. Cursor uses the `${env:NAME}` interpolation syntax, which differs from Claude Code's `${NAME}`.
+
+### Do MCP calls count toward my rate limit?
+
+Yes. Every request to /mcp counts toward the workspace rate limit, the same quota that applies to POST /v1/events, so cap agent loops. Exceeding it returns 429 with a Retry-After header.
+
+### Is it safe to give an agent access to production webhooks?
+
+Use a dedicated API key and prefer a staging workspace. Secrets are masked in tool output, and every call is scoped to the key's workspace. Treat replay_delivery and toggle_inbound_source as the actions worth reviewing before approving.

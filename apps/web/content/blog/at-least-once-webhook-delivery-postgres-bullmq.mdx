@@ -1,112 +1,132 @@
 ---
-title: How KestrelMQ Guarantees At-Least-Once Webhook Delivery (PostgreSQL + BullMQ + Outbox Sweeper)
-description: An architectural walkthrough of KestrelMQ's delivery pipeline — transactional writes to PostgreSQL, BullMQ for execution, an outbox sweeper for crash recovery, and the exact retry flow.
+title: "At-Least-Once Webhook Delivery That Survives a Redis Wipe: PostgreSQL, BullMQ and the Outbox Sweeper"
+description: KestrelMQ commits every delivery to PostgreSQL before queueing it, and an outbox sweeper re-enqueues anything Redis loses. Reproduce the recovery yourself with five commands, and see exactly how idempotency keys, job IDs and replays fit together.
 date: "2026-11-30"
+updated: "2026-12-01"
 author: KestrelMQ Engineering
 tags: [architecture, reliability, bullmq, postgresql]
 faq:
   - question: Does KestrelMQ provide exactly-once webhook delivery?
-    answer: No. KestrelMQ guarantees at-least-once delivery. Consumers may occasionally receive the same event twice (for example after a timeout where the request actually succeeded), so receivers should deduplicate using the delivery or event identifier.
+    answer: No. KestrelMQ guarantees at-least-once delivery. Consumers may occasionally receive the same event twice, for example after a timeout where the request actually succeeded, so receivers should deduplicate on X-KestrelMQ-Delivery-Id.
   - question: What happens if Redis loses a queued job?
-    answer: Every delivery is first persisted in PostgreSQL. A repeatable outbox sweeper job (every 60 seconds) re-enqueues PENDING deliveries older than 30 seconds, using the delivery ID as the BullMQ job ID so existing jobs are ignored. A crash or Redis outage between the commit and the enqueue therefore does not lose deliveries.
+    answer: Every delivery is first persisted in PostgreSQL. A repeatable outbox sweeper job (every 60 seconds) re-enqueues PENDING deliveries older than 30 seconds, using the delivery ID as the BullMQ job ID so jobs that still exist are ignored. A crash or Redis data loss between the commit and the enqueue does not lose deliveries.
   - question: What is the default retry schedule?
     answer: Five total attempts. Delays follow a 10 second, 1 minute, 5 minute, 30 minute (then 2 hour) curve with plus or minus 10 percent jitter, so the four retries between five attempts use the first four tiers. After exhaustion the delivery becomes FAILED and a job is added to the deliveries-dlq queue.
+  - question: How do idempotency keys, job IDs and replays fit together?
+    answer: The Idempotency-Key header deduplicates events at ingestion (200 instead of 202 on a repeat within 24 hours, backed by a unique constraint in PostgreSQL). The BullMQ job ID equals the delivery ID, so enqueueing the same delivery twice is a no-op. A replay removes the old job and enqueues a new one with the ID delivery-ID-replay-UUID and a fresh retry budget.
 ---
 
-"Guaranteed delivery" is one of those phrases that deserves suspicion. In distributed systems the honest guarantee you can build is **at-least-once**: every accepted event is attempted until it succeeds, fails fatally, or exhausts its retry budget — and it may be attempted more than once. This post walks through how KestrelMQ achieves that with PostgreSQL, BullMQ, and an outbox sweeper.
+Most queue-backed systems have the same hole: the database commit and the queue push are two writes to two stores. Crash in between, or lose Redis, and an accepted event silently never gets delivered.
 
-<Callout type="info" title="Simplified snippets">
-  Code in this article is condensed to show the shape of the design. See the [routing rules docs](/docs/concepts/routing-rules) for the exact configuration constants.
-</Callout>
+KestrelMQ treats **PostgreSQL as the source of truth** and the queue as a disposable accelerator. Every delivery is committed as a `PENDING` row first, and an **outbox sweeper** re-enqueues any row that has no job. You can break Redis on purpose and watch it recover.
 
-## The core problem: two stores, one commit
+## Prove it: wipe Redis and watch the delivery land
 
-A naive implementation does this on ingest:
+This runs against the [Docker quickstart](/docs/getting-started/docker-quickstart) with the integration and routing rule from the [3-minute walkthrough](/docs/getting-started/onboarding) (`$KMQ` is your API URL, `$KMQ_API_KEY` a workspace API key).
 
-```ts title="naive-ingest.ts"
-await db.event.create({ data: event });
-await queue.add("deliver", { eventId: event.id }); // process may die here
-return { accepted: true };
+```bash title="terminal"
+# 1. Stop the worker so the job just sits in the queue.
+docker compose --profile full stop worker
+
+# 2. Ingest an event. It is committed to PostgreSQL as a PENDING delivery.
+curl -s -X POST "$KMQ/v1/events" \
+  -H "Authorization: Bearer $KMQ_API_KEY" \
+  -H 'Content-Type: application/json' \
+  -H 'Idempotency-Key: outbox-demo-1' \
+  -d '{"event":"order.paid","payload":{"orderId":"ord_9001","amount":149.99}}' \
+  | jq '{eventId, deliveryIds}'
+
+# 3. Simulate Redis losing its data: the BullMQ job is gone, the row is not.
+docker compose exec redis redis-cli FLUSHALL
+
+# 4. Bring the worker back.
+docker compose --profile full start worker
+
+# 5. Poll. The status stays PENDING until the sweeper's next tick, then flips.
+watch -n 5 "curl -s '$KMQ/v1/deliveries?limit=1' -H 'Authorization: Bearer $KMQ_API_KEY' | jq '.data[0] | {id, status, attemptCount}'"
 ```
 
-If the process crashes between the two lines, the event exists but no job does. Reverse the order and a worker can pick up a job whose row isn't committed yet. You cannot make PostgreSQL and Redis commit atomically, so you design around the gap.
+Expected: `PENDING` with `attemptCount: 0` right after step 4, then `DELIVERED` within about 30 to 90 seconds. The sweeper runs every 60 seconds and only touches rows older than 30 seconds, so the wait is the point: nothing was re-queued by hand, and the delivery was never lost.
 
-## Step 1: PostgreSQL is the source of truth
+Two notes on what you just exercised:
 
-On `POST /v1/events`, the API validates the payload against the workspace's event schema, evaluates routing rules, and writes the `event` plus one `delivery` row per matching route in **a single transaction**. Each delivery starts as `PENDING` (or `SCHEDULED` when `deliverAt` is set).
+- With Redis **completely down**, `POST /v1/events` fails fast, because the workspace rate limiter lives in Redis. The recovery path covers the narrower and nastier cases: Redis restarts without persistence, an eviction, an operator `FLUSHALL`, or a crash between the commit and the enqueue.
+- If the crash happens after the commit but before the enqueue finishes, the API call itself may return an error even though the delivery rows are durable. Retry with the same `Idempotency-Key`: the unique constraint in PostgreSQL finds the existing event and returns it, so you get no duplicate fan-out.
 
-```ts title="ingest.ts"
-const deliveries = await prisma.$transaction(async (tx) => {
-  const evt = await tx.event.create({ data: { workspaceId, name, payload } });
-  return Promise.all(
+## The pipeline
+
+```text title="flow"
+ingest -> PostgreSQL txn (event + delivery rows, PENDING) -> BullMQ job -> worker attempt
+   ok        -> DELIVERED
+   transient -> RETRYING (backoff) -> worker attempt ...
+   fatal/exhausted -> FAILED -> deliveries-dlq -> replay (manual)
+sweeper: PENDING older than 30s -> re-enqueue (idempotent)
+```
+
+### Step 1: commit first, queue second
+
+On `POST /v1/events`, KestrelMQ validates the payload against the workspace's event schema, evaluates routing rules, and writes the `event` plus one `delivery` row per matching route **in a single transaction**. Each delivery starts as `PENDING` (or `SCHEDULED` when `deliverAt` is set). Only after the commit does it enqueue:
+
+```ts title="ingest.ts (simplified)"
+const { event, deliveries } = await prisma.$transaction(async (tx) => {
+  const event = await tx.event.create({ data: { workspaceId, eventName, payload } });
+  const deliveries = await Promise.all(
     routes.map((route) =>
-      tx.delivery.create({
-        data: { eventId: evt.id, routeId: route.id, status: "PENDING" },
-      })
-    )
+      tx.delivery.create({ data: { eventId: event.id, routeId: route.id, status: "PENDING" } }),
+    ),
   );
+  return { event, deliveries };
 });
 
-// Best effort: enqueue after commit. Failure here is recoverable (Step 3).
-await Promise.allSettled(
-  deliveries.map((d) =>
-    deliveriesQueue.add("deliver", { deliveryId: d.id }, { jobId: d.id })
-  )
+// After commit. If this throws or the process dies, the rows above are still durable
+// and the outbox sweeper will enqueue them.
+await deliveriesQueue.addBulk(
+  deliveries.map((d) => ({
+    name: "deliver",
+    data: { deliveryId: d.id, workspaceId, eventId: event.id },
+    opts: { jobId: d.id, attempts: d.maxAttempts, backoff: { type: "kestrel-exponential" } },
+  })),
 );
 ```
 
-Two details matter:
+### Step 2: BullMQ executes the attempts
 
-- The BullMQ `jobId` equals the delivery ID. Adding the same job twice is a no-op, which makes enqueueing idempotent.
-- Once the transaction commits, the delivery is *durable*. Acknowledging the HTTP request is now safe even if Redis is down.
+Workers consume the `deliveries` queue: load the delivery, decrypt integration credentials in memory, render the template, sign the request and call the target with a 10-second timeout through the SSRF-pinned client (see [SSRF protection](/blog/preventing-ssrf-dns-rebinding-webhook-workers)). Every attempt is recorded in `delivery_attempts`. Transient failures (`429`, `5xx`, network errors, timeouts) retry; any other `4xx` and configuration errors are fatal and go straight to `FAILED`.
 
-## Step 2: BullMQ executes the attempts
+### Step 3: the outbox sweeper closes the gap
 
-Workers consume the `deliveries` queue. For each job a worker loads the delivery, decrypts the integration credentials in memory, renders the template, and calls the provider with a 10-second timeout. Every attempt is recorded in `delivery_attempts`.
+The sweeper is a repeatable job (`outbox-sweeper-cron`, every 60 seconds) on its own `outbox-sweeper` queue. It treats the `deliveries` table as an outbox:
 
-```ts title="worker.ts"
-async function process(job: Job<{ deliveryId: string }>) {
-  const delivery = await loadDelivery(job.data.deliveryId);
-  if (delivery.status === "DELIVERED" || delivery.status === "CANCELED") return;
+```ts title="sweeper.ts (simplified)"
+const stale = await prisma.delivery.findMany({
+  where: { status: "PENDING", createdAt: { lt: new Date(Date.now() - 30_000) } },
+  orderBy: { createdAt: "asc" },
+  take: 200, // batch size per tick
+});
 
-  const result = await adapter.send(delivery, { timeoutMs: 10_000 });
-  await recordAttempt(delivery.id, result);
-
-  if (result.ok) return markDelivered(delivery.id);
-  if (isFatal(result)) throw new UnrecoverableError(result.reason); // any 4xx except 429
-  throw new Error(result.reason); // transient: let BullMQ retry
-}
+await deliveriesQueue.addBulk(
+  stale.map((d) => ({ name: "deliver", data: { deliveryId: d.id /* ... */ }, opts: { jobId: d.id } })),
+);
 ```
 
-The early-return on `DELIVERED` is what makes redelivered jobs safe on KestrelMQ's side: a duplicate job becomes a cheap no-op.
+Because `jobId` equals the delivery ID, BullMQ drops the add when a job for that delivery already exists, so the sweeper can be aggressive without creating duplicate work. `SCHEDULED` and `PAUSED` deliveries are deliberately not swept, and `RETRYING` deliveries are owned by BullMQ's delayed jobs.
 
-## Step 3: The outbox sweeper closes the gap
+## How the idempotency pieces fit together
 
-The enqueue after commit can fail, and Redis can lose data. The **outbox sweeper** is a repeatable job (`outbox-sweeper-cron`, every 60 seconds) on its own `outbox-sweeper` queue that treats the `deliveries` table as an outbox:
+There are four different IDs doing four different jobs:
 
-```ts title="sweeper.ts"
-async function sweepOutbox() {
-  const stale = await prisma.delivery.findMany({
-    where: {
-      status: "PENDING",
-      createdAt: { lt: new Date(Date.now() - 30_000) }, // stale after 30s
-    },
-    orderBy: { createdAt: "asc" },
-    take: 200, // batch size per tick
-  });
+| Layer | Mechanism | Effect |
+| --- | --- | --- |
+| Client to API | `Idempotency-Key` header (or `idempotencyKey` field) | A repeat within 24 hours returns `200` with the original event instead of `202`; backed by a PostgreSQL unique constraint, so it survives a Redis flush |
+| API and sweeper to queue | BullMQ `jobId` = `delivery.id` | Enqueueing the same delivery twice is a no-op |
+| Replay | New job `${delivery.id}-replay-<uuid>` | Removes the old job, resets the row to `PENDING`, and sets `attempts` to `attemptCount + maxAttempts` for a fresh budget |
+| KestrelMQ to receiver | `X-KestrelMQ-Delivery-Id` header | Stable across retries and replays; deduplicate on this |
 
-  for (const d of stale) {
-    // jobId = delivery.id, so this is a no-op if the job already exists
-    await deliveriesQueue.add("deliver", { deliveryId: d.id }, { jobId: d.id });
-  }
-}
-```
-
-Because enqueueing is idempotent by `jobId`, the sweeper can be aggressive without creating duplicate work. The 30-second staleness window avoids racing with the normal enqueue path. `SCHEDULED` and `PAUSED` deliveries are deliberately not swept, and `RETRYING` deliveries are owned by BullMQ's delayed jobs, so the sweeper only has to cover the commit-to-enqueue gap.
+The replay gets a new job ID because BullMQ ignores an `add` whose ID already exists: reusing `jobId = delivery.id` would be silently dropped. The delivery ID itself never changes, so receivers still deduplicate correctly.
 
 ## The retry flow
 
-Transient failures (`429`, `5xx`, network errors, timeouts) retry with exponential backoff and ±10% jitter. The full curve is 10s, 1m, 5m, 30m, 2h; with the default budget of five attempts, the first four tiers are used:
+Transient failures retry with exponential backoff and ±10% jitter. The full curve is 10s, 1m, 5m, 30m, 2h; with the default budget of five attempts, the first four tiers are used (scale them with `BACKOFF_SCALE_FACTOR`).
 
 | Attempt | Delay before next try | Status on failure |
 | --- | --- | --- |
@@ -116,42 +136,34 @@ Transient failures (`429`, `5xx`, network errors, timeouts) retry with exponenti
 | 4 | 30m | `RETRYING` |
 | 5 | exhausted | `FAILED` + `deliveries-dlq` |
 
-Fatal responses (any other `4xx`, such as `400`, `401`, `403`, `404` or `422`) and configuration errors skip the schedule and go straight to `FAILED`. A failed delivery can be replayed with `POST /v1/deliveries/:id/replay`, which grants a fresh budget.
-
-```text title="flow"
-ingest -> PostgreSQL txn (PENDING) -> BullMQ job -> worker attempt
-   ok        -> DELIVERED
-   transient -> RETRYING (backoff) -> worker attempt ...
-   fatal/exhausted -> FAILED -> deliveries-dlq -> replay (manual)
-sweeper: PENDING older than 30s -> re-enqueue (idempotent)
-```
+A failed delivery can be replayed with `POST /v1/deliveries/:id/replay`, or by an agent through the [MCP `replay_delivery` tool](/blog/managing-webhooks-claude-code-mcp).
 
 ## Why the guarantee is "at least once"
 
-Consider a receiver that processes the webhook and then takes 11 seconds to respond. KestrelMQ's 10-second timeout fires, the attempt is recorded as failed, and a retry follows. The receiver sees the event twice. This is inherent: the sender cannot distinguish "never arrived" from "arrived but the ack was lost".
+Consider a receiver that processes the webhook and then takes 11 seconds to respond. KestrelMQ's 10-second timeout fires, the attempt is recorded as failed, and a retry follows. The receiver sees the event twice: the sender cannot distinguish "never arrived" from "arrived but the ack was lost". So:
 
-The practical advice for consumers:
+1. Verify the HMAC signature on every request ([zero-downtime secret rotation](/blog/hmac-webhook-signatures-secret-rotation)).
+2. Deduplicate on `X-KestrelMQ-Delivery-Id` before side effects. `X-KestrelMQ-Event-Id` is shared by every delivery fanned out from one event.
+3. Respond `2xx` quickly and process asynchronously.
 
-1. Verify the HMAC signature on every request (see [HMAC-SHA256 Webhook Signatures & Zero-Downtime Secret Rotation](/blog/hmac-webhook-signatures-secret-rotation)).
-2. Deduplicate on the `X-KestrelMQ-Delivery-Id` header (stable across retries and replays) before side effects; `X-KestrelMQ-Event-Id` is shared by every delivery fanned out from one event.
-3. Respond quickly (`2xx`) and process asynchronously.
+## Next step
 
-## What you can verify yourself
-
-Everything above is observable. Use `GET /v1/deliveries/:id` (or the [MCP `inspect_delivery` tool](/blog/managing-webhooks-claude-code-mcp)) to see each attempt, its status code, and `nextRetryAt`. To run the stack yourself, follow the [Docker quickstart](/docs/getting-started/docker-quickstart).
-
-If you are wondering how outbound calls are kept away from internal networks, read [Preventing SSRF and DNS Rebinding in Outbound Webhook Workers](/blog/preventing-ssrf-dns-rebinding-webhook-workers).
+Run the five commands above on a local stack and watch a wiped queue heal itself. Every attempt, status code and `nextRetryAt` is visible through `GET /v1/deliveries/:id` or the MCP `inspect_delivery` tool. Then harden the receiving side with the [signature verification guide](/blog/hmac-webhook-signatures-secret-rotation).
 
 ## FAQ
 
-### Does KestrelMQ provide exactly-once delivery?
+### Does KestrelMQ provide exactly-once webhook delivery?
 
-No — at-least-once, with idempotent internals so duplicates are rare and receivers can deduplicate.
+No. KestrelMQ guarantees at-least-once delivery. Consumers may occasionally receive the same event twice, for example after a timeout where the request actually succeeded, so receivers should deduplicate on X-KestrelMQ-Delivery-Id.
 
-### What if Redis loses jobs?
+### What happens if Redis loses a queued job?
 
-PostgreSQL is authoritative, and the sweeper re-enqueues `PENDING` deliveries that have no job.
+Every delivery is first persisted in PostgreSQL. A repeatable outbox sweeper job (every 60 seconds) re-enqueues PENDING deliveries older than 30 seconds, using the delivery ID as the BullMQ job ID so jobs that still exist are ignored. A crash or Redis data loss between the commit and the enqueue does not lose deliveries.
 
-### Can I change the retry schedule?
+### What is the default retry schedule?
 
-Scale it with `BACKOFF_SCALE_FACTOR`; the tier shape is fixed.
+Five total attempts. Delays follow a 10 second, 1 minute, 5 minute, 30 minute (then 2 hour) curve with plus or minus 10 percent jitter, so the four retries between five attempts use the first four tiers. After exhaustion the delivery becomes FAILED and a job is added to the deliveries-dlq queue.
+
+### How do idempotency keys, job IDs and replays fit together?
+
+The Idempotency-Key header deduplicates events at ingestion (200 instead of 202 on a repeat within 24 hours, backed by a unique constraint in PostgreSQL). The BullMQ job ID equals the delivery ID, so enqueueing the same delivery twice is a no-op. A replay removes the old job and enqueues a new one with the ID delivery-ID-replay-UUID and a fresh retry budget.
