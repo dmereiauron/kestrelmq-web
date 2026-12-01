@@ -115,7 +115,7 @@
 
   --text-primary: #fafafa;
   --text-secondary: #a1a1aa;
-  --text-muted: #71717a;
+  --text-muted: #8a8a94;
 
   --state-success: #10b981;
   --state-success-bg: rgba(6, 78, 59, 0.3);
@@ -129,7 +129,7 @@
   --state-error-bg: rgba(136, 19, 55, 0.3);
   --state-error-border: rgba(244, 63, 94, 0.35);
 
-  --state-neutral: #71717a;
+  --state-neutral: #8a8a94;
   --state-neutral-bg: rgba(39, 39, 42, 0.5);
   --state-neutral-border: rgba(113, 113, 122, 0.35);
 

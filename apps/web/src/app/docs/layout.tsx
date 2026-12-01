@@ -131,7 +131,9 @@ export default function DocsLayout({
             <DocsSidebar groups={navGroups} />
           </Suspense>
 
-          <div className="flex min-w-0 flex-1 flex-col">{children}</div>
+          <main id="main-content" className="flex min-w-0 flex-1 flex-col">
+            {children}
+          </main>
         </div>
       </div>
     </RootProvider>

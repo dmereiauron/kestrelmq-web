@@ -232,13 +232,13 @@ export default async function BlogArticlePage(props: PageProps<"/blog/[slug]">) 
             className="sticky top-24 flex flex-col gap-2"
           >
             <p className="font-mono text-[10.5px] text-text-muted">ON THIS PAGE</p>
-            <ul className="flex flex-col gap-1.5 border-l border-border">
+            <ul className="flex flex-col gap-0.5 border-l border-border">
               {toc.map((item) => (
                 <li key={item.url}>
                   <a
                     href={item.url}
                     style={{ paddingLeft: `${12 + Math.max(0, item.depth - 2) * 12}px` }}
-                    className="block font-sans text-[12.5px] leading-snug text-text-secondary hover:text-text-primary"
+                    className="block min-h-6 py-1 font-sans text-[12.5px] leading-snug text-text-secondary hover:text-text-primary"
                   >
                     {item.title}
                   </a>
@@ -247,7 +247,7 @@ export default async function BlogArticlePage(props: PageProps<"/blog/[slug]">) 
             </ul>
             <Link
               href="/docs"
-              className="mt-3 font-sans text-[12.5px] text-accent-primary hover:underline"
+              className="mt-3 min-h-6 py-1 font-sans text-[12.5px] text-accent-primary hover:underline"
             >
               Browse the docs →
             </Link>
