@@ -47,6 +47,7 @@ import {
   useDeleteIntegration,
   useDeleteRule,
   useIntegrationsQuery,
+  useResumeIntegration,
   useRulesQuery,
   useTemplatesQuery,
   useTestIntegration,
@@ -96,6 +97,7 @@ export default function RoutingRulesAndIntegrationsPage() {
   const createIntegration = useCreateIntegration();
   const testIntegration = useTestIntegration();
   const deleteIntegration = useDeleteIntegration();
+  const resumeIntegration = useResumeIntegration();
 
   React.useEffect(() => {
     if (!loadError) return;
@@ -115,7 +117,9 @@ export default function RoutingRulesAndIntegrationsPage() {
     (deleteRule.isPending && deleteRule.variables) ||
     null;
   const busyIntegrationId =
-    (deleteIntegration.isPending && deleteIntegration.variables) || null;
+    (deleteIntegration.isPending && deleteIntegration.variables) ||
+    (resumeIntegration.isPending && resumeIntegration.variables) ||
+    null;
 
   // Create Rule Dialog state
   const [ruleDialogOpen, setRuleDialogOpen] = React.useState(false);
@@ -372,6 +376,12 @@ export default function RoutingRulesAndIntegrationsPage() {
     );
   }
 
+  function handleResumeIntegration(intg: IntegrationItem) {
+    resumeIntegration.mutate(intg.id, {
+      onSuccess: () => toast.success(`Resumed integration "${intg.name}"`),
+    });
+  }
+
   function handleDeleteIntegration(intg: IntegrationItem) {
     deleteIntegration.mutate(intg.id, {
       onSuccess: () => toast.success(`Removed integration "${intg.name}"`),
@@ -606,6 +616,17 @@ export default function RoutingRulesAndIntegrationsPage() {
                         />
                       </div>
 
+                      {!intg.isActive && intg.pausedReason && (
+                        <span
+                          className="inline-flex w-fit max-w-full items-center gap-1 rounded-[6px] border border-state-error-border bg-state-error-bg px-2.5 py-1 font-mono text-[10px] text-state-error"
+                          title={intg.pausedReason}
+                        >
+                          <span className="truncate">
+                            Paused: {intg.pausedReason}
+                          </span>
+                        </span>
+                      )}
+
                       <div className="flex flex-wrap items-center gap-2">
                         <ChannelBadge
                           channel={badgeChannel}
@@ -628,6 +649,17 @@ export default function RoutingRulesAndIntegrationsPage() {
                         <PlugZap className="size-3.5 text-accent-primary" />
                         <span>Test Connection</span>
                       </button>
+
+                      {!intg.isActive && (
+                        <button
+                          type="button"
+                          disabled={busyIntegrationId === intg.id}
+                          onClick={() => handleResumeIntegration(intg)}
+                          className="inline-flex h-8 items-center justify-center gap-1.5 rounded-[7px] border border-accent-primary/50 bg-[#18181B] px-3 font-sans text-xs font-semibold text-accent-primary transition-colors hover:bg-[#101012] disabled:opacity-40"
+                        >
+                          <span>Resume</span>
+                        </button>
+                      )}
 
                       <button
                         type="button"

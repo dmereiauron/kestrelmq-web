@@ -11,6 +11,7 @@ import {
   createWorkspaceTemplate,
   deleteInboundSource,
   deleteWorkspaceIntegration,
+  updateWorkspaceIntegration,
   deleteWorkspaceRule,
   deleteWorkspaceSchema,
   fetchInboundSources,
@@ -356,6 +357,18 @@ export function useTestIntegration() {
   });
 }
 
+export function useResumeIntegration() {
+  const c = useMutationContext();
+  return useKestrelMutation({
+    mutationFn: (integrationId: string) =>
+      c.run((ws) =>
+        updateWorkspaceIntegration(ws, integrationId, { isActive: true }, c.isDemo)
+      ),
+    instance: (integrationId) => `/v1/integrations/${integrationId}`,
+    invalidates: [kestrelKeys.integrations.all(c.workspaceId, c.isDemo)],
+  });
+}
+
 export function useDeleteIntegration() {
   const c = useMutationContext();
   return useKestrelMutation({
@@ -470,8 +483,10 @@ export function useRevokeApiKey() {
 export function useRotateWebhookSecret() {
   const c = useMutationContext();
   return useKestrelMutation({
-    mutationFn: () =>
-      c.run((ws) => rotateWorkspaceWebhookSecret(ws, c.isDemo)),
+    mutationFn: (gracePeriodHours: number) =>
+      c.run((ws) =>
+        rotateWorkspaceWebhookSecret(ws, c.isDemo, gracePeriodHours)
+      ),
     instance: `/v1/workspaces/${c.workspaceId}/rotate-secret`,
   });
 }

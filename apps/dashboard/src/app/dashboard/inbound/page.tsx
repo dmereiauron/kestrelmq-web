@@ -169,6 +169,7 @@ export default function InboundAndKeysPage() {
   // Webhook Signing Secret & Rotation Dialog state
   const [showSigningSecret, setShowSigningSecret] = React.useState(false);
   const [rotateDialogOpen, setRotateDialogOpen] = React.useState(false);
+  const [gracePeriodHours, setGracePeriodHours] = React.useState("24");
   const [confirmWorkspaceName, setConfirmWorkspaceName] = React.useState("");
 
   async function copyText(id: string, value: string, label: string) {
@@ -296,6 +297,7 @@ export default function InboundAndKeysPage() {
   function openRotateSecretModal() {
     rotateSecret.reset();
     setConfirmWorkspaceName("");
+    setGracePeriodHours("24");
     setRotateDialogOpen(true);
   }
 
@@ -309,7 +311,7 @@ export default function InboundAndKeysPage() {
       return;
     }
 
-    rotateSecret.mutate(undefined, {
+    rotateSecret.mutate(Number(gracePeriodHours), {
       onSuccess: (rotated) => {
         patchActiveWorkspace({
           id: activeWorkspace.id,
@@ -1113,10 +1115,36 @@ export default function InboundAndKeysPage() {
                 <code className="font-mono text-text-primary">
                   webhook_signing_secret
                 </code>{" "}
-                immediately signs subsequent outbound attempts with the new{" "}
+                signs subsequent outbound attempts with the new{" "}
                 <code className="font-mono text-text-primary">whsec_</code>{" "}
-                secret. Existing webhook receivers must be updated or signature
-                verification will fail.
+                secret. During the grace window KestrelMQ emits{" "}
+                <code className="font-mono text-text-primary">
+                  X-KestrelMQ-Signature: v1=&lt;new&gt;,v1=&lt;old&gt;
+                </code>{" "}
+                so receivers can switch with zero downtime. After it ends, only
+                the new secret is accepted.
+              </div>
+
+              <div className="flex flex-col gap-1.5">
+                <label
+                  htmlFor="rotate-grace-period"
+                  className="font-sans text-xs text-text-secondary"
+                >
+                  Grace window
+                </label>
+                <select
+                  id="rotate-grace-period"
+                  value={gracePeriodHours}
+                  onChange={(e) => setGracePeriodHours(e.target.value)}
+                  className="h-[40px] rounded-[8px] border border-[#242429] bg-[#18181B] px-3 font-mono text-xs text-text-primary focus:border-state-error focus:outline-none"
+                >
+                  <option value="24">
+                    24 hours (Recommended — Zero-downtime dual signature)
+                  </option>
+                  <option value="1">1 hour</option>
+                  <option value="72">72 hours</option>
+                  <option value="0">0 hours (Immediate invalidation)</option>
+                </select>
               </div>
 
               {rotateError && (
