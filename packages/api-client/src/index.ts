@@ -125,11 +125,13 @@ export interface RegisterInput {
   email: string;
   password: string;
   fullName: string;
+  turnstileToken?: string;
 }
 
 export interface LoginInput {
   email: string;
   password: string;
+  turnstileToken?: string;
 }
 
 export interface WorkspaceSummary {
@@ -789,6 +791,7 @@ export async function registerAccount(
       email: input.email.trim(),
       password: input.password,
       fullName: input.fullName.trim(),
+      ...(input.turnstileToken ? { turnstileToken: input.turnstileToken } : {}),
     },
   });
 }
@@ -802,6 +805,7 @@ export async function loginAccount(
     body: {
       email: input.email.trim(),
       password: input.password,
+      ...(input.turnstileToken ? { turnstileToken: input.turnstileToken } : {}),
     },
   });
 }
