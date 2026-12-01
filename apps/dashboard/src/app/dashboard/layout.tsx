@@ -30,6 +30,7 @@ import {
 import { MobileTabBar } from "@/components/dashboard/mobile-tab-bar";
 import { EmailVerifyBanner } from "@/components/dashboard/email-verify-banner";
 import { QuotaBanner } from "@/components/dashboard/quota-banner";
+import { RouteProgress } from "@/components/dashboard/route-progress";
 import { SendTestEventDialog } from "@/components/dashboard/send-test-event-dialog";
 import { useAuth } from "@/lib/auth-context";
 
@@ -339,6 +340,9 @@ function DashboardShellInner({ children }: { children: React.ReactNode }) {
 
   return (
     <div className="flex min-h-dvh w-full bg-[#09090B] text-text-primary">
+      <Suspense fallback={null}>
+        <RouteProgress />
+      </Suspense>
       <Suspense
         fallback={
           <aside className="hidden w-[240px] shrink-0 border-r border-[#242429] bg-[#101012] md:block" />
