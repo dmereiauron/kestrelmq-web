@@ -2,3 +2,53 @@
 
 @source "../**/*.{ts,tsx}";
 @source "../../../../packages/ui/src/**/*.{ts,tsx}";
+
+/* Dashboard main pane enter: 160ms fade + 4px settle (sidebar/topbar static). */
+@keyframes animate-route-enter {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.animate-route-enter {
+  animation: animate-route-enter 160ms ease-out both;
+}
+
+/* Top route progress bar. */
+.kmq-route-progress {
+  opacity: 0;
+  transition: opacity 200ms ease-out;
+}
+.kmq-route-progress-bar {
+  transform: scaleX(0);
+  transform-origin: left center;
+}
+.kmq-route-progress[data-phase="loading"] {
+  opacity: 1;
+}
+.kmq-route-progress[data-phase="loading"] .kmq-route-progress-bar {
+  transform: scaleX(0.85);
+  transition: transform 8s cubic-bezier(0.1, 0.6, 0.2, 1);
+}
+.kmq-route-progress[data-phase="done"] {
+  opacity: 0;
+}
+.kmq-route-progress[data-phase="done"] .kmq-route-progress-bar {
+  transform: scaleX(1);
+  transition: transform 160ms ease-out;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-route-enter {
+    animation: none;
+  }
+  .kmq-route-progress,
+  .kmq-route-progress-bar {
+    transition: none !important;
+  }
+}
