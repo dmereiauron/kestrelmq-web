@@ -10,6 +10,7 @@ import {
 } from "@tanstack/react-query";
 import { toast } from "sonner";
 import {
+  KestrelRestError,
   normalizeProblemError,
   type NormalizedProblemError,
 } from "@kestrelmq/api-client";
@@ -80,6 +81,16 @@ export function useKestrelMutation<TData, TVars = void>({
     },
     onError: (error, vars) => {
       const { problem } = normalizeProblemError(error, resolveInstance(vars));
+      if (
+        error instanceof KestrelRestError &&
+        error.code === "SOLE_OWNER_DEMOTION_FORBIDDEN"
+      ) {
+        toast.error("Sole owner can't be changed", {
+          description:
+            "Every workspace needs at least one owner. Promote another member to OWNER first.",
+        });
+        return;
+      }
       toast.error(problem.title, { description: problem.detail });
     },
   });

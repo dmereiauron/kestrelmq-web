@@ -462,6 +462,8 @@ export class KestrelRestError extends Error {
   readonly instance: string;
   readonly errors: readonly string[];
   readonly headers: RateLimitHeaders;
+  /** Stable machine-readable API error code (e.g. `SOLE_OWNER_DEMOTION_FORBIDDEN`). */
+  readonly code: string | undefined;
 
   constructor(init: {
     status: number;
@@ -471,8 +473,10 @@ export class KestrelRestError extends Error {
     instance: string;
     errors?: readonly string[];
     headers?: RateLimitHeaders;
+    code?: string;
   }) {
     super(init.detail || `${init.status} ${init.title}`);
+    this.code = init.code;
     this.name = "KestrelRestError";
     this.status = init.status;
     this.type = init.type;
@@ -744,6 +748,7 @@ async function restRequest<T>(options: RestRequestOptions): Promise<T> {
       instance,
       errors,
       headers: rateHeaders,
+      ...(typeof parsed?.code === "string" ? { code: parsed.code } : {}),
     });
   }
 
@@ -3766,6 +3771,12 @@ export async function revokeWorkspaceApiKey(
     return;
   }
 
+  // Server-side delete purges the `apikey:{sha256}` Redis entry immediately.
+  await restRequest<void>({
+    method: "DELETE",
+    path: `/workspaces/${encodeURIComponent(workspaceId)}/api-keys/${encodeURIComponent(keyId)}`,
+    workspaceId,
+  });
   clearCachedWorkspaceApiKey(workspaceId, keyId);
   savePersistedLiveApiKeys(
     workspaceId,
@@ -3986,7 +3997,19 @@ export async function changeWorkspaceMemberRole(
     return { ...member, role };
   }
 
-  const updated = { ...member, role };
+  const resp = await restRequest<Record<string, unknown>>({
+    method: "PATCH",
+    path: `/workspaces/${encodeURIComponent(workspaceId)}/members/${encodeURIComponent(member.id)}`,
+    workspaceId,
+    body: { role },
+  });
+  const updated: WorkspaceMemberItem = {
+    ...member,
+    role:
+      resp.role === "OWNER" || resp.role === "ADMIN" || resp.role === "VIEWER"
+        ? resp.role
+        : role,
+  };
   savePersistedLiveMembers(
     workspaceId,
     getPersistedLiveMembers(workspaceId).map((m) =>
@@ -4006,6 +4029,11 @@ export async function removeWorkspaceMember(
     return;
   }
 
+  await restRequest<void>({
+    method: "DELETE",
+    path: `/workspaces/${encodeURIComponent(workspaceId)}/members/${encodeURIComponent(member.id)}`,
+    workspaceId,
+  });
   savePersistedLiveMembers(
     workspaceId,
     getPersistedLiveMembers(workspaceId).filter(
