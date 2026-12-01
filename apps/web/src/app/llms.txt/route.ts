@@ -23,10 +23,10 @@ Publisher and maintainer: KestrelMQ Engineering (KestrelMQ Core Maintainers), ht
 
 - API gateway: NestJS service exposing \`/v1\` REST endpoints and a \`/mcp\` Model Context Protocol endpoint.
 - Storage: PostgreSQL is the source of truth for events, deliveries, and delivery attempts (transactional outbox).
-- Queues: Redis + BullMQ \`deliveries\` queue (concurrency 10), \`deliveries-dlq\` dead-letter queue, and a \`maintenance\` queue.
+- Queues: Redis + BullMQ \`deliveries\` queue (concurrency 10), \`deliveries-dlq\` dead-letter queue, a \`maintenance\` queue, and an \`outbox-sweeper\` queue (60s repeatable job that re-enqueues PENDING deliveries stale for 30s).
 - Workers: isolated BullMQ workers decrypt integration credentials (AES-256-GCM), render Handlebars templates, and call providers with a 10s timeout.
 - Retries: exponential backoff 10s -> 1m -> 5m -> 30m -> 2h with ±10% jitter; 5 attempts by default; fatal 4xx fail immediately.
-- Security: workspace-scoped SHA-256 API keys, HMAC-signed outbound webhooks, SSRF protection for outbound requests.
+- Security: workspace-scoped SHA-256 API keys, HMAC-signed outbound webhooks (\`X-KestrelMQ-Timestamp\` + \`X-KestrelMQ-Signature: v1=<hex>\`, \`X-KestrelMQ-Delivery-Id\` / \`X-KestrelMQ-Event-Id\` for idempotency), SSRF protection for outbound requests.
 
 ## Core APIs
 

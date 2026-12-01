@@ -8,9 +8,9 @@ faq:
   - question: Does KestrelMQ provide exactly-once webhook delivery?
     answer: No. KestrelMQ guarantees at-least-once delivery. Consumers may occasionally receive the same event twice (for example after a timeout where the request actually succeeded), so receivers should deduplicate using the delivery or event identifier.
   - question: What happens if Redis loses a queued job?
-    answer: Every delivery is first persisted in PostgreSQL. A periodic outbox sweeper re-enqueues deliveries that are still PENDING or RETRYING but have no live BullMQ job, so a Redis flush or crash does not lose deliveries.
+    answer: Every delivery is first persisted in PostgreSQL. A repeatable outbox sweeper job (every 60 seconds) re-enqueues PENDING deliveries older than 30 seconds, using the delivery ID as the BullMQ job ID so existing jobs are ignored. A crash or Redis outage between the commit and the enqueue therefore does not lose deliveries.
   - question: What is the default retry schedule?
-    answer: Five total attempts with backoff of 10 seconds, 1 minute, 5 minutes and 30 minutes (plus or minus 10 percent jitter). After exhaustion the delivery becomes FAILED and a job is added to the deliveries-dlq queue.
+    answer: Five total attempts. Delays follow a 10 second, 1 minute, 5 minute, 30 minute (then 2 hour) curve with plus or minus 10 percent jitter, so the four retries between five attempts use the first four tiers. After exhaustion the delivery becomes FAILED and a job is added to the deliveries-dlq queue.
 ---
 
 "Guaranteed delivery" is one of those phrases that deserves suspicion. In distributed systems the honest guarantee you can build is **at-least-once**: every accepted event is attempted until it succeeds, fails fatally, or exhausts its retry budget — and it may be attempted more than once. This post walks through how KestrelMQ achieves that with PostgreSQL, BullMQ, and an outbox sweeper.
@@ -73,7 +73,7 @@ async function process(job: Job<{ deliveryId: string }>) {
   await recordAttempt(delivery.id, result);
 
   if (result.ok) return markDelivered(delivery.id);
-  if (isFatal(result)) throw new UnrecoverableError(result.reason); // 400/401/403/404/422
+  if (isFatal(result)) throw new UnrecoverableError(result.reason); // any 4xx except 429
   throw new Error(result.reason); // transient: let BullMQ retry
 }
 ```
@@ -82,16 +82,17 @@ The early-return on `DELIVERED` is what makes redelivered jobs safe on KestrelMQ
 
 ## Step 3: The outbox sweeper closes the gap
 
-The enqueue after commit can fail, and Redis can lose data. The **outbox sweeper** is a repeatable job on the `maintenance` queue that treats the `deliveries` table as an outbox:
+The enqueue after commit can fail, and Redis can lose data. The **outbox sweeper** is a repeatable job (`outbox-sweeper-cron`, every 60 seconds) on its own `outbox-sweeper` queue that treats the `deliveries` table as an outbox:
 
 ```ts title="sweeper.ts"
 async function sweepOutbox() {
   const stale = await prisma.delivery.findMany({
     where: {
-      status: { in: ["PENDING", "RETRYING"] },
-      updatedAt: { lt: new Date(Date.now() - GRACE_MS) },
+      status: "PENDING",
+      createdAt: { lt: new Date(Date.now() - 30_000) }, // stale after 30s
     },
-    take: 500,
+    orderBy: { createdAt: "asc" },
+    take: 200, // batch size per tick
   });
 
   for (const d of stale) {
@@ -101,11 +102,11 @@ async function sweepOutbox() {
 }
 ```
 
-Because enqueueing is idempotent by `jobId`, the sweeper can be aggressive without creating duplicate work. A grace period avoids racing with the normal enqueue path.
+Because enqueueing is idempotent by `jobId`, the sweeper can be aggressive without creating duplicate work. The 30-second staleness window avoids racing with the normal enqueue path. `SCHEDULED` and `PAUSED` deliveries are deliberately not swept, and `RETRYING` deliveries are owned by BullMQ's delayed jobs, so the sweeper only has to cover the commit-to-enqueue gap.
 
 ## The retry flow
 
-Transient failures (`408`, `429`, `5xx`, network errors, timeouts) retry with exponential backoff and ±10% jitter:
+Transient failures (`429`, `5xx`, network errors, timeouts) retry with exponential backoff and ±10% jitter. The full curve is 10s, 1m, 5m, 30m, 2h; with the default budget of five attempts, the first four tiers are used:
 
 | Attempt | Delay before next try | Status on failure |
 | --- | --- | --- |
@@ -115,14 +116,14 @@ Transient failures (`408`, `429`, `5xx`, network errors, timeouts) retry with ex
 | 4 | 30m | `RETRYING` |
 | 5 | exhausted | `FAILED` + `deliveries-dlq` |
 
-Fatal responses (`400`, `401`, `403`, `404`, `422`) and configuration errors skip the schedule and go straight to `FAILED`. A failed delivery can be replayed with `POST /v1/deliveries/:id/replay`, which grants a fresh budget.
+Fatal responses (any other `4xx`, such as `400`, `401`, `403`, `404` or `422`) and configuration errors skip the schedule and go straight to `FAILED`. A failed delivery can be replayed with `POST /v1/deliveries/:id/replay`, which grants a fresh budget.
 
 ```text title="flow"
 ingest -> PostgreSQL txn (PENDING) -> BullMQ job -> worker attempt
    ok        -> DELIVERED
    transient -> RETRYING (backoff) -> worker attempt ...
    fatal/exhausted -> FAILED -> deliveries-dlq -> replay (manual)
-sweeper: PENDING/RETRYING without a job -> re-enqueue (idempotent)
+sweeper: PENDING older than 30s -> re-enqueue (idempotent)
 ```
 
 ## Why the guarantee is "at least once"
@@ -131,8 +132,8 @@ Consider a receiver that processes the webhook and then takes 11 seconds to resp
 
 The practical advice for consumers:
 
-1. Verify the HMAC signature on every request.
-2. Deduplicate on the delivery identifier before side effects.
+1. Verify the HMAC signature on every request (see [HMAC-SHA256 Webhook Signatures & Zero-Downtime Secret Rotation](/blog/hmac-webhook-signatures-secret-rotation)).
+2. Deduplicate on the `X-KestrelMQ-Delivery-Id` header (stable across retries and replays) before side effects; `X-KestrelMQ-Event-Id` is shared by every delivery fanned out from one event.
 3. Respond quickly (`2xx`) and process asynchronously.
 
 ## What you can verify yourself
@@ -149,7 +150,7 @@ No — at-least-once, with idempotent internals so duplicates are rare and recei
 
 ### What if Redis loses jobs?
 
-PostgreSQL is authoritative, and the sweeper re-enqueues non-terminal deliveries.
+PostgreSQL is authoritative, and the sweeper re-enqueues `PENDING` deliveries that have no job.
 
 ### Can I change the retry schedule?
 
