@@ -139,5 +139,5 @@ curl -s -X POST http://localhost:3000/v1/workspaces/${WORKSPACE_ID}/rotate-secre
 ```
 
 <Callout type="info" title="Per-integration vs. workspace signing secrets">
-  Rotation immediately updates `workspaces.webhook_signing_secret` for subsequent outbound attempts. If you need independent secrets per destination during a staggered consumer migration, set `credentials.signingSecret` on individual `CUSTOM_WEBHOOK` integrations (which are sealed at rest with `AES-256-GCM`).
+  Rotation updates `workspaces.webhook_signing_secret` for subsequent outbound attempts and keeps the previous secret for a grace window (`gracePeriodHours`, default `24` via `SECRET_ROTATION_GRACE_HOURS`; `0` invalidates it immediately). During the window KestrelMQ sends `X-KestrelMQ-Signature: v1=<new_hex>,v1=<old_hex>`, so receivers that check every `v1=` signature rotate with zero downtime. If you need independent secrets per destination during a staggered consumer migration, set `credentials.signingSecret` on individual `CUSTOM_WEBHOOK` integrations (which are sealed at rest with `AES-256-GCM`).
 </Callout>
