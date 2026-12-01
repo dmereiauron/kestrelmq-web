@@ -11,6 +11,7 @@ import {
   Plus,
 } from "lucide-react";
 import { cn } from "@kestrelmq/ui/lib/utils";
+import { useAuth } from "@/lib/auth-context";
 
 export interface MobileTabBarProps {
   onOpenSendTestEvent: () => void;
@@ -18,6 +19,8 @@ export interface MobileTabBarProps {
 
 export function MobileTabBar({ onOpenSendTestEvent }: MobileTabBarProps) {
   const pathname = usePathname();
+  const { workspaces } = useAuth();
+  const noWorkspace = workspaces.length === 0;
   const [hash, setHash] = React.useState<string>("");
 
   React.useEffect(() => {
@@ -94,14 +97,20 @@ export function MobileTabBar({ onOpenSendTestEvent }: MobileTabBarProps) {
 
         {/* Center + Button for SendTestEventDialog */}
         <div className="flex items-center justify-center">
-          <button
-            type="button"
-            onClick={onOpenSendTestEvent}
-            aria-label="Send Test Event"
-            className="inline-flex size-10 items-center justify-center rounded-[11px] bg-accent-primary text-[#09090B] shadow-lg transition-transform hover:bg-accent-primary-hover active:scale-95 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+          <span
+            title={noWorkspace ? "Create a workspace first" : undefined}
+            className="inline-flex"
           >
-            <Plus className="size-5 stroke-[2.5]" />
-          </button>
+            <button
+              type="button"
+              onClick={onOpenSendTestEvent}
+              disabled={noWorkspace}
+              aria-label="Send Test Event"
+              className="inline-flex size-10 items-center justify-center rounded-[11px] bg-accent-primary text-[#09090B] shadow-lg transition-transform hover:bg-accent-primary-hover active:scale-95 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:bg-accent-primary disabled:active:scale-100"
+            >
+              <Plus className="size-5 stroke-[2.5]" />
+            </button>
+          </span>
         </div>
 
         {/* 3. Inbound */}
