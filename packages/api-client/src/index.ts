@@ -246,6 +246,8 @@ export interface IntegrationItem {
   channel: IntegrationChannel;
   provider: IntegrationProvider;
   isActive: boolean;
+  /** Why the circuit breaker paused this integration (when `isActive` is false) */
+  pausedReason?: string | null;
   /** Redacted preview metadata shown in UI */
   targetHint?: string;
   createdAt: string;
@@ -3126,6 +3128,36 @@ export async function testWorkspaceIntegration(
   });
 }
 
+/** `PATCH /v1/integrations/:id` */
+export async function updateWorkspaceIntegration(
+  workspaceId: string,
+  integrationId: string,
+  patch: { isActive: boolean },
+  demoMode: boolean
+): Promise<IntegrationItem> {
+  if (demoMode) {
+    const existing = demoState.integrations.find((i) => i.id === integrationId);
+    if (!existing) throw new Error("Integration not found");
+    const updated: IntegrationItem = {
+      ...existing,
+      isActive: patch.isActive,
+      pausedReason: patch.isActive ? null : existing.pausedReason ?? null,
+      updatedAt: new Date().toISOString(),
+    };
+    demoState.integrations = demoState.integrations.map((i) =>
+      i.id === integrationId ? updated : i
+    );
+    return updated;
+  }
+
+  return restRequest<IntegrationItem>({
+    method: "PATCH",
+    path: `/integrations/${encodeURIComponent(integrationId)}`,
+    workspaceId,
+    body: patch,
+  });
+}
+
 export async function deleteWorkspaceIntegration(
   workspaceId: string,
   integrationId: string,
@@ -3743,7 +3775,8 @@ export async function revokeWorkspaceApiKey(
 
 export async function rotateWorkspaceWebhookSecret(
   workspaceId: string,
-  demoMode: boolean
+  demoMode: boolean,
+  gracePeriodHours: number = 24
 ): Promise<RotatedWebhookSecretResponse> {
   if (demoMode) {
     return {
@@ -3757,6 +3790,7 @@ export async function rotateWorkspaceWebhookSecret(
     method: "POST",
     path: `/workspaces/${encodeURIComponent(workspaceId)}/rotate-secret`,
     workspaceId,
+    body: { gracePeriodHours },
   });
   patchPersistedLiveWorkspaceEverywhere(workspaceId, {
     webhookSigningSecret: rotated.webhookSigningSecret,
