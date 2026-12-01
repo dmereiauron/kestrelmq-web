@@ -2,7 +2,7 @@ import type { MetadataRoute } from "next";
 import { getSiteUrl } from "@/lib/site-url";
 
 export default function robots(): MetadataRoute.Robots {
-  if (process.env.DISABLE_INDEXING !== "false") {
+  if (process.env.DISABLE_INDEXING === "true") {
     return {
       rules: [{ userAgent: "*", disallow: "/" }],
       sitemap: `${getSiteUrl()}/sitemap.xml`,

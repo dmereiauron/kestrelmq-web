@@ -13,7 +13,7 @@ const jetbrainsMono = JetBrains_Mono({
   subsets: ["latin"],
 });
 
-const indexingDisabled = process.env.DISABLE_INDEXING !== "false";
+const indexingDisabled = process.env.DISABLE_INDEXING === "true";
 
 export const metadata: Metadata = {
   ...(indexingDisabled && {
