@@ -253,7 +253,7 @@ const receipt = await kestrel.events.send({
               className="size-1.5 rounded-full bg-dot-ok"
             />
             <span className="font-mono text-[10.5px] text-text-secondary sm:text-[11.5px]">
-              v0.1.0 • MIT Open Source • Self-Hosted &amp; Cloud
+              v0.1.0 • MIT Open Source • Cloud &amp; Self-Hosted
             </span>
           </div>
 
@@ -265,7 +265,7 @@ const receipt = await kestrel.events.send({
 
           {/* Subheadline */}
           <p className="max-w-[680px] font-sans text-[14.5px] leading-[1.65] text-text-secondary sm:text-[16.5px]">
-            One ingestion API, a pluggable driver layer for every outbound
+            Open-source webhook &amp; event delivery infrastructure: one ingestion API, a pluggable driver layer for every outbound
             channel, and a signed inbound gateway for any provider. Guaranteed
             at-least-once delivery on NestJS, PostgreSQL 18, BullMQ and native
             MCP tools.
@@ -275,7 +275,7 @@ const receipt = await kestrel.events.send({
           <div className="flex w-full flex-col gap-3 pt-1 sm:w-auto sm:flex-row sm:flex-wrap sm:items-center">
             <Button
               nativeButton={false}
-              render={<Link href="/#pricing" />}
+              render={<Link href="/docs/getting-started/docker-quickstart" />}
               className="h-11 w-full justify-center gap-2 rounded-[8px] bg-accent-primary px-6 font-sans text-[14px] font-semibold text-[#09090B] hover:bg-accent-primary-hover sm:w-auto sm:text-[14.5px]"
             >
               <Terminal className="size-4" />

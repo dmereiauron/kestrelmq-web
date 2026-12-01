@@ -51,8 +51,8 @@ const ABOUT_JSON_LD = {
         {
           "@type": "ContactPoint",
           contactType: "customer support",
-          email: "privacy@kestrelmq.dev",
-          url: `${PUBLIC_SITE_URL}/privacy`,
+          email: "support@kestrelmq.dev",
+          url: `${PUBLIC_SITE_URL}/terms#refunds`,
         },
       ],
     },

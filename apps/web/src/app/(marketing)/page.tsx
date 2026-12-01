@@ -19,6 +19,8 @@ import {
 import { Button } from "@kestrelmq/ui/components/ui/button";
 import { ChannelBadge, StatusBadge } from "@kestrelmq/ui/components/kestrel";
 import { HeroSection } from "@/components/marketing/hero-section";
+import { ComparisonSection } from "@/components/marketing/comparison-section";
+import { FaqSection } from "@/components/marketing/faq-section";
 import { McpSection } from "@/components/marketing/mcp-section";
 import { PricingSection } from "@/components/marketing/pricing-section";
 
@@ -671,8 +673,14 @@ export default function LandingPage() {
         </div>
       </section>
 
-      {/* 6. Pricing */}
+      {/* 6. Comparison */}
+      <ComparisonSection />
+
+      {/* 7. Pricing */}
       <PricingSection />
+
+      {/* 8. FAQ */}
+      <FaqSection />
     </div>
   );
 }

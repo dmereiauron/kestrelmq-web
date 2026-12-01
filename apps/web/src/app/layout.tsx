@@ -24,9 +24,9 @@ export const metadata: Metadata = {
       googleBot: { index: false, follow: false },
     },
   }),
-  title: "KestrelMQ — Guaranteed Event & Webhook Delivery",
+  title: "KestrelMQ — Open-Source Webhook & Event Delivery Infrastructure",
   description:
-    "Self-hosted notification orchestration and guaranteed webhook, email, Telegram, and MCP event delivery.",
+    "Open-source (MIT) webhook and event delivery infrastructure with guaranteed at-least-once delivery to webhooks, email, Telegram, and MCP. Run it on KestrelMQ Cloud or self-host.",
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
