@@ -615,10 +615,10 @@ export default function SecurityPage() {
                   <span className="font-sans text-[13px] text-text-secondary">
                     Email{" "}
                     <a
-                      href="mailto:security@kestrelmq.io"
+                      href="mailto:security@kestrelmq.dev"
                       className="font-mono text-xs text-accent-primary underline-offset-4 hover:underline"
                     >
-                      security@kestrelmq.io
+                      security@kestrelmq.dev
                     </a>{" "}
                     with reproduction steps and affected versions, or open a
                     private GitHub Security Advisory.
@@ -629,11 +629,11 @@ export default function SecurityPage() {
               <div className="flex shrink-0 flex-wrap items-center gap-2.5">
                 <Button
                   nativeButton={false}
-                  render={<a href="mailto:security@kestrelmq.io" />}
+                  render={<a href="mailto:security@kestrelmq.dev" />}
                   className="h-9 gap-1.5 rounded-[7px] bg-accent-primary px-3.5 font-sans text-[12.5px] font-semibold text-[#09090B] hover:bg-accent-primary-hover"
                 >
                   <Mail className="size-3.5" />
-                  <span>security@kestrelmq.io</span>
+                  <span>security@kestrelmq.dev</span>
                 </Button>
                 <Button
                   variant="outline"

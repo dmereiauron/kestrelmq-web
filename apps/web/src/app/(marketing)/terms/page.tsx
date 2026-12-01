@@ -129,10 +129,10 @@ export default function TermsPage() {
             members are responsible for all actions taken by invited operators
             and MCP agents authenticating with workspace keys. Notify{" "}
             <a
-              href="mailto:security@kestrelmq.io"
+              href="mailto:security@kestrelmq.dev"
               className="font-mono text-xs text-accent-primary underline-offset-4 hover:underline"
             >
-              security@kestrelmq.io
+              security@kestrelmq.dev
             </a>{" "}
             promptly if you suspect unauthorized credential exposure.
           </p>
@@ -303,7 +303,7 @@ export default function TermsPage() {
                 Questions about licensing or terms?
               </h3>
               <p className="font-sans text-[13px] text-text-secondary">
-                Contact legal@kestrelmq.io for commercial agreements, custom
+                Contact legal@kestrelmq.dev for commercial agreements, custom
                 SLAs, or open-core licensing questions.
               </p>
             </div>
@@ -311,10 +311,10 @@ export default function TermsPage() {
           <Button
             variant="outline"
             nativeButton={false}
-            render={<a href="mailto:legal@kestrelmq.io" />}
+            render={<a href="mailto:legal@kestrelmq.dev" />}
             className="h-9 shrink-0 rounded-[7px] border-border bg-bg-elevated px-4 font-sans text-[13px] font-semibold text-text-primary hover:bg-bg-hover"
           >
-            legal@kestrelmq.io
+            legal@kestrelmq.dev
           </Button>
         </div>
 

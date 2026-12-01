@@ -385,10 +385,10 @@ export default function PrivacyPage() {
             export schemas and delete workspaces directly in the dashboard, or
             submit a request to{" "}
             <a
-              href="mailto:privacy@kestrelmq.io"
+              href="mailto:privacy@kestrelmq.dev"
               className="font-mono text-xs text-accent-primary underline-offset-4 hover:underline"
             >
-              privacy@kestrelmq.io
+              privacy@kestrelmq.dev
             </a>
             . Verified requests receive a response within 30 days.
           </p>
@@ -403,7 +403,7 @@ export default function PrivacyPage() {
                 Privacy &amp; DPA inquiries
               </h3>
               <p className="font-sans text-[13px] text-text-secondary">
-                Reach our team at privacy@kestrelmq.io for data export, deletion,
+                Reach our team at privacy@kestrelmq.dev for data export, deletion,
                 or Data Processing Addendum requests.
               </p>
             </div>
@@ -411,10 +411,10 @@ export default function PrivacyPage() {
           <Button
             variant="outline"
             nativeButton={false}
-            render={<a href="mailto:privacy@kestrelmq.io" />}
+            render={<a href="mailto:privacy@kestrelmq.dev" />}
             className="h-9 shrink-0 rounded-[7px] border-border bg-bg-elevated px-4 font-sans text-[13px] font-semibold text-text-primary hover:bg-bg-hover"
           >
-            privacy@kestrelmq.io
+            privacy@kestrelmq.dev
           </Button>
         </div>
 

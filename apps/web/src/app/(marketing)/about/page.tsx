@@ -45,13 +45,13 @@ const ABOUT_JSON_LD = {
         {
           "@type": "ContactPoint",
           contactType: "security",
-          email: "security@kestrelmq.io",
+          email: "security@kestrelmq.dev",
           url: `${PUBLIC_SITE_URL}/security`,
         },
         {
           "@type": "ContactPoint",
           contactType: "customer support",
-          email: "privacy@kestrelmq.io",
+          email: "privacy@kestrelmq.dev",
           url: `${PUBLIC_SITE_URL}/privacy`,
         },
       ],
