@@ -185,7 +185,9 @@ function DashboardTopBar({
   onOpenSendTestEvent: () => void;
 }) {
   const pathname = usePathname();
-  const { activeWorkspace, isDemoMode, setDemoMode } = useAuth();
+  const { activeWorkspace, workspaces, isDemoMode, setDemoMode } = useAuth();
+  const noWorkspace = workspaces.length === 0;
+  const noWorkspaceTitle = noWorkspace ? "Create a workspace first" : undefined;
   const [mobileMenuOpen, setMobileMenuOpen] = React.useState(false);
 
   const currentSection = React.useMemo(() => {
@@ -235,14 +237,17 @@ function DashboardTopBar({
           <WorkspaceSwitcher compact />
         </div>
 
-        <button
-          type="button"
-          onClick={onOpenSendTestEvent}
-          aria-label="Send Test Event"
-          className="inline-flex size-[34px] shrink-0 items-center justify-center rounded-[8px] bg-accent-primary text-[#09090B] transition-colors hover:bg-accent-primary-hover"
-        >
-          <Plus className="size-[17px] stroke-[2.5]" />
-        </button>
+        <span title={noWorkspaceTitle} className="inline-flex shrink-0">
+          <button
+            type="button"
+            onClick={onOpenSendTestEvent}
+            disabled={noWorkspace}
+            aria-label="Send Test Event"
+            className="inline-flex size-[34px] shrink-0 items-center justify-center rounded-[8px] bg-accent-primary text-[#09090B] transition-colors hover:bg-accent-primary-hover disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:bg-accent-primary"
+          >
+            <Plus className="size-[17px] stroke-[2.5]" />
+          </button>
+        </span>
 
         <UserProfileMenu />
       </header>
@@ -282,14 +287,17 @@ function DashboardTopBar({
             <span>{isDemoMode ? "Demo Mode" : "Live API"}</span>
           </button>
 
-          <button
-            type="button"
-            onClick={onOpenSendTestEvent}
-            className="inline-flex h-9 items-center justify-center gap-2 rounded-[8px] bg-accent-primary px-[15px] font-sans text-[13px] font-semibold text-[#09090B] transition-colors hover:bg-accent-primary-hover focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
-          >
-            <Zap className="size-[15px] fill-[#09090B]" />
-            <span>Send Test Event</span>
-          </button>
+          <span title={noWorkspaceTitle} className="inline-flex">
+            <button
+              type="button"
+              onClick={onOpenSendTestEvent}
+              disabled={noWorkspace}
+              className="inline-flex h-9 items-center justify-center gap-2 rounded-[8px] bg-accent-primary px-[15px] font-sans text-[13px] font-semibold text-[#09090B] transition-colors hover:bg-accent-primary-hover focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:bg-accent-primary"
+            >
+              <Zap className="size-[15px] fill-[#09090B]" />
+              <span>Send Test Event</span>
+            </button>
+          </span>
 
           <UserProfileMenu />
         </div>

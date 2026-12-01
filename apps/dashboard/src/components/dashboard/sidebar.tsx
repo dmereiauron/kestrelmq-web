@@ -483,7 +483,8 @@ export function DashboardSidebarContent({
 }) {
   const pathname = usePathname();
   const router = useRouter();
-  const { isDemoMode, setDemoMode, isAuthenticated } = useAuth();
+  const { isDemoMode, setDemoMode, isAuthenticated, workspaces } = useAuth();
+  const noWorkspace = workspaces.length === 0;
 
   async function handleToggleDemoMode(checked: boolean) {
     const switched = await setDemoMode(checked);
@@ -510,17 +511,23 @@ export function DashboardSidebarContent({
 
       {/* Accent + Send Test Event CTA */}
       <div className="px-3.5 pt-3">
-        <button
-          type="button"
-          onClick={() => {
-            onNavigate?.();
-            onOpenSendTestEvent();
-          }}
-          className="inline-flex h-9 w-full items-center justify-center gap-2 rounded-[8px] bg-accent-primary px-3.5 font-sans text-[13px] font-semibold text-[#09090B] shadow-xs transition-colors hover:bg-accent-primary-hover focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+        <span
+          title={noWorkspace ? "Create a workspace first" : undefined}
+          className="block"
         >
-          <Plus className="size-4 stroke-[2.5]" />
-          <span>Send Test Event</span>
-        </button>
+          <button
+            type="button"
+            disabled={noWorkspace}
+            onClick={() => {
+              onNavigate?.();
+              onOpenSendTestEvent();
+            }}
+            className="inline-flex h-9 w-full items-center justify-center gap-2 rounded-[8px] bg-accent-primary px-3.5 font-sans text-[13px] font-semibold text-[#09090B] shadow-xs transition-colors hover:bg-accent-primary-hover focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:bg-accent-primary"
+          >
+            <Plus className="size-4 stroke-[2.5]" />
+            <span>Send Test Event</span>
+          </button>
+        </span>
       </div>
 
       {/* 5 Primary Control Plane Navigation Sections */}
