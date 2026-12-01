@@ -21,7 +21,9 @@ const FOOTER_COLUMNS: FooterColumn[] = [
       { label: "Architecture", href: "/#architecture" },
       { label: "Delivery Pipeline", href: "/#pipeline" },
       { label: "Connectors", href: "/#connectors" },
+      { label: "Compare", href: "/#compare" },
       { label: "Pricing", href: "/#pricing" },
+      { label: "FAQ", href: "/#faq" },
     ],
   },
   {
@@ -29,14 +31,14 @@ const FOOTER_COLUMNS: FooterColumn[] = [
     links: [
       { label: "Documentation", href: "/docs" },
       { label: "Blog", href: "/blog" },
-      { label: "@kestrelmq/sdk", href: "/docs" },
+      { label: "@kestrelmq/sdk", href: "/docs/sdk/typescript-sdk" },
       { label: "MCP Server", href: "/#mcp" },
     ],
   },
   {
     title: "Resources",
     links: [
-      { label: "Self-Host Docker Guide", href: "/docs" },
+      { label: "Self-Host Docker Guide", href: "/docs/getting-started/docker-quickstart" },
       { label: "Adapter Interface", href: "/#connectors" },
       { label: "Changelog", href: "/docs" },
       {
@@ -75,19 +77,6 @@ function GitHubIcon({ className }: { className?: string }) {
   );
 }
 
-function XTwitterIcon({ className }: { className?: string }) {
-  return (
-    <svg
-      viewBox="0 0 24 24"
-      fill="currentColor"
-      aria-hidden="true"
-      className={className}
-    >
-      <path d="M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-5.214-6.817L4.99 21.75H1.68l7.73-8.835L1.254 2.25H8.08l4.713 6.231zm-1.161 17.52h1.833L7.084 4.126H5.117z" />
-    </svg>
-  );
-}
-
 export function MarketingFooter() {
   return (
     <footer className="border-t border-border bg-bg-base">
@@ -98,8 +87,8 @@ export function MarketingFooter() {
           <div className="flex flex-col items-start gap-4 lg:col-span-4">
             <KestrelLogo />
             <p className="max-w-[340px] font-sans text-[13px] leading-[1.65] text-text-secondary">
-              Self-hosted notification orchestration and guaranteed webhook
-              delivery for teams that keep their own infrastructure.
+              Open-source webhook and event delivery infrastructure. Run it on
+              KestrelMQ Cloud or self-host it with Docker.
             </p>
             <div className="flex items-center gap-2.5 pt-0.5">
               <span className="inline-flex items-center rounded-[6px] border border-border bg-bg-elevated px-2.5 py-1 font-mono text-[10.5px] text-text-secondary">
@@ -113,15 +102,6 @@ export function MarketingFooter() {
                 className="inline-flex size-[30px] items-center justify-center rounded-[6px] border border-border bg-bg-elevated text-text-secondary transition-colors hover:bg-bg-hover hover:text-text-primary"
               >
                 <GitHubIcon className="size-3.5" />
-              </a>
-              <a
-                href="https://x.com"
-                target="_blank"
-                rel="noopener noreferrer"
-                aria-label="X (Twitter)"
-                className="inline-flex size-[30px] items-center justify-center rounded-[6px] border border-border bg-bg-elevated text-text-secondary transition-colors hover:bg-bg-hover hover:text-text-primary"
-              >
-                <XTwitterIcon className="size-3" />
               </a>
               <Link
                 href="/docs"
@@ -169,7 +149,13 @@ export function MarketingFooter() {
         {/* Bottom Divider & Status */}
         <div className="flex flex-col justify-between gap-3 border-t border-border pt-6 sm:flex-row sm:items-center">
           <p className="font-sans text-xs text-text-muted">
-            © 2026 KestrelMQ · Released under the MIT License
+            © 2026 KestrelMQ · Released under the MIT License ·{" "}
+            <a
+              href="mailto:support@kestrelmq.dev"
+              className="transition-colors hover:text-text-primary"
+            >
+              support@kestrelmq.dev
+            </a>
           </p>
           <div className="inline-flex items-center gap-2">
             <span

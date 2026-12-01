@@ -200,11 +200,45 @@ export default function TermsPage() {
             header.
           </p>
           <p className="font-sans text-[14px] leading-[1.7] text-text-secondary sm:text-[14.5px]">
-            Failed retry attempts never count against your monthly delivery
-            allowance — only successfully completed deliveries increment monthly
-            plan usage. Paid subscriptions renew automatically each billing
-            cycle (monthly or annual) unless canceled prior to renewal in the
-            dashboard; fees are non-refundable except where required by law.
+            Plan allowances are 10,000 deliveries / month on Free and 500,000
+            deliveries / month on Pro, with additional Pro volume billed at $8
+            per 100,000 deliveries. Failed retry attempts never count against
+            your monthly delivery allowance — only successfully completed
+            deliveries increment monthly plan usage.
+          </p>
+          <p className="font-sans text-[14px] leading-[1.7] text-text-secondary sm:text-[14.5px]">
+            Pro is billed monthly ($39) or yearly ($29 / month, billed
+            annually). Payments are processed by our merchant of record, Polar,
+            which handles checkout, invoices, and applicable sales tax or VAT.
+            Subscriptions renew automatically each billing cycle until
+            canceled. You can cancel at any time from the dashboard or the
+            billing portal; cancellation takes effect at the end of the current
+            paid period, and your workspace then returns to the Free plan.
+          </p>
+        </section>
+
+        {/* 4a. Refund Policy */}
+        <section id="refunds" className="flex flex-col gap-2.5">
+          <h2 className="font-sans text-[18px] font-semibold tracking-[-0.015em] text-text-primary sm:text-[20px]">
+            4a. Refund policy
+          </h2>
+          <p className="font-sans text-[14px] leading-[1.7] text-text-secondary sm:text-[14.5px]">
+            If you are not satisfied with a new Pro subscription, email{" "}
+            <a
+              href="mailto:support@kestrelmq.dev"
+              className="font-mono text-xs text-accent-primary underline-offset-4 hover:underline"
+            >
+              support@kestrelmq.dev
+            </a>{" "}
+            within 14 days of your first payment for a full refund. After that
+            window, fees already paid for a billing period are non-refundable,
+            including partial periods after cancellation, except where required
+            by applicable law or where we materially failed to provide the
+            service. Overage charges are refundable only if caused by a
+            KestrelMQ metering error. Approved refunds are returned to the
+            original payment method through our merchant of record, typically
+            within 5–10 business days. The MIT-licensed Self-Hosted edition is
+            free and has nothing to refund.
           </p>
         </section>
 
@@ -304,7 +338,8 @@ export default function TermsPage() {
               </h3>
               <p className="font-sans text-[13px] text-text-secondary">
                 Contact legal@kestrelmq.dev for commercial agreements, custom
-                SLAs, or open-core licensing questions.
+                SLAs, or open-core licensing questions. For billing, refunds,
+                or account help, write to support@kestrelmq.dev.
               </p>
             </div>
           </div>
