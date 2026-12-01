@@ -4,7 +4,7 @@ import { createMDX } from "fumadocs-mdx/next";
 
 const withMDX = createMDX();
 
-const indexingDisabled = process.env.DISABLE_INDEXING !== "false";
+const indexingDisabled = process.env.DISABLE_INDEXING === "true";
 
 const nextConfig: NextConfig = {
   async headers() {
