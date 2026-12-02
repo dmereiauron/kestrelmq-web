@@ -83,50 +83,7 @@ const NAV_ITEMS: NavItem[] = [
   },
 ];
 
-const KESTREL_API_URL = (
-  process.env.NEXT_PUBLIC_KESTREL_API_URL?.trim() || "http://localhost:3000"
-).replace(/\/+$/, "");
-
-let sessionProbe: Promise<boolean> | null = null;
-
-/**
- * Cookie session probe (`GET /v1/auth/session`, credentials: include). Mirrors
- * `checkBrowserSession()` from @kestrelmq/api-client, inlined so the marketing
- * site does not pull in the SDK. Resolves false on any failure.
- */
-function probeBrowserSession(): Promise<boolean> {
-  sessionProbe ??= fetch(`${KESTREL_API_URL}/v1/auth/session`, {
-    method: "GET",
-    headers: { Accept: "application/json" },
-    credentials: "include",
-  })
-    .then(async (res) =>
-      res.ok
-        ? Boolean(((await res.json()) as { authenticated?: boolean }).authenticated)
-        : false
-    )
-    .catch(() => false);
-  return sessionProbe;
-}
-
-function useIsAuthenticated(): boolean {
-  const [authenticated, setAuthenticated] = React.useState(false);
-  React.useEffect(() => {
-    let cancelled = false;
-    void probeBrowserSession().then((ok) => {
-      if (!cancelled) setAuthenticated(ok);
-    });
-    return () => {
-      cancelled = true;
-    };
-  }, []);
-  return authenticated;
-}
-
-const OPEN_DASHBOARD_URL = `${DASHBOARD_URL}/dashboard/deliveries`;
-
 export function MobileNavDrawer() {
-  const authenticated = useIsAuthenticated();
   const [open, setOpen] = React.useState(false);
   const pathname = usePathname();
 
@@ -135,120 +92,108 @@ export function MobileNavDrawer() {
       <SheetTrigger
         render={
           <Button
-            variant="outline"
-            size="icon"
-            aria-label="Open navigation menu"
-            className="size-[34px] rounded-[8px] border-border bg-bg-elevated text-text-primary hover:bg-bg-hover md:hidden"
-          />
-        }
-      >
-        <Menu className="size-4" />
-      </SheetTrigger>
-
-      <SheetContent
-        side="right"
-        showCloseButton={false}
-        className="w-full max-w-[390px] gap-0 border-l border-border bg-bg-card p-0 text-text-primary sm:max-w-[390px]"
-      >
-        <SheetHeader className="sr-only">
-          <SheetTitle>KestrelMQ Navigation</SheetTitle>
-          <SheetDescription>
-            Navigate KestrelMQ architecture, MCP server, pricing, documentation,
-            and account access.
-          </SheetDescription>
-        </SheetHeader>
-
-        {/* Drawer Top Bar matching Mobile Nav Drawer frame */}
-        <div className="flex items-center justify-between border-b border-border bg-bg-base px-5 py-3.5">
-          <KestrelLogo size="sm" onClick={() => setOpen(false)} />
-          <SheetClose
-            render={
-              <Button
-                variant="outline"
-                size="icon"
-                aria-label="Close navigation menu"
-                className="size-[34px] rounded-[8px] border-border bg-bg-elevated text-accent-primary hover:bg-bg-hover hover:text-accent-primary"
-              />
-            }
-          >
-            <X className="size-4" />
-          </SheetClose>
-        </div>
-
-        {/* Navigation Links */}
-        <nav
-          aria-label="Mobile navigation"
-          className="flex flex-col gap-1 px-3 py-3"
-        >
-          {NAV_ITEMS.map((item) => {
-            const Icon = item.icon;
-            const isActive =
-              (item.href === "/docs" || item.href === "/blog") &&
-              (pathname === item.href || pathname?.startsWith(`${item.href}/`));
-
-            return (
-              <Link
-                key={item.href}
-                href={item.href}
-                onClick={() => setOpen(false)}
-                aria-current={isActive ? "page" : undefined}
-                className={cn(
-                  "flex items-center gap-3 rounded-[8px] px-3 py-3.5 transition-colors outline-none focus-visible:ring-2 focus-visible:ring-ring",
-                  isActive
-                    ? "border border-border bg-bg-elevated text-primary hover:text-primary"
-                    : "border border-transparent text-muted-foreground hover:bg-bg-hover hover:text-foreground"
-                )}
-              >
-                <Icon
-                  className={cn(
-                    "size-4 shrink-0",
-                    isActive ? "text-primary" : "text-text-muted"
-                  )}
+                  variant="outline"
+                  size="icon"
+                  aria-label="Open navigation menu"
+                  className="size-[34px] rounded-[8px] border-border bg-bg-elevated text-text-primary hover:bg-bg-hover md:hidden"
                 />
-                <span
-                  className={cn(
-                    "flex-1 font-sans text-[15px]",
-                    isActive ? "font-semibold" : "font-medium"
-                  )}
+              }
+            >
+              <Menu className="size-4" />
+            </SheetTrigger>
+
+            <SheetContent
+              side="right"
+              showCloseButton={false}
+              className="w-full max-w-[390px] gap-0 border-l border-border bg-bg-card p-0 text-text-primary sm:max-w-[390px]"
+            >
+              <SheetHeader className="sr-only">
+                <SheetTitle>KestrelMQ Navigation</SheetTitle>
+                <SheetDescription>
+                  Navigate KestrelMQ architecture, MCP server, pricing, documentation,
+                  and account access.
+                </SheetDescription>
+              </SheetHeader>
+
+              {/* Drawer Top Bar matching Mobile Nav Drawer frame */}
+              <div className="flex items-center justify-between border-b border-border bg-bg-base px-5 py-3.5">
+                <KestrelLogo size="sm" onClick={() => setOpen(false)} />
+                <SheetClose
+                  render={
+                    <Button
+                      variant="outline"
+                      size="icon"
+                      aria-label="Close navigation menu"
+                      className="size-[34px] rounded-[8px] border-border bg-bg-elevated text-accent-primary hover:bg-bg-hover hover:text-accent-primary"
+                    />
+                  }
                 >
-                  {item.label}
-                </span>
-                <ChevronRight className="size-4 shrink-0 text-text-muted" />
-              </Link>
-            );
-          })}
-        </nav>
+                  <X className="size-4" />
+                </SheetClose>
+              </div>
 
-        {/* Drawer Footer */}
-        <div className="mt-auto flex flex-col gap-3 border-t border-border bg-bg-base/60 px-5 pt-5 pb-7">
-          {authenticated ? (
-            <Button
-              nativeButton={false}
-              render={
-                <a href={OPEN_DASHBOARD_URL} onClick={() => setOpen(false)} />
-              }
-              className="h-11 w-full justify-center gap-2 rounded-[8px] bg-accent-primary font-sans text-[14.5px] font-semibold text-[#09090B] hover:bg-accent-primary-hover"
-            >
-              <span>Open Dashboard →</span>
-            </Button>
-          ) : (
-            <>
+              {/* Navigation Links */}
+              <nav
+                aria-label="Mobile navigation"
+                className="flex flex-col gap-1 px-3 py-3"
+              >
+                {NAV_ITEMS.map((item) => {
+                  const Icon = item.icon;
+                  const isActive =
+                    (item.href === "/docs" || item.href === "/blog") &&
+                    (pathname === item.href || pathname?.startsWith(`${item.href}/`));
+
+                  return (
+                    <Link
+                      key={item.href}
+                      href={item.href}
+                      onClick={() => setOpen(false)}
+                      aria-current={isActive ? "page" : undefined}
+                      className={cn(
+                        "flex items-center gap-3 rounded-[8px] px-3 py-3.5 transition-colors outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                        isActive
+                          ? "border border-border bg-bg-elevated text-primary hover:text-primary"
+                          : "border border-transparent text-muted-foreground hover:bg-bg-hover hover:text-foreground"
+                      )}
+                    >
+                      <Icon
+                        className={cn(
+                          "size-4 shrink-0",
+                          isActive ? "text-primary" : "text-text-muted"
+                        )}
+                      />
+                      <span
+                        className={cn(
+                          "flex-1 font-sans text-[15px]",
+                          isActive ? "font-semibold" : "font-medium"
+                        )}
+                      >
+                        {item.label}
+                      </span>
+                      <ChevronRight className="size-4 shrink-0 text-text-muted" />
+                    </Link>
+                  );
+                })}
+              </nav>
+
+              {/* Drawer Footer */}
+              <div className="mt-auto flex flex-col gap-3 border-t border-border bg-bg-base/60 px-5 pt-5 pb-7">
+                <Button
+                    variant="outline"
+                    nativeButton={false}
+                    render={
+                      <a
+                        href={`${DASHBOARD_URL}/login`}
+                        onClick={() => setOpen(false)}
+                      />
+                    }
+                    className="h-11 w-full justify-center gap-2 rounded-[8px] border-border bg-bg-elevated font-sans text-[14px] font-medium text-text-primary hover:bg-bg-hover"
+                  >
+                    <LogIn className="size-4 text-text-secondary" />
+                    <span>Sign In</span>
+          </Button>
+
           <Button
-              variant="outline"
-              nativeButton={false}
-              render={
-                <a
-                  href={`${DASHBOARD_URL}/login`}
-                  onClick={() => setOpen(false)}
-                />
-              }
-              className="h-11 w-full justify-center gap-2 rounded-[8px] border-border bg-bg-elevated font-sans text-[14px] font-medium text-text-primary hover:bg-bg-hover"
-            >
-              <LogIn className="size-4 text-text-secondary" />
-              <span>Sign In</span>
-            </Button>
-  
-            <Button
               nativeButton={false}
               render={
                 <a
@@ -260,10 +205,7 @@ export function MobileNavDrawer() {
             >
               <span>Get Started</span>
               <ArrowRight className="size-4" />
-            </Button>
-  
-            </>
-          )}
+          </Button>
 
           <div className="flex items-center justify-between gap-2 pt-1">
             <span className="inline-flex items-center gap-1.5 rounded-[6px] border border-border bg-bg-elevated px-2.5 py-1 font-mono text-[10.5px] text-text-secondary">
@@ -302,7 +244,6 @@ function resolveNavbarCrumb(pathname: string | null): string | undefined {
 
 export function Navbar() {
   const pathname = usePathname();
-  const authenticated = useIsAuthenticated();
   const crumb = resolveNavbarCrumb(pathname);
 
   return (
@@ -352,16 +293,6 @@ export function Navbar() {
           >
             <GitHubIcon className="size-[18px]" />
           </a>
-          {authenticated ? (
-            <Button
-              nativeButton={false}
-              render={<a href={OPEN_DASHBOARD_URL} />}
-              className="h-9 gap-1.5 rounded-[7px] bg-accent-primary px-4 font-sans text-[13px] font-semibold text-[#09090B] shadow-xs hover:bg-accent-primary-hover"
-            >
-              <span>Open Dashboard →</span>
-            </Button>
-          ) : (
-            <>
           <Button
               variant="ghost"
               nativeButton={false}
@@ -369,30 +300,18 @@ export function Navbar() {
               className="h-9 rounded-[7px] px-3.5 font-sans text-[13px] font-medium text-text-secondary hover:bg-bg-hover hover:text-text-primary"
             >
               Sign In
-            </Button>
-            <Button
+          </Button>
+          <Button
               nativeButton={false}
               render={<a href={`${DASHBOARD_URL}/register`} />}
               className="h-9 gap-1.5 rounded-[7px] bg-accent-primary px-4 font-sans text-[13px] font-semibold text-[#09090B] shadow-xs hover:bg-accent-primary-hover"
             >
               <span>Get Started</span>
-            </Button>
-            </>
-          )}
+          </Button>
         </div>
 
         {/* Mobile Actions */}
         <div className="flex items-center gap-2.5 md:hidden">
-          {authenticated ? (
-            <Button
-              size="sm"
-              nativeButton={false}
-              render={<a href={OPEN_DASHBOARD_URL} />}
-              className="h-8 bg-accent-primary px-2.5 font-sans text-xs font-semibold text-[#09090B] hover:bg-accent-primary-hover"
-            >
-              Open Dashboard →
-            </Button>
-          ) : (
           <Button
               variant="ghost"
               size="sm"
@@ -401,8 +320,7 @@ export function Navbar() {
               className="h-8 px-2.5 font-sans text-xs font-medium text-text-secondary hover:bg-bg-hover hover:text-text-primary"
             >
               Sign In
-            </Button>
-          )}
+          </Button>
           <MobileNavDrawer />
         </div>
       </div>

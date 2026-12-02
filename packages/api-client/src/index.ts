@@ -1128,36 +1128,6 @@ export async function createCloudPortal(
   });
 }
 
-export interface BrowserSessionResult {
-  authenticated: boolean;
-  user?: { id: string; email: string; name: string };
-}
-
-/**
- * Lightweight cross-origin session probe (`GET /v1/auth/session`). Never
- * throws: any failure resolves to `{ authenticated: false }`.
- */
-export async function checkBrowserSession(
-  apiBaseUrl?: string
-): Promise<BrowserSessionResult> {
-  try {
-    const response = await fetch(
-      `${getApiV1BaseUrl(apiBaseUrl ?? KESTREL_API_URL)}/auth/session`,
-      {
-        method: "GET",
-        headers: { Accept: "application/json" },
-        credentials: "include",
-      }
-    );
-    if (!response.ok) return { authenticated: false };
-    const data = (await response.json()) as Partial<BrowserSessionResult>;
-    if (!data.authenticated) return { authenticated: false };
-    return { authenticated: true, user: data.user };
-  } catch {
-    return { authenticated: false };
-  }
-}
-
 export function slugifyWorkspaceName(name: string): string {
   return name
     .trim()

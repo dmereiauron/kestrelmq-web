@@ -123,6 +123,18 @@ export function BillingView() {
   const [actionError, setActionError] =
     React.useState<NormalizedProblemError | null>(null);
 
+  // Back from Polar can restore this page from bfcache with the spinner still on.
+  React.useEffect(() => {
+    function onPageShow(event: PageTransitionEvent) {
+      if (!event.persisted) return;
+      setPendingAction(null);
+      void queryClient.invalidateQueries({ queryKey });
+      void reloadWorkspaces();
+    }
+    window.addEventListener("pageshow", onPageShow);
+    return () => window.removeEventListener("pageshow", onPageShow);
+  }, [queryClient, queryKey, reloadWorkspaces]);
+
   async function redirectTo(
     action: "checkout" | "portal",
     request: () => Promise<{ url: string }>
