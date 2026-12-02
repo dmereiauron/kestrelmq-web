@@ -7,6 +7,8 @@ const withMDX = createMDX();
 const indexingDisabled = process.env.DISABLE_INDEXING === "true";
 
 const nextConfig: NextConfig = {
+  output: "standalone",
+  outputFileTracingRoot: path.join(__dirname, "../.."),
   async headers() {
     if (!indexingDisabled) return [];
     return [

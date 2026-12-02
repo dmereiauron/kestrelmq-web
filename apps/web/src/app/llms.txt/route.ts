@@ -18,7 +18,7 @@ Publisher and maintainer: KestrelMQ Engineering (KestrelMQ Core Maintainers), ht
 
 - Self-hosted: $0, MIT licensed, unlimited.
 - Cloud Free: $0, 10k deliveries/month.
-- Cloud Pro: $29/month, 500k deliveries/month.
+- Cloud Pro: $39/month (or $29/month billed yearly), 500k deliveries/month.
 
 ## Architecture
 

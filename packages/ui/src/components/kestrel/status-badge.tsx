@@ -3,6 +3,7 @@ import { cn } from "../../lib/utils";
 
 export type DeliveryStatus =
   | "PENDING"
+  | "PROCESSING"
   | "SCHEDULED"
   | "RETRYING"
   | "DELIVERED"
@@ -31,6 +32,7 @@ export type StatusTone = "emerald" | "amber" | "rose" | "cyan" | "zinc";
 const STATUS_TONE_MAP: Record<StatusBadgeValue, StatusTone> = {
   // Delivery statuses (deliveries.status)
   PENDING: "amber",
+  PROCESSING: "amber",
   SCHEDULED: "cyan",
   RETRYING: "amber",
   DELIVERED: "emerald",

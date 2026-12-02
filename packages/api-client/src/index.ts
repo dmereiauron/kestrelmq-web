@@ -1,20 +1,20 @@
 import {
   DEFAULT_SDK_TIMEOUT_MS,
   KestrelApiError,
-  KestrelClient,
+  KestrelClient as SdkKestrelClient,
   KestrelTimeoutError,
   type AnalyticsSummaryResponse,
   type AnalyticsWindow,
   type CancelDeliveryResponse,
   type DeliveryAttemptAuditItem,
-  type DeliveryDetailResponse,
-  type DeliveryListItem,
-  type DeliveryStatus,
+  type DeliveryDetailResponse as SdkDeliveryDetailResponse,
+  type DeliveryListItem as SdkDeliveryListItem,
+  type DeliveryStatus as SdkDeliveryStatus,
   type IngestedDeliverySummary,
   type IntegrationChannel,
   type IntegrationProvider,
-  type ListDeliveriesParams,
-  type PaginatedDeliveriesResponse,
+  type ListDeliveriesParams as SdkListDeliveriesParams,
+  type PaginatedDeliveriesResponse as SdkPaginatedDeliveriesResponse,
   type ProblemDetailsPayload as SdkProblemDetailsPayload,
   type ReplayDeliveryResponse,
   type SendEventInput,
@@ -61,11 +61,28 @@ export interface RateLimitHeaders {
   retryAfter?: number | string;
 }
 
-export {
-  DEFAULT_SDK_TIMEOUT_MS,
-  KestrelApiError,
-  KestrelClient,
-  KestrelTimeoutError,
+export { DEFAULT_SDK_TIMEOUT_MS, KestrelApiError, KestrelTimeoutError };
+
+// The published SDK does not know the in-flight `PROCESSING` status yet.
+export type DeliveryStatus = SdkDeliveryStatus | "PROCESSING";
+
+type WithStatus<T> = Omit<T, "status"> & { readonly status: DeliveryStatus };
+
+export type DeliveryListItem = WithStatus<SdkDeliveryListItem>;
+export type DeliveryDetailResponse = WithStatus<SdkDeliveryDetailResponse>;
+export type PaginatedDeliveriesResponse = Omit<
+  SdkPaginatedDeliveriesResponse,
+  "data"
+> & { readonly data: readonly DeliveryListItem[] };
+export type ListDeliveriesParams = Omit<SdkListDeliveriesParams, "status"> & {
+  readonly status?: DeliveryStatus;
+};
+
+export type KestrelClient = Omit<SdkKestrelClient, "deliveries"> & {
+  readonly deliveries: Omit<SdkKestrelClient["deliveries"], "list" | "get"> & {
+    list(params?: ListDeliveriesParams): Promise<PaginatedDeliveriesResponse>;
+    get(id: string): Promise<DeliveryDetailResponse>;
+  };
 };
 
 export type {
@@ -73,14 +90,9 @@ export type {
   AnalyticsWindow,
   CancelDeliveryResponse,
   DeliveryAttemptAuditItem,
-  DeliveryDetailResponse,
-  DeliveryListItem,
-  DeliveryStatus,
   IngestedDeliverySummary,
   IntegrationChannel,
   IntegrationProvider,
-  ListDeliveriesParams,
-  PaginatedDeliveriesResponse,
   ReplayDeliveryResponse,
   SdkProblemDetailsPayload,
   SendEventInput,
@@ -2546,7 +2558,7 @@ function createDemoFetch(workspaceId: string): typeof globalThis.fetch {
               ? "TELEGRAM_BOT"
               : "CUSTOM_WEBHOOK");
 
-        const initialStatus: DeliveryStatus = isFutureSchedule
+        const initialStatus: IngestedDeliverySummary["status"] = isFutureSchedule
           ? "SCHEDULED"
           : simulateFailure
             ? "RETRYING"
@@ -3016,7 +3028,7 @@ export function createKestrelSdkClient(
   if (options.demoMode) {
     const demoWorkspaceId =
       workspaceId?.trim() || INITIAL_DEMO_WORKSPACES[0].id;
-    return new KestrelClient({
+    return new SdkKestrelClient({
       baseUrl: KESTREL_API_URL,
       apiKey: DEMO_API_KEY,
       workspaceId: demoWorkspaceId,
@@ -3111,7 +3123,7 @@ export function createKestrelSdkClient(
     return response;
   };
 
-  return new KestrelClient({
+  return new SdkKestrelClient({
     baseUrl: getRuntimeBaseUrl(),
     apiKey: explicitApiKey || "kmq_unauthenticated",
     workspaceId: resolvedWorkspaceId || undefined,
