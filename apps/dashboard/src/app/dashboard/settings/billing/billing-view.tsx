@@ -401,7 +401,7 @@ export function BillingView() {
                     : undefined
                 }
                 lines={PLAN_FEATURES.PRO.lines}
-                current={isPro}
+                current={isPro && billing.billingInterval === interval}
                 action={
                   isPro ? (
                     <button
@@ -417,7 +417,9 @@ export function BillingView() {
                       {pendingAction === "portal" && (
                         <Loader2 className="size-4 animate-spin" />
                       )}
-                      Manage Subscription
+                      {billing.billingInterval === interval
+                        ? "Manage Subscription"
+                        : `Switch to ${interval === "YEARLY" ? "Yearly" : "Monthly"}`}
                     </button>
                   ) : (
                     <button
