@@ -62,6 +62,7 @@ const DELIVERY_STATUS_FILTERS: readonly ("ALL" | DeliveryStatus)[] = [
   "DELIVERED",
   "FAILED",
   "PENDING",
+  "PROCESSING",
   "SCHEDULED",
   "PAUSED",
   "CANCELED",

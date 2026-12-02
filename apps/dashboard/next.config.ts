@@ -5,6 +5,8 @@ const isCloudMode = process.env.NEXT_PUBLIC_DEPLOYMENT_MODE === "cloud";
 const indexingDisabled = process.env.DISABLE_INDEXING !== "false";
 
 const nextConfig: NextConfig = {
+  output: "standalone",
+  outputFileTracingRoot: path.join(__dirname, "../.."),
   async rewrites() {
     // Billing exists only on KestrelMQ Cloud. The Polar checkout success URL targets /settings/billing.
     // Self-hosted: shadow the real page with a non-existent path so it answers with a genuine HTTP 404.

@@ -114,6 +114,7 @@ function buildTimelineItems(
     const isNextQueued =
       num === detail.attempts.length + 1 &&
       (detail.status === "PENDING" ||
+        detail.status === "PROCESSING" ||
         detail.status === "RETRYING" ||
         detail.status === "SCHEDULED" ||
         detail.status === "PAUSED");
@@ -152,7 +153,7 @@ export function DeliveryInspector({
   const [copiedId, setCopiedId] = React.useState(false);
 
   // Polls every 4s while the inspector is open so status transitions
-  // (PENDING -> RETRYING -> DELIVERED / FAILED) appear without a manual refresh.
+  // (PENDING -> PROCESSING -> RETRYING -> DELIVERED / FAILED) appear without a manual refresh.
   const detailQuery = useDeliveryDetail(deliveryId, open);
   const replayDelivery = useReplayDelivery();
   const cancelDelivery = useCancelDelivery();
