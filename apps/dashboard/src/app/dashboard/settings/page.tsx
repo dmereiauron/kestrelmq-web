@@ -1,6 +1,7 @@
 "use client";
 
 import * as React from "react";
+import Link from "next/link";
 import {
   Check,
   Copy,
@@ -42,6 +43,7 @@ import {
 } from "@kestrelmq/api-client";
 import { isCloudMode } from "@/config/deployment";
 import { useAuth } from "@/lib/auth-context";
+import { useCloudBillingQuery } from "@/lib/queries/billing";
 import {
   useChangeMemberRole,
   useInviteMember,
@@ -93,6 +95,15 @@ export default function WorkspaceSettingsPage() {
     activeWorkspace?.canSelfManagePlan ??
     true;
   const showPlanSelector = !isCloudMode && canSelfManagePlan;
+  const billing = useCloudBillingQuery().data;
+  const deliveriesPercent =
+    billing && billing.includedMonthlyDeliveries > 0
+      ? Math.min(
+          100,
+          (billing.currentMonthDeliveries / billing.includedMonthlyDeliveries) *
+            100
+        )
+      : 0;
   const membersQuery = useMembersQuery();
   const members = membersQuery.data ?? EMPTY_MEMBERS;
   const isLoadingMembers = membersQuery.isLoading;
@@ -623,45 +634,81 @@ export default function WorkspaceSettingsPage() {
                 <h3 className="font-sans text-[14px] font-semibold text-text-primary">
                   Plan & Quota
                 </h3>
-                <span className="font-mono text-[11px] text-text-muted">
-                  {wsPlan} · Redis 60s sliding window
-                </span>
+                {!isCloudMode && (
+                  <span className="font-mono text-[11px] text-text-muted">
+                    {wsPlan} · Redis 60s sliding window
+                  </span>
+                )}
               </div>
             </div>
 
             <div className="flex flex-col gap-4 p-5">
-              {/* Sliding Window Meter */}
-              <div className="flex flex-col gap-2">
-                <div className="flex items-center justify-between font-mono text-[11px]">
-                  <span className="text-text-secondary">
-                    API quota · {activeSpec.rateLimitPerMin.toLocaleString()} /
-                    60s
-                  </span>
-                  <span className="text-text-primary">
-                    {simulatedWindowUsage} /{" "}
-                    {activeSpec.rateLimitPerMin.toLocaleString()}
-                  </span>
-                </div>
-                <div className="h-2 w-full overflow-hidden rounded-full bg-[#18181B]">
-                  <div
-                    style={{ width: `${Math.max(8, usagePercent)}%` }}
-                    className="h-full rounded-full bg-accent-primary transition-all"
-                  />
-                </div>
-                <span className="font-sans text-[11px] text-text-muted">
-                  Rejected requests are not added to the window · `Retry-After`
-                  returned on `429`.
-                </span>
-              </div>
+              {isCloudMode ? (
+                /* Monthly Delivery Meter (Billing data) */
+                !isDemoMode && (
+                  <div className="flex flex-col gap-2">
+                    <span className="font-mono text-[11px] text-text-primary">
+                      {billing
+                        ? `${billing.currentMonthDeliveries.toLocaleString()} / ${billing.includedMonthlyDeliveries.toLocaleString()} deliveries this month`
+                        : "— deliveries this month"}
+                    </span>
+                    <div
+                      role="progressbar"
+                      aria-label="Monthly deliveries used"
+                      aria-valuemin={0}
+                      aria-valuemax={100}
+                      aria-valuenow={Math.round(deliveriesPercent)}
+                      className="h-2 w-full overflow-hidden rounded-full bg-[#18181B]"
+                    >
+                      <div
+                        style={{ width: `${deliveriesPercent}%` }}
+                        className="h-full rounded-full bg-accent-primary transition-all"
+                      />
+                    </div>
+                    <Link
+                      href="/dashboard/settings/billing"
+                      className="self-start font-sans text-[11.5px] font-medium text-accent-primary hover:underline"
+                    >
+                      Manage in Billing →
+                    </Link>
+                  </div>
+                )
+              ) : (
+                /* Sliding Window Meter */
+                  <div className="flex flex-col gap-2">
+                    <div className="flex items-center justify-between font-mono text-[11px]">
+                      <span className="text-text-secondary">
+                        API quota · {activeSpec.rateLimitPerMin.toLocaleString()} /
+                        60s
+                      </span>
+                      <span className="text-text-primary">
+                        {simulatedWindowUsage} /{" "}
+                        {activeSpec.rateLimitPerMin.toLocaleString()}
+                      </span>
+                    </div>
+                    <div className="h-2 w-full overflow-hidden rounded-full bg-[#18181B]">
+                      <div
+                        style={{ width: `${Math.max(8, usagePercent)}%` }}
+                        className="h-full rounded-full bg-accent-primary transition-all"
+                      />
+                    </div>
+                    <span className="font-sans text-[11px] text-text-muted">
+                      Rejected requests are not added to the window · `Retry-After`
+                      returned on `429`.
+                    </span>
+                  </div>
+              )}
 
               {/* Plan Tier Matrix */}
               <div className="divide-y divide-[#242429] rounded-[9px] border border-[#242429] bg-[#18181B] font-mono text-xs">
                 <div className="flex items-center justify-between px-3.5 py-2.5">
                   <span className="font-sans text-text-secondary">
-                    Rate limit (`FREE` / `PRO`)
+                    {isCloudMode ? "Rate limit" : "Rate limit (`FREE` / `PRO`)"}
                   </span>
                   <span className="text-text-primary">
-                    60 / 3,000 req/min
+                    {isCloudMode
+                      ? `${activeSpec.rateLimitPerMin.toLocaleString()} req/min`
+                      : "60 / 3,000 req/min"}
                   </span>
                 </div>
                 <div className="flex items-center justify-between px-3.5 py-2.5">
@@ -669,7 +716,8 @@ export default function WorkspaceSettingsPage() {
                     Attempt log retention
                   </span>
                   <span className="text-accent-primary">
-                    {activeSpec.retentionDays} days (7 / 30 / 90d)
+                    {activeSpec.retentionDays} days
+                    {!isCloudMode && " (7 / 30 / 90d)"}
                   </span>
                 </div>
                 <div className="flex items-center justify-between px-3.5 py-2.5">

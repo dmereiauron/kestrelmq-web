@@ -18,6 +18,7 @@ import {
   type NormalizedProblemError,
 } from "@kestrelmq/api-client";
 import { useAuth } from "@/lib/auth-context";
+import { cloudBillingKey } from "@/lib/queries/billing";
 
 const MAX_UPGRADE_POLLS = 10;
 const usd = new Intl.NumberFormat("en-US", {
@@ -62,7 +63,7 @@ export function BillingView() {
   const checkoutSuccess = searchParams.get("checkout") === "success";
 
   const queryKey = React.useMemo(
-    () => ["cloud-billing", cloudWorkspaceId] as const,
+    () => cloudBillingKey(cloudWorkspaceId),
     [cloudWorkspaceId]
   );
 
