@@ -13,6 +13,7 @@ import {
   X,
 } from "lucide-react";
 import { toast } from "sonner";
+import { AlertsCard } from "@/components/dashboard/alerts-card";
 import { getInitials } from "@/components/dashboard/sidebar";
 import { ProblemDetailsBanner } from "@kestrelmq/ui/components/kestrel/problem-details-banner";
 import { StatusBadge } from "@kestrelmq/ui/components/kestrel/status-badge";
@@ -415,6 +416,8 @@ export default function WorkspaceSettingsPage() {
               </button>
             </div>
           </form>
+
+          <AlertsCard canManage={activeWorkspace?.role !== "VIEWER"} />
 
           {/* Team Members RBAC Card */}
           <div className="flex flex-col overflow-hidden rounded-[12px] border border-[#242429] bg-[#101012]">
