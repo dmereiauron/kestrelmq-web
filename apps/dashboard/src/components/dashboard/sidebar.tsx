@@ -619,12 +619,14 @@ export function DashboardSidebarContent({
             </div>
           </div>
 
-          <Switch
-            size="sm"
-            aria-label="Toggle Demo Mode"
-            checked={isDemoMode}
-            onCheckedChange={(checked) => void handleToggleDemoMode(checked)}
-          />
+          {(!isCloudMode || isDemoMode) && (
+            <Switch
+              size="sm"
+              aria-label="Toggle Demo Mode"
+              checked={isDemoMode}
+              onCheckedChange={(checked) => void handleToggleDemoMode(checked)}
+            />
+          )}
         </div>
 
         <div className="flex items-center gap-2 rounded-[8px] border border-[#242429] bg-[#18181B]/60 px-[11px] py-2">

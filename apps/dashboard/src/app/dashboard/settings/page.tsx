@@ -40,6 +40,7 @@ import {
   type WorkspacePlan,
   type WorkspaceRole,
 } from "@kestrelmq/api-client";
+import { isCloudMode } from "@/config/deployment";
 import { useAuth } from "@/lib/auth-context";
 import {
   useChangeMemberRole,
@@ -91,6 +92,7 @@ export default function WorkspaceSettingsPage() {
     detailsQuery.data?.canSelfManagePlan ??
     activeWorkspace?.canSelfManagePlan ??
     true;
+  const showPlanSelector = !isCloudMode && canSelfManagePlan;
   const membersQuery = useMembersQuery();
   const members = membersQuery.data ?? EMPTY_MEMBERS;
   const isLoadingMembers = membersQuery.isLoading;
@@ -342,61 +344,46 @@ export default function WorkspaceSettingsPage() {
               </div>
 
               {/* Plan Tier Selector (FREE / PRO) */}
-              <div className="flex flex-col gap-2">
-                <span className="font-sans text-[11.5px] font-medium text-text-secondary">
-                  Workspace Plan (Rate Limit & Audit Log Retention)
-                </span>
-                {!canSelfManagePlan && (
-                  <div
-                    role="status"
-                    className="flex flex-col gap-1 rounded-[10px] border border-[#242429] bg-[#18181B] p-3"
-                  >
-                    <span className="w-fit rounded-full border border-accent-primary px-2 py-0.5 font-mono text-[10.5px] font-semibold text-accent-primary">
-                      Managed via Cloud Billing
-                    </span>
-                    <span className="font-sans text-xs text-text-muted">
-                      Self-serve plan switching is disabled in Cloud mode.
-                      Manage your subscription from Cloud Billing; you can
-                      still rename this workspace.
-                    </span>
-                  </div>
-                )}
-                <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
-                  {ALL_PLANS.map((planOption) => {
-                    const spec = PLAN_SPECIFICATIONS[planOption];
-                    const selected = wsPlan === planOption;
-                    return (
-                      <button
-                        key={planOption}
-                        type="button"
-                        disabled={!canSelfManagePlan}
-                        aria-pressed={selected}
-                        onClick={() => setWsPlan(planOption)}
-                        className={cn(
-                          !canSelfManagePlan && "cursor-not-allowed opacity-60",
-                          "flex flex-col items-start gap-1.5 rounded-[10px] border p-3 text-left transition-colors",
-                          selected
-                            ? "border-accent-primary bg-state-warn-bg"
-                            : "border-[#242429] bg-[#18181B] hover:border-[#3F3F46]"
-                        )}
-                      >
-                        <div className="flex w-full items-center justify-between">
-                          <StatusBadge status={planOption} size="sm" />
-                          {selected && (
-                            <Check className="size-3.5 text-accent-primary" />
+              {showPlanSelector && (
+                <div className="flex flex-col gap-2">
+                  <span className="font-sans text-[11.5px] font-medium text-text-secondary">
+                    Workspace Plan (Rate Limit & Audit Log Retention)
+                  </span>
+                  <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+                    {ALL_PLANS.map((planOption) => {
+                      const spec = PLAN_SPECIFICATIONS[planOption];
+                      const selected = wsPlan === planOption;
+                      return (
+                        <button
+                          key={planOption}
+                          type="button"
+                          aria-pressed={selected}
+                          onClick={() => setWsPlan(planOption)}
+                          className={cn(
+                            "flex flex-col items-start gap-1.5 rounded-[10px] border p-3 text-left transition-colors",
+                            selected
+                              ? "border-accent-primary bg-state-warn-bg"
+                              : "border-[#242429] bg-[#18181B] hover:border-[#3F3F46]"
                           )}
-                        </div>
-                        <span className="font-mono text-xs font-semibold text-text-primary">
-                          {spec.rateLimitPerMin.toLocaleString()} req/min
-                        </span>
-                        <span className="font-mono text-[10.5px] text-text-muted">
-                          {spec.retentionDays}-day log retention
-                        </span>
-                      </button>
-                    );
-                  })}
+                        >
+                          <div className="flex w-full items-center justify-between">
+                            <StatusBadge status={planOption} size="sm" />
+                            {selected && (
+                              <Check className="size-3.5 text-accent-primary" />
+                            )}
+                          </div>
+                          <span className="font-mono text-xs font-semibold text-text-primary">
+                            {spec.rateLimitPerMin.toLocaleString()} req/min
+                          </span>
+                          <span className="font-mono text-[10.5px] text-text-muted">
+                            {spec.retentionDays}-day log retention
+                          </span>
+                        </button>
+                      );
+                    })}
+                  </div>
                 </div>
-              </div>
+              )}
             </div>
 
             <div className="flex flex-wrap items-center justify-between gap-2.5 border-t border-[#242429] bg-[#18181B] px-5 py-3.5">
@@ -627,7 +614,7 @@ export default function WorkspaceSettingsPage() {
           </div>
         </div>
 
-        {/* RIGHT COLUMN: Plan & Quota + Self-Hosted Override */}
+        {/* RIGHT COLUMN: Plan & Quota + Self-Hosted Override (self-hosted only) */}
         <div className="flex flex-col gap-5">
           {/* Plan & Quota Card */}
           <div className="flex flex-col overflow-hidden rounded-[12px] border border-[#242429] bg-[#101012]">
@@ -640,9 +627,6 @@ export default function WorkspaceSettingsPage() {
                   {wsPlan} · Redis 60s sliding window
                 </span>
               </div>
-              <span className="rounded-[6px] border border-[#242429] bg-[#18181B] px-2.5 py-1 font-mono text-[11px] text-text-secondary">
-                {activeSpec.priceLabel}
-              </span>
             </div>
 
             <div className="flex flex-col gap-4 p-5">
@@ -709,42 +693,44 @@ export default function WorkspaceSettingsPage() {
           </div>
 
           {/* Self-Hosted Override + Connection Mode Card */}
-          <div className="flex flex-col gap-3.5 rounded-[12px] border border-[#242429] bg-[#101012] p-5">
-            <div className="flex items-center gap-2">
-              <Server className="size-4 text-accent-agent" />
-              <h3 className="font-sans text-[13.5px] font-semibold text-text-primary">
-                Self-hosted environment
-              </h3>
-            </div>
-            <p className="font-sans text-xs leading-[1.6] text-text-secondary">
-              Raise sliding-window quotas globally in `.env` or promote
-              `workspaces.plan` directly in PostgreSQL (cached in Redis for
-              `300s`).
-            </p>
-            <div className="flex flex-col gap-1 rounded-[8px] border border-[#242429] bg-[#18181B] p-3 font-mono text-[11px] text-text-secondary">
-              <span>RATE_LIMIT_WINDOW_MS=60000</span>
-              <span>RATE_LIMIT_FREE_MAX=60</span>
-              <span>RATE_LIMIT_PRO_MAX=3000</span>
-            </div>
-
-            <div className="flex items-center justify-between gap-2 border-t border-[#242429] pt-3">
-              <div className="flex min-w-0 flex-col">
-                <span className="font-sans text-xs font-medium text-text-primary">
-                  {isDemoMode ? "Demo Mode Active" : "Connected to Live API"}
-                </span>
-                <span className="truncate font-mono text-[10.5px] text-text-muted">
-                  {KESTREL_API_URL}
-                </span>
+          {!isCloudMode && (
+            <div className="flex flex-col gap-3.5 rounded-[12px] border border-[#242429] bg-[#101012] p-5">
+              <div className="flex items-center gap-2">
+                <Server className="size-4 text-accent-agent" />
+                <h3 className="font-sans text-[13.5px] font-semibold text-text-primary">
+                  Self-hosted environment
+                </h3>
               </div>
-              <button
-                type="button"
-                onClick={() => void setDemoMode(!isDemoMode)}
-                className="inline-flex h-8 shrink-0 items-center rounded-[7px] border border-[#242429] bg-[#18181B] px-3 font-sans text-xs font-semibold text-text-primary hover:border-accent-primary/50"
-              >
-                {isDemoMode ? "Try Live API" : "Demo Mode"}
-              </button>
+              <p className="font-sans text-xs leading-[1.6] text-text-secondary">
+                Raise sliding-window quotas globally in `.env` or promote
+                `workspaces.plan` directly in PostgreSQL (cached in Redis for
+                `300s`).
+              </p>
+              <div className="flex flex-col gap-1 rounded-[8px] border border-[#242429] bg-[#18181B] p-3 font-mono text-[11px] text-text-secondary">
+                <span>RATE_LIMIT_WINDOW_MS=60000</span>
+                <span>RATE_LIMIT_FREE_MAX=60</span>
+                <span>RATE_LIMIT_PRO_MAX=3000</span>
+              </div>
+
+              <div className="flex items-center justify-between gap-2 border-t border-[#242429] pt-3">
+                <div className="flex min-w-0 flex-col">
+                  <span className="font-sans text-xs font-medium text-text-primary">
+                    {isDemoMode ? "Demo Mode Active" : "Connected to Live API"}
+                  </span>
+                  <span className="truncate font-mono text-[10.5px] text-text-muted">
+                    {KESTREL_API_URL}
+                  </span>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => void setDemoMode(!isDemoMode)}
+                  className="inline-flex h-8 shrink-0 items-center rounded-[7px] border border-[#242429] bg-[#18181B] px-3 font-sans text-xs font-semibold text-text-primary hover:border-accent-primary/50"
+                >
+                  {isDemoMode ? "Try Live API" : "Demo Mode"}
+                </button>
+              </div>
             </div>
-          </div>
+          )}
         </div>
       </div>
 

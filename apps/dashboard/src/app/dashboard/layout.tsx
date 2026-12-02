@@ -268,26 +268,28 @@ function DashboardTopBar({
 
         <div className="flex items-center gap-3">
           {/* Quick Mode Pill */}
-          <button
-            type="button"
-            onClick={() => void setDemoMode(!isDemoMode)}
-            title="Click to switch between Live API and Demo Mode"
-            className={cn(
-              "inline-flex items-center gap-2 rounded-[8px] border px-2.5 py-1.5 font-mono text-[11px] transition-colors",
-              isDemoMode
-                ? "border-accent-primary/35 bg-state-warn-bg text-accent-primary hover:border-accent-primary/60"
-                : "border-state-success-border bg-state-success-bg text-state-success hover:border-state-success"
-            )}
-          >
-            <span
-              aria-hidden="true"
+          {(!isCloudMode || isDemoMode) && (
+            <button
+              type="button"
+              onClick={() => void setDemoMode(!isDemoMode)}
+              title="Click to switch between Live API and Demo Mode"
               className={cn(
-                "size-1.5 rounded-full",
-                isDemoMode ? "bg-accent-primary" : "bg-dot-ok"
+                "inline-flex items-center gap-2 rounded-[8px] border px-2.5 py-1.5 font-mono text-[11px] transition-colors",
+                isDemoMode
+                  ? "border-accent-primary/35 bg-state-warn-bg text-accent-primary hover:border-accent-primary/60"
+                  : "border-state-success-border bg-state-success-bg text-state-success hover:border-state-success"
               )}
-            />
-            <span>{isDemoMode ? "Demo Mode" : "Live API"}</span>
-          </button>
+            >
+              <span
+                aria-hidden="true"
+                className={cn(
+                  "size-1.5 rounded-full",
+                  isDemoMode ? "bg-accent-primary" : "bg-dot-ok"
+                )}
+              />
+              <span>{isDemoMode ? "Demo Mode" : "Live API"}</span>
+            </button>
+          )}
 
           <span title={noWorkspaceTitle} className="inline-flex">
             <button
