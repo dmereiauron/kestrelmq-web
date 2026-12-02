@@ -4326,3 +4326,79 @@ export async function removeWorkspaceMember(
     workspaceId,
   });
 }
+
+// ---------------------------------------------------------------------------
+// Alerts & Notifications
+// ---------------------------------------------------------------------------
+
+export interface AlertSettings {
+  alertWebhookUrl: string | null;
+  dlqAlertsEnabled: boolean;
+  /** Cloud mode only; self-hosted Core has no quotas. */
+  quotaAlertsEnabled?: boolean;
+}
+
+/** Cloud mode is served by the control plane, which mirrors DLQ settings to Core. */
+export interface AlertScope {
+  workspaceId: string;
+  cloudWorkspaceId: string | null;
+}
+
+function alertRequestTarget(
+  scope: AlertScope,
+  cloudSuffix: string,
+  coreSuffix: string
+): Pick<RestRequestOptions, "api" | "path" | "workspaceId"> {
+  if (!isCloudMode) {
+    return {
+      path: `/workspaces/${encodeURIComponent(scope.workspaceId)}${coreSuffix}`,
+      workspaceId: scope.workspaceId,
+    };
+  }
+  if (!scope.cloudWorkspaceId) {
+    throw new Error("No Cloud workspace is selected");
+  }
+  return {
+    api: "cloud",
+    path: `/workspaces/${encodeURIComponent(scope.cloudWorkspaceId)}/alerts${cloudSuffix}`,
+  };
+}
+
+function toAlertSettings(raw: Partial<AlertSettings>): AlertSettings {
+  return {
+    alertWebhookUrl: raw.alertWebhookUrl ?? null,
+    dlqAlertsEnabled: raw.dlqAlertsEnabled ?? true,
+    ...(isCloudMode
+      ? { quotaAlertsEnabled: raw.quotaAlertsEnabled ?? true }
+      : {}),
+  };
+}
+
+export async function fetchAlertSettings(
+  scope: AlertScope
+): Promise<AlertSettings> {
+  return toAlertSettings(
+    await restRequest<Partial<AlertSettings>>(alertRequestTarget(scope, "", ""))
+  );
+}
+
+export async function updateAlertSettings(
+  scope: AlertScope,
+  input: AlertSettings
+): Promise<AlertSettings> {
+  return toAlertSettings(
+    await restRequest<Partial<AlertSettings>>({
+      ...alertRequestTarget(scope, "", ""),
+      method: "PATCH",
+      body: input,
+    })
+  );
+}
+
+/** Queues a test message to the saved webhook URL. */
+export async function sendTestAlert(scope: AlertScope): Promise<void> {
+  await restRequest<{ queued: boolean }>({
+    ...alertRequestTarget(scope, "/test", "/alerts/test"),
+    method: "POST",
+  });
+}
