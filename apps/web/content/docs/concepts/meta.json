@@ -6,6 +6,7 @@
     "event-schemas",
     "routing-rules",
     "inbound-gateways",
-    "security-and-rbac"
+    "security-and-rbac",
+    "system-alerts"
   ]
 }
