@@ -21,7 +21,7 @@ import {
   type NormalizedProblemError,
 } from "@kestrelmq/api-client";
 import {
-  DASHBOARD_NAV_ITEMS,
+  findActiveNavItem,
   DashboardSidebar,
   DashboardSidebarContent,
   UserProfileMenu,
@@ -193,12 +193,7 @@ function DashboardTopBar({
   const [mobileMenuOpen, setMobileMenuOpen] = React.useState(false);
 
   const currentSection = React.useMemo(() => {
-    const matched = DASHBOARD_NAV_ITEMS.find((item) =>
-      item.matchPrefixes.some(
-        (prefix) => pathname === prefix || pathname?.startsWith(`${prefix}/`)
-      )
-    );
-    return matched?.label ?? "Deliveries";
+    return findActiveNavItem(pathname)?.label ?? "Deliveries";
   }, [pathname]);
 
   return (

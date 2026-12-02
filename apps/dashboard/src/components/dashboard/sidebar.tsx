@@ -102,6 +102,25 @@ export const DASHBOARD_NAV_ITEMS: DashboardNavItem[] = [
     : []),
 ];
 
+/** The item with the longest matching prefix wins, so nested routes light up only one entry. */
+export function findActiveNavItem(
+  pathname: string | null
+): DashboardNavItem | undefined {
+  let active: DashboardNavItem | undefined;
+  let activeLength = 0;
+  for (const item of DASHBOARD_NAV_ITEMS) {
+    for (const prefix of item.matchPrefixes) {
+      const matches =
+        pathname === prefix || pathname?.startsWith(`${prefix}/`);
+      if (matches && prefix.length > activeLength) {
+        active = item;
+        activeLength = prefix.length;
+      }
+    }
+  }
+  return active;
+}
+
 export function getInitials(fullName?: string | null, email?: string | null): string {
   const source = (fullName || email || "KM").trim();
   const parts = source.split(/\s+/).filter(Boolean);
@@ -555,10 +574,7 @@ export function DashboardSidebarContent({
       >
         {DASHBOARD_NAV_ITEMS.map((item) => {
           const Icon = item.icon;
-          const isActive = item.matchPrefixes.some(
-            (prefix) =>
-              pathname === prefix || pathname?.startsWith(`${prefix}/`)
-          );
+          const isActive = item === findActiveNavItem(pathname);
 
           return (
             <Link
