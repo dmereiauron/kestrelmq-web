@@ -21,6 +21,7 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 import { DeliveryInspector } from "@/components/dashboard/delivery-inspector";
+import { SdkQuickstartSnippet } from "@/components/dashboard/sdk-quickstart-snippet";
 import { KESTREL_EVENT_SENT_DOM_EVENT } from "@/components/dashboard/send-test-event-dialog";
 import { ChannelBadge } from "@kestrelmq/ui/components/kestrel/channel-badge";
 import { EmptyStateCard } from "@kestrelmq/ui/components/kestrel/empty-state-card";
@@ -214,6 +215,21 @@ function OnboardingChecklist({
           </li>
         ))}
       </ol>
+      <SdkQuickstartSnippet
+        description={
+          <>
+            Then send events from your service with an API key from{" "}
+            <Link
+              href="/dashboard/inbound#api-keys"
+              className="text-text-secondary underline-offset-2 hover:underline"
+            >
+              API Keys
+            </Link>
+            .
+          </>
+        }
+        className="bg-[#18181B]/40"
+      />
     </div>
   );
 }

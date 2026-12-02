@@ -1,6 +1,7 @@
 "use client";
 
 import * as React from "react";
+import { SdkQuickstartSnippet } from "@/components/dashboard/sdk-quickstart-snippet";
 import {
   Check,
   CheckCircle2,
@@ -413,8 +414,8 @@ export function SendTestEventDialog({
 
         {/* 202 Accepted Receipt State */}
         {receipt ? (
-          <div className="flex flex-col">
-            <div className="flex max-h-[70dvh] flex-col gap-4 overflow-y-auto p-[18px]">
+          <div className="flex min-w-0 flex-col">
+            <div className="flex max-h-[70dvh] min-w-0 flex-col gap-4 overflow-y-auto p-[18px]">
               <div className="flex items-start gap-3 rounded-[10px] border border-state-success-border bg-state-success-bg p-3.5">
                 <CheckCircle2 className="mt-0.5 size-[18px] shrink-0 text-state-success" />
                 <div className="flex min-w-0 flex-1 flex-col gap-1">
@@ -511,6 +512,14 @@ export function SendTestEventDialog({
                   </div>
                 </div>
               )}
+
+              <SdkQuickstartSnippet
+                title="Send this event from your code"
+                event={receipt.eventName}
+                payload={payloadValidation.parsed}
+                idempotencyKey={receipt.idempotencyKey}
+                className="bg-[#0C0C0E] p-3.5"
+              />
             </div>
 
             <div className="flex items-center justify-end gap-2.5 border-t border-[#242429] bg-[#18181B] px-[18px] py-3.5">
