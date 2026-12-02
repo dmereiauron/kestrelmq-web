@@ -1,8 +1,8 @@
 import { NextRequest } from "next/server";
 
 const UPSTREAM_API_BASE = (
-  process.env.NEXT_PUBLIC_KESTREL_API_URL?.trim() ||
-  process.env.NEXT_PUBLIC_API_URL?.trim() ||
+  process.env.CORE_API_URL ||
+  process.env.NEXT_PUBLIC_CORE_API_URL ||
   "http://localhost:3000"
 ).replace(/\/+$/, "");
 
