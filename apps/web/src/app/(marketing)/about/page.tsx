@@ -19,7 +19,7 @@ import {
   RelatedTrustPages,
   TrustNavStrip,
 } from "@/components/marketing/trust-nav";
-import { NPM_SDK_URL, PUBLIC_SITE_URL } from "@/lib/site-url";
+import { NPM_SDK_URL, PUBLIC_SITE_URL, PYPI_SDK_URL } from "@/lib/site-url";
 
 export const metadata: Metadata = {
   title: "About KestrelMQ — Open-Core Event & Webhook Infrastructure",
@@ -40,7 +40,7 @@ const ABOUT_JSON_LD = {
       url: PUBLIC_SITE_URL,
       description:
         "Open-core notification orchestration and guaranteed webhook, email, Telegram, and MCP event delivery platform.",
-      sameAs: [siteConfig.coreRepoUrl, NPM_SDK_URL],
+      sameAs: [siteConfig.coreRepoUrl, NPM_SDK_URL, PYPI_SDK_URL],
       contactPoint: [
         {
           "@type": "ContactPoint",
@@ -91,7 +91,7 @@ const PHILOSOPHY_PILLARS = [
     icon: Scale,
     eyebrow: "MIT LICENSED CORE",
     title: "Permissive Open Core, never crippled",
-    body: "The KestrelMQ event gateway, BullMQ delivery workers, AES-256-GCM vault, inbound HMAC gateway, @kestrelmq/sdk client, and MCP server are released under the MIT License. Security primitives, schema validation, and dead-letter recovery belong in the open foundation — never behind an enterprise paywall.",
+    body: "The KestrelMQ event gateway, BullMQ delivery workers, AES-256-GCM vault, inbound HMAC gateway, @kestrelmq/sdk TypeScript and kestrelmq Python clients, and MCP server are released under the MIT License. Security primitives, schema validation, and dead-letter recovery belong in the open foundation — never behind an enterprise paywall.",
   },
   {
     icon: LockOpen,
@@ -186,7 +186,7 @@ export default function AboutPage() {
         {/* Open Source & Ecosystem Links */}
         <section
           aria-label="Open-source repositories and packages"
-          className="grid grid-cols-1 gap-4 sm:grid-cols-2"
+          className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3"
         >
           <a
             href={siteConfig.coreRepoUrl}
@@ -256,6 +256,47 @@ export default function AboutPage() {
               </span>
               <span className="font-mono text-[10.5px] text-text-muted">
                 Zero runtime dependencies
+              </span>
+            </div>
+          </a>
+
+          <a
+            href={PYPI_SDK_URL}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="group flex flex-col justify-between gap-4 rounded-[10px] border border-border bg-bg-card p-5 transition-colors hover:border-ring hover:bg-bg-hover outline-none focus-visible:ring-2 focus-visible:ring-ring sm:p-6"
+          >
+            <div className="flex flex-col gap-2.5">
+              <div className="flex items-center justify-between gap-2">
+                <div className="flex items-center gap-2.5">
+                  <div className="flex size-8 shrink-0 items-center justify-center rounded-[7px] border border-border bg-bg-elevated text-accent-agent">
+                    <Package className="size-4" />
+                  </div>
+                  <span className="font-mono text-xs font-semibold text-text-primary">
+                    kestrelmq
+                  </span>
+                </div>
+                <ArrowUpRight className="size-4 shrink-0 text-text-muted transition-transform group-hover:translate-x-0.5 group-hover:-translate-y-0.5 group-hover:text-accent-agent" />
+              </div>
+              <p className="font-sans text-[13.5px] leading-[1.6] text-text-secondary">
+                Typed Python 3.10+ SDK with sync{" "}
+                <code className="rounded-[4px] border border-border bg-bg-elevated px-1 py-0.5 font-mono text-[11.5px] text-text-primary">
+                  KestrelMQ
+                </code>{" "}
+                and async{" "}
+                <code className="rounded-[4px] border border-border bg-bg-elevated px-1 py-0.5 font-mono text-[11.5px] text-text-primary">
+                  AsyncKestrelMQ
+                </code>{" "}
+                clients and webhook signature verification with secret
+                rotation.
+              </p>
+            </div>
+            <div className="flex items-center gap-2 border-t border-border pt-3">
+              <span className="rounded-[5px] border border-accent-agent-border bg-accent-agent-bg px-2 py-0.5 font-mono text-[10.5px] text-accent-agent">
+                PyPI
+              </span>
+              <span className="font-mono text-[10.5px] text-text-muted">
+                pip install kestrelmq
               </span>
             </div>
           </a>

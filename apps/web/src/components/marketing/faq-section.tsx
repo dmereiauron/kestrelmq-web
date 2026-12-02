@@ -34,11 +34,25 @@ const FAQ_ITEMS: { q: string; a: ReactNode }[] = [
         Yes. Cloud and Self-Hosted run the same REST endpoints, JSON Schema
         contracts, Handlebars templates and signature format, so switching is a
         base URL and API key change. Self-hosting is MIT licensed with no quotas
-        or license fees; start with the{" "}
+        or license fees: <code>./scripts/selfhost-up.sh</code> starts the full
+        stack in about five minutes (
         <Link href="/docs/getting-started/docker-quickstart">
-          Docker quickstart
+          self-hosting guide
         </Link>
-        .
+        ).
+      </>
+    ),
+  },
+  {
+    q: "Which languages have official SDKs?",
+    a: (
+      <>
+        TypeScript and Python. Install <code>npm install @kestrelmq/sdk</code>{" "}
+        or <code>pip install kestrelmq</code> (Python 3.10+, sync and async
+        clients). Both send events and verify webhook signatures, including
+        during secret rotation. Any other language can call the REST API
+        directly; see the{" "}
+        <Link href="/docs/getting-started/quickstart">quickstart</Link>.
       </>
     ),
   },

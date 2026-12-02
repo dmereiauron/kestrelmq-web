@@ -2,6 +2,7 @@ import Link from "next/link";
 import { Rss } from "lucide-react";
 import { DASHBOARD_URL, siteConfig } from "@kestrelmq/ui/config/site";
 import { KestrelLogo } from "@kestrelmq/ui/components/logo";
+import { NPM_SDK_URL, PYPI_SDK_URL } from "@/lib/site-url";
 
 interface FooterLink {
   label: string;
@@ -31,14 +32,19 @@ const FOOTER_COLUMNS: FooterColumn[] = [
     links: [
       { label: "Documentation", href: "/docs" },
       { label: "Blog", href: "/blog" },
-      { label: "@kestrelmq/sdk", href: "/docs/sdk/typescript-sdk" },
+      { label: "TypeScript SDK", href: "/docs/sdk/typescript-sdk" },
+      { label: "Python SDK", href: "/docs/sdk/python-sdk" },
       { label: "MCP Server", href: "/#mcp" },
+      { label: "GitHub", href: siteConfig.coreRepoUrl, external: true },
+      { label: "npm · @kestrelmq/sdk", href: NPM_SDK_URL, external: true },
+      { label: "PyPI · kestrelmq", href: PYPI_SDK_URL, external: true },
     ],
   },
   {
     title: "Resources",
     links: [
-      { label: "Self-Host Docker Guide", href: "/docs/getting-started/docker-quickstart" },
+      { label: "Self-Host in 5 Minutes", href: "/docs/getting-started/docker-quickstart" },
+      { label: "System Alerts", href: "/docs/concepts/system-alerts" },
       { label: "Adapter Interface", href: "/#connectors" },
       { label: "Changelog", href: "/docs" },
       {
@@ -126,6 +132,10 @@ export function MarketingFooter() {
                       {link.external ? (
                         <a
                           href={link.href}
+                          {...(link.href.startsWith("https://") && {
+                            target: "_blank",
+                            rel: "noopener noreferrer",
+                          })}
                           className="font-sans text-[13px] text-text-secondary transition-colors hover:text-text-primary"
                         >
                           {link.label}
