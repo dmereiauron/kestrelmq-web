@@ -2,7 +2,7 @@
 title: "KestrelMQ vs Svix vs Hookdeck: One Unified MIT Stack for Webhooks in 2026"
 description: Inbound ingestion, signed outbound delivery, Email and Telegram notifications and a native MCP server in one MIT stack, free to self-host or $29/mo on Cloud. See what ships, copy the commands, and compare it with Svix and Hookdeck.
 date: "2026-11-28"
-updated: "2026-12-01"
+updated: "2026-12-02"
 author: KestrelMQ Engineering
 tags: [comparison, self-hosted, open-source]
 faq:
@@ -23,20 +23,23 @@ Webhook infrastructure rarely stays one problem. You start with outbound webhook
 ## Run the whole stack in three commands
 
 ```bash title="terminal"
-# 1. Boot API, worker, PostgreSQL and Redis (MIT, no license key).
-docker compose --profile full up --build -d
+# 1. Boot PostgreSQL, Redis, API, worker and dashboard (MIT, no license key).
+git clone https://github.com/dmereiauron/kestrelmq.git && cd kestrelmq
+./scripts/selfhost-up.sh   # docker-compose.selfhost.yml, API on :8080
 
 # 2. Send an event; it fans out by routing rules, signed with HMAC-SHA256.
-curl -s -X POST http://localhost:3000/v1/events \
+curl -s -X POST http://localhost:8080/v1/events \
   -H "Authorization: Bearer $KMQ_API_KEY" \
   -H 'Content-Type: application/json' \
   -H 'Idempotency-Key: order-paid-ord_9001' \
   -d '{"event":"order.paid","payload":{"orderId":"ord_9001","amount":149.99}}'
 
 # 3. Give your coding agent the same view you have in the dashboard.
-claude mcp add --transport http kestrelmq http://localhost:3000/mcp \
+claude mcp add --transport http kestrelmq http://localhost:8080/mcp \
   --header "Authorization: Bearer $KMQ_API_KEY"
 ```
+
+Step 2 is one call in the official SDKs too: `kestrel.events.send(...)` with `npm install @kestrelmq/sdk`, or `KestrelMQ().send_event(...)` with `pip install kestrelmq`.
 
 The [3-minute walkthrough](/docs/getting-started/onboarding) shows how to create the workspace, API key, integration and routing rule that step 2 uses.
 
@@ -47,7 +50,8 @@ The [3-minute walkthrough](/docs/getting-started/onboarding) shows how to create
 3. **Security on by default.** Outbound requests are SSRF-checked at save time and at delivery time and pinned to the validated IP ([see the test](/blog/preventing-ssrf-dns-rebinding-webhook-workers)). Signing secrets rotate with a grace window that signs with both secrets, so [rotation needs no coordinated deploy](/blog/hmac-webhook-signatures-secret-rotation). Credentials are encrypted at rest with AES-256-GCM.
 4. **Full self-hosting parity.** The MIT Docker stack runs the same engine, Ajv schema validation (`DISABLED`, `WARN` or `STRICT`) and dashboard as Cloud. Nothing sits behind an enterprise-only tier.
 5. **Agent-native operations.** A built-in Streamable HTTP MCP server with 6 workspace-scoped tools (`send_event`, `list_deliveries`, `inspect_delivery`, `replay_delivery`, `get_analytics_summary`, `toggle_inbound_source`) lets Claude Code or Cursor [debug and replay failed webhooks](/blog/managing-webhooks-claude-code-mcp) in the same session where it edits your handler.
-6. **Predictable pricing.** $0 self-hosted with no per-event fees, or $29/mo Pro for 500k deliveries, where failed retries don't count toward quota.
+6. **Official TypeScript and Python SDKs.** [`@kestrelmq/sdk`](/docs/sdk/typescript-sdk) on npm and [`kestrelmq`](/docs/sdk/python-sdk) on PyPI (sync and async clients) send events and verify signatures, including during secret rotation.
+7. **Predictable pricing.** $0 self-hosted with no per-event fees, or $29/mo Pro for 500k deliveries, where failed retries don't count toward quota.
 
 ## What each tool is
 

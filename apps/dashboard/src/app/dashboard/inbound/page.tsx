@@ -49,6 +49,7 @@ import {
   type InboundSourceItem,
 } from "@kestrelmq/api-client";
 import { McpSetupCard } from "@/components/dashboard/mcp-setup-card";
+import { SdkQuickstartSnippet } from "@/components/dashboard/sdk-quickstart-snippet";
 import { useAuth } from "@/lib/auth-context";
 import {
   useApiKeysQuery,
@@ -606,7 +607,7 @@ export default function InboundAndKeysPage() {
               <EmptyStateCard
                 icon={KeyRound}
                 title="No workspace API keys"
-                description="Mint a kmq_live_ API key to publish events via @kestrelmq/sdk or connect Claude Code / Cursor to /mcp."
+                description="Mint a kmq_live_ API key to publish events via @kestrelmq/sdk (TypeScript), kestrelmq (Python) or cURL, or connect Claude Code / Cursor to /mcp."
                 actionLabel="Generate API Key"
                 actionIcon={KeyRound}
                 onAction={openGenerateKeyModal}
@@ -711,6 +712,10 @@ export default function InboundAndKeysPage() {
           )}
         </div>
       </section>
+
+      <SdkQuickstartSnippet
+        keyPrefix={apiKeys.find((key) => !key.revokedAt)?.keyPrefix ?? null}
+      />
 
       <McpSetupCard />
 
@@ -918,7 +923,10 @@ export default function InboundAndKeysPage() {
       <Dialog open={keyDialogOpen} onOpenChange={setKeyDialogOpen}>
         <DialogContent
           showCloseButton={false}
-          className="w-full max-w-[calc(100%-1.5rem)] gap-0 overflow-hidden rounded-[14px] border border-[#242429] bg-[#101012] p-0 text-text-primary shadow-2xl ring-0 sm:max-w-[480px]"
+          className={cn(
+            "w-full max-w-[calc(100%-1.5rem)] gap-0 overflow-hidden rounded-[14px] border border-[#242429] bg-[#101012] p-0 text-text-primary shadow-2xl ring-0",
+            mintedKey ? "sm:max-w-[600px]" : "sm:max-w-[480px]"
+          )}
         >
           <div className="flex items-center justify-between border-b border-[#242429] px-[18px] py-4">
             <div className="flex items-center gap-2">
@@ -944,8 +952,8 @@ export default function InboundAndKeysPage() {
           </DialogDescription>
 
           {mintedKey ? (
-            <div className="flex flex-col">
-              <div className="flex flex-col gap-4 p-[18px]">
+            <div className="flex min-w-0 flex-col">
+              <div className="flex max-h-[70dvh] min-w-0 flex-col gap-4 overflow-y-auto p-[18px]">
                 <div className="flex items-start gap-2.5 rounded-[10px] border border-accent-primary/40 bg-state-warn-bg p-3.5">
                   <TriangleAlert className="mt-0.5 size-4 shrink-0 text-accent-primary" />
                   <p className="font-sans text-xs leading-[1.55] text-text-primary">
@@ -984,6 +992,12 @@ export default function InboundAndKeysPage() {
                     </button>
                   </div>
                 </div>
+
+                <SdkQuickstartSnippet
+                  apiKey={mintedKey.apiKey}
+                  title="Send your first event"
+                  className="bg-[#0C0C0E] p-3.5"
+                />
               </div>
 
               <div className="flex items-center justify-end border-t border-[#242429] bg-[#18181B] px-[18px] py-3.5">

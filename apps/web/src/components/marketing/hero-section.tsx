@@ -18,10 +18,47 @@ import { Button } from "@kestrelmq/ui/components/ui/button";
 import { StatusBadge, type DeliveryStatus } from "@kestrelmq/ui/components/kestrel";
 import { DASHBOARD_URL } from "@kestrelmq/ui/config/site";
 import { cn } from "@kestrelmq/ui/lib/utils";
+import { NPM_SDK_URL, PYPI_SDK_URL } from "@/lib/site-url";
+
+type CodeLanguage = "typescript" | "python" | "curl";
+
+const LANGUAGES: {
+  id: CodeLanguage;
+  label: string;
+  registryLabel: string;
+  registryUrl: string;
+}[] = [
+  {
+    id: "typescript",
+    label: "TypeScript",
+    registryLabel: "npm ↗",
+    registryUrl: NPM_SDK_URL,
+  },
+  {
+    id: "python",
+    label: "Python",
+    registryLabel: "PyPI ↗",
+    registryUrl: PYPI_SDK_URL,
+  },
+  {
+    id: "curl",
+    label: "cURL",
+    registryLabel: "API docs",
+    registryUrl: "/docs/getting-started/quickstart",
+  },
+];
+
+const SDK_LANGUAGES = ["typescript", "python"] as const;
+
+const INSTALL_COMMANDS: Record<(typeof SDK_LANGUAGES)[number], string> = {
+  typescript: "npm i @kestrelmq/sdk",
+  python: "pip install kestrelmq",
+};
 
 interface EventPreset {
   id: string;
   file: string;
+  pyFile: string;
   event: string;
   payloadSummary: {
     key1: string;
@@ -41,6 +78,7 @@ const EVENT_PRESETS: EventPreset[] = [
   {
     id: "order-paid",
     file: "checkout.service.ts",
+    pyFile: "checkout_service.py",
     event: "order.paid",
     payloadSummary: {
       key1: "orderId",
@@ -58,6 +96,7 @@ const EVENT_PRESETS: EventPreset[] = [
   {
     id: "invoice-failed",
     file: "billing.worker.ts",
+    pyFile: "billing_worker.py",
     event: "invoice.payment_failed",
     payloadSummary: {
       key1: "invoiceId",
@@ -74,6 +113,109 @@ const EVENT_PRESETS: EventPreset[] = [
   },
 ];
 
+function buildSnippet(preset: EventPreset, lang: CodeLanguage): string {
+  const { key1, val1, key2, val2 } = preset.payloadSummary;
+
+  if (lang === "python") {
+    return `from kestrelmq import KestrelMQ
+
+mq = KestrelMQ(api_key="kmq_live_...")
+mq.send_event(
+    event="${preset.event}",
+    payload={"${key1}": ${val1}, "${key2}": ${val2}},
+    idempotency_key="${preset.idempotencyKey}",
+)`;
+  }
+
+  if (lang === "curl") {
+    return `curl -X POST "$KESTRELMQ_BASE_URL/v1/events" \\
+  -H "Authorization: Bearer $KESTRELMQ_API_KEY" \\
+  -H "Content-Type: application/json" \\
+  -H "Idempotency-Key: ${preset.idempotencyKey}" \\
+  -d '{"event":"${preset.event}","payload":{"${key1}":${val1},"${key2}":${val2}}}'`;
+  }
+
+  return `import { KestrelClient } from "@kestrelmq/sdk";
+
+const kestrel = new KestrelClient({
+  baseUrl: process.env.KESTRELMQ_BASE_URL!,
+  apiKey: process.env.KESTRELMQ_API_KEY!,
+});
+
+const receipt = await kestrel.events.send({
+  event: "${preset.event}",
+  payload: { ${key1}: ${val1}, ${key2}: ${val2} },
+  idempotencyKey: "${preset.idempotencyKey}",
+});`;
+}
+
+const KEYWORDS: Record<CodeLanguage, ReadonlySet<string>> = {
+  typescript: new Set(["import", "from", "const", "new", "await"]),
+  python: new Set(["from", "import", "async", "await", "with", "as"]),
+  curl: new Set(["curl"]),
+};
+
+const SDK_IDENTIFIERS = new Set([
+  "KestrelClient",
+  "KestrelMQ",
+  "AsyncKestrelMQ",
+]);
+const CALL_IDENTIFIERS = new Set(["send", "send_event"]);
+
+const TOKEN_PATTERN =
+  /(\/\/[^\n]*|#[^\n]*)|("(?:[^"\\\n]|\\.)*"|'(?:[^'\\\n]|\\.)*')|(\$[A-Z_]+)|(\s-{1,2}[A-Za-z][\w-]*)|\b(\d+(?:\.\d+)?)\b|([A-Za-z_][\w]*)/g;
+
+/** Minimal syntax highlighter for the hero snippets (no runtime dependency). */
+function highlightCode(code: string, lang: CodeLanguage): React.ReactNode[] {
+  const nodes: React.ReactNode[] = [];
+  let last = 0;
+  let key = 0;
+
+  for (const match of code.matchAll(TOKEN_PATTERN)) {
+    const index = match.index ?? 0;
+    if (index > last) nodes.push(code.slice(last, index));
+    last = index + match[0].length;
+
+    const [token, comment, str, envVar, flag, num, ident] = match;
+    let className: string | undefined;
+
+    if (comment) {
+      // `#` only starts a comment in Python; in cURL it never appears outside strings.
+      if (lang === "typescript" && comment.startsWith("#")) {
+        nodes.push(token);
+        continue;
+      }
+      className = "text-text-muted italic";
+    } else if (str) {
+      className = "text-state-success";
+    } else if (envVar) {
+      className = "text-text-primary";
+    } else if (flag) {
+      className = "text-accent-agent";
+    } else if (num) {
+      className = "text-text-primary";
+    } else if (ident) {
+      if (KEYWORDS[lang].has(ident)) className = "text-text-muted";
+      else if (SDK_IDENTIFIERS.has(ident)) className = "text-accent-agent";
+      else if (CALL_IDENTIFIERS.has(ident))
+        className = "font-semibold text-accent-primary";
+    }
+
+    nodes.push(
+      className ? (
+        <span key={key++} className={className}>
+          {token}
+        </span>
+      ) : (
+        token
+      )
+    );
+  }
+
+  if (last < code.length) nodes.push(code.slice(last));
+  return nodes;
+}
+
 export function HeroSection() {
   const sectionRef = React.useRef<HTMLElement>(null);
   const spotlightRef = React.useRef<HTMLDivElement>(null);
@@ -81,6 +223,7 @@ export function HeroSection() {
   const [presetIdx, setPresetIdx] = React.useState(0);
   const [traceStage, setTraceStage] = React.useState<number>(3);
   const [copied, setCopied] = React.useState(false);
+  const [lang, setLang] = React.useState<CodeLanguage>("typescript");
 
   const preset = EVENT_PRESETS[presetIdx];
 
@@ -165,33 +308,27 @@ export function HeroSection() {
     return () => window.clearTimeout(timer);
   }, [traceStage]);
 
-  const rawCode = React.useMemo(
-    () =>
-      `import { KestrelClient } from "@kestrelmq/sdk";
+  const snippet = React.useMemo(() => buildSnippet(preset, lang), [preset, lang]);
 
-const kestrel = new KestrelClient({
-  baseUrl: process.env.KESTRELMQ_BASE_URL!,
-  apiKey: process.env.KESTRELMQ_API_KEY!,
-});
-
-const receipt = await kestrel.events.send({
-  event: "${preset.event}",
-  payload: { ${preset.payloadSummary.key1}: ${preset.payloadSummary.val1}, ${preset.payloadSummary.key2}: ${preset.payloadSummary.val2} },
-  idempotencyKey: "${preset.idempotencyKey}",
-});`,
-    [preset]
+  const copyText = React.useCallback(
+    async (text: string, message: string, onDone?: () => void) => {
+      try {
+        await navigator.clipboard.writeText(text);
+        toast.success(message);
+        onDone?.();
+      } catch {
+        toast.error("Failed to copy to clipboard");
+      }
+    },
+    []
   );
 
-  const handleCopySdk = React.useCallback(async () => {
-    try {
-      await navigator.clipboard.writeText(rawCode);
+  const handleCopySdk = React.useCallback(() => {
+    void copyText(snippet, "Snippet copied to clipboard", () => {
       setCopied(true);
-      toast.success("SDK snippet copied to clipboard");
       window.setTimeout(() => setCopied(false), 1800);
-    } catch {
-      toast.error("Failed to copy snippet");
-    }
-  }, [rawCode]);
+    });
+  }, [copyText, snippet]);
 
   const badgeStatus: DeliveryStatus =
     traceStage < 3 ? "PENDING" : "DELIVERED";
@@ -253,7 +390,8 @@ const receipt = await kestrel.events.send({
               className="size-1.5 rounded-full bg-dot-ok"
             />
             <span className="font-mono text-[10.5px] text-text-secondary sm:text-[11.5px]">
-              v0.1.0 • MIT Open Source • Cloud &amp; Self-Hosted
+              MIT Open Source • TypeScript &amp; Python SDKs • Cloud &amp;
+              Self-Hosted
             </span>
           </div>
 
@@ -303,6 +441,37 @@ const receipt = await kestrel.events.send({
             </Button>
           </div>
 
+          {/* Quick-install pill: follows the selected SDK language */}
+          <div className="flex w-full max-w-full flex-wrap items-center gap-1 rounded-[8px] border border-border bg-bg-elevated/80 p-1 font-mono text-[11.5px] sm:w-auto">
+            {SDK_LANGUAGES.map((id) => {
+              const active = lang === id;
+              return (
+                <button
+                  key={id}
+                  type="button"
+                  onClick={() => {
+                    setLang(id);
+                    void copyText(
+                      INSTALL_COMMANDS[id],
+                      `Copied: ${INSTALL_COMMANDS[id]}`
+                    );
+                  }}
+                  aria-label={`Copy ${INSTALL_COMMANDS[id]}`}
+                  className={cn(
+                    "inline-flex min-w-0 items-center gap-2 rounded-[6px] px-2.5 py-1.5 transition-colors outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                    active
+                      ? "bg-bg-card text-text-primary"
+                      : "text-text-muted hover:text-text-primary"
+                  )}
+                >
+                  <span className="text-accent-primary">$</span>
+                  <span className="truncate">{INSTALL_COMMANDS[id]}</span>
+                  <Copy className="size-3 shrink-0 opacity-60" />
+                </button>
+              );
+            })}
+          </div>
+
           {/* Operational Trust Row */}
           <div className="flex flex-wrap items-center gap-2 pt-1">
             <span className="inline-flex items-center gap-1.5 rounded-[6px] border border-border bg-bg-elevated px-2.5 py-1 font-mono text-[11px] text-text-secondary">
@@ -334,10 +503,14 @@ const receipt = await kestrel.events.send({
               <div className="flex items-center gap-2">
                 <Code className="size-3.5 shrink-0 text-text-muted" />
                 <span className="font-mono text-xs text-text-primary">
-                  {preset.file}
+                  {lang === "typescript"
+                    ? preset.file
+                    : lang === "python"
+                      ? preset.pyFile
+                      : "terminal"}
                 </span>
                 <span className="font-mono text-[11px] text-text-muted">
-                  · @kestrelmq/sdk
+                  · {lang === "python" ? "kestrelmq" : lang === "curl" ? "POST /v1/events" : "@kestrelmq/sdk"}
                 </span>
               </div>
 
@@ -373,88 +546,60 @@ const receipt = await kestrel.events.send({
               </div>
             </div>
 
+            <div
+              role="tablist"
+              aria-label="Code language"
+              className="flex items-center gap-1 border-b border-border bg-bg-card px-3 pt-2"
+            >
+              {LANGUAGES.map((item) => (
+                <button
+                  key={item.id}
+                  type="button"
+                  role="tab"
+                  aria-selected={lang === item.id}
+                  onClick={() => setLang(item.id)}
+                  className={cn(
+                    "-mb-px rounded-t-[6px] border-b-2 px-3 pb-2 pt-1 font-mono text-[11.5px] transition-colors outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                    lang === item.id
+                      ? "border-accent-primary text-text-primary"
+                      : "border-transparent text-text-muted hover:text-text-primary"
+                  )}
+                >
+                  {item.label}
+                </button>
+              ))}
+            </div>
+
             <div className="flex-1 overflow-x-auto p-4 sm:p-5">
               <pre className="font-mono text-[12px] leading-[1.7] text-text-secondary sm:text-[12.5px]">
-                <code>
-                  <span className="text-text-muted">import</span>{" "}
-                  <span className="text-text-secondary">{"{ "}</span>
-                  <span className="text-text-primary">KestrelClient</span>
-                  <span className="text-text-secondary">{" }"}</span>{" "}
-                  <span className="text-text-muted">from</span>{" "}
-                  <span className="text-state-success">
-                    &quot;@kestrelmq/sdk&quot;
-                  </span>
-                  <span className="text-text-muted">;</span>
-                  {"\n\n"}
-                  <span className="text-text-muted">const</span>{" "}
-                  <span className="text-text-primary">kestrel</span>{" "}
-                  <span className="text-text-muted">=</span>{" "}
-                  <span className="text-text-muted">new</span>{" "}
-                  <span className="text-accent-agent">KestrelClient</span>
-                  <span className="text-text-muted">({"{"}</span>
-                  {"\n"}
-                  {"  "}
-                  <span className="text-text-secondary">baseUrl:</span>{" "}
-                  <span className="text-text-primary">
-                    process.env.KESTRELMQ_BASE_URL!
-                  </span>
-                  <span className="text-text-muted">,</span>
-                  {"\n"}
-                  {"  "}
-                  <span className="text-text-secondary">apiKey:</span>{" "}
-                  <span className="text-text-primary">
-                    process.env.KESTRELMQ_API_KEY!
-                  </span>
-                  <span className="text-text-muted">,</span>
-                  {"\n"}
-                  <span className="text-text-muted">{"});"}</span>
-                  {"\n\n"}
-                  <span className="text-text-muted">const</span>{" "}
-                  <span className="text-text-primary">receipt</span>{" "}
-                  <span className="text-text-muted">= await</span>{" "}
-                  <span className="text-text-secondary">kestrel.events.</span>
-                  <span className="text-accent-primary font-semibold">
-                    send
-                  </span>
-                  <span className="text-text-muted">({"{"}</span>
-                  {"\n"}
-                  {"  "}
-                  <span className="text-accent-agent">event</span>
-                  <span className="text-text-muted">: </span>
-                  <span className="text-accent-primary">
-                    &quot;{preset.event}&quot;
-                  </span>
-                  <span className="text-text-muted">,</span>
-                  {"\n"}
-                  {"  "}
-                  <span className="text-accent-agent">payload</span>
-                  <span className="text-text-muted">: {"{ "}</span>
-                  <span className="text-text-secondary">
-                    {preset.payloadSummary.key1}:
-                  </span>{" "}
-                  <span className="text-state-success">
-                    {preset.payloadSummary.val1}
-                  </span>
-                  <span className="text-text-muted">, </span>
-                  <span className="text-text-secondary">
-                    {preset.payloadSummary.key2}:
-                  </span>{" "}
-                  <span className="text-text-primary">
-                    {preset.payloadSummary.val2}
-                  </span>
-                  <span className="text-text-muted">{" },"}</span>
-                  {"\n"}
-                  {"  "}
-                  <span className="text-accent-agent">idempotencyKey</span>
-                  <span className="text-text-muted">: </span>
-                  <span className="text-state-success">
-                    &quot;{preset.idempotencyKey}&quot;
-                  </span>
-                  <span className="text-text-muted">,</span>
-                  {"\n"}
-                  <span className="text-text-muted">{"});"}</span>
-                </code>
+                <code>{highlightCode(snippet, lang)}</code>
               </pre>
+            </div>
+
+            <div className="flex items-center justify-between gap-2 border-t border-border bg-bg-elevated/60 px-4 py-2 font-mono text-[11px] sm:px-5">
+              <span className="truncate text-text-muted">
+                {lang === "curl" ? (
+                  <>
+                    <span className="text-text-secondary">No SDK required</span>{" "}
+                    · plain HTTPS + JSON
+                  </>
+                ) : (
+                  <>
+                    <span className="text-accent-primary">$</span>{" "}
+                    <span className="text-text-secondary">
+                      {INSTALL_COMMANDS[lang]}
+                    </span>
+                  </>
+                )}
+              </span>
+              <a
+                href={LANGUAGES.find((l) => l.id === lang)?.registryUrl}
+                target={lang === "curl" ? undefined : "_blank"}
+                rel={lang === "curl" ? undefined : "noopener noreferrer"}
+                className="shrink-0 text-text-muted transition-colors hover:text-text-primary"
+              >
+                {LANGUAGES.find((l) => l.id === lang)?.registryLabel}
+              </a>
             </div>
           </div>
 

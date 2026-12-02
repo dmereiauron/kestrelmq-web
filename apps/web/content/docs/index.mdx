@@ -31,6 +31,7 @@ Every task in `deliveries` uses a UUID primary key and transitions strictly thro
 | --- | --- |
 | `PENDING` | Persisted and queued in BullMQ `deliveries` for immediate execution. |
 | `SCHEDULED` | Deferred via `deliverAt` (ISO-8601) with a BullMQ delayed job timer. |
+| `PROCESSING` | Claimed by a worker; an attempt is in flight. |
 | `RETRYING` | Previous attempt failed with a transient error (`429`, `5xx`, network timeout); waiting for `nextRetryAt`. |
 | `DELIVERED` | Provider responded with `2xx`; `deliveredAt` recorded. |
 | `FAILED` | Terminal failure (fatal `4xx` or `maxAttempts` exhausted); a `dead-letter-delivery` job is emitted to the `deliveries-dlq` queue for inspection and manual `replay`. |
@@ -88,6 +89,17 @@ export function verifyKestrelSignature(
   return timingSafeEqual(Buffer.from(providedHex, "hex"), expectedDigest);
 }
 ```
+
+Both official SDKs ship this verifier, including support for the `v1=<new>,v1=<old>` header sent during secret rotation: `verifyWebhookSignature` in [`@kestrelmq/sdk`](/docs/sdk/typescript-sdk#verify-webhook-signatures-verifywebhooksignature) and `verify_webhook_signature` in the [`kestrelmq` Python SDK](/docs/sdk/python-sdk#verify-webhook-signatures-verify_webhook_signature).
+
+## Official SDKs
+
+| Language | Package | Install |
+| --- | --- | --- |
+| TypeScript | [`@kestrelmq/sdk`](https://www.npmjs.com/package/@kestrelmq/sdk) | `npm install @kestrelmq/sdk` |
+| Python | [`kestrelmq`](https://pypi.org/project/kestrelmq/) | `pip install kestrelmq` |
+
+Start with the [Quickstart](/docs/getting-started/quickstart), or [self-host the whole stack in 5 minutes](/docs/getting-started/docker-quickstart) with `./scripts/selfhost-up.sh`.
 
 ## Idempotent Ingestion
 

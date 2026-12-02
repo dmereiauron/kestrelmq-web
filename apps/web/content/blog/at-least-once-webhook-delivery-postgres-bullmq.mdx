@@ -22,7 +22,7 @@ KestrelMQ treats **PostgreSQL as the source of truth** and the queue as a dispos
 
 ## Prove it: wipe Redis and watch the delivery land
 
-This runs against the [Docker quickstart](/docs/getting-started/docker-quickstart) with the integration and routing rule from the [3-minute walkthrough](/docs/getting-started/onboarding) (`$KMQ` is your API URL, `$KMQ_API_KEY` a workspace API key).
+This runs against the [development Compose stack](/docs/getting-started/docker-quickstart#manual-setup-development-compose) (on the 5-minute `docker-compose.selfhost.yml` stack, use `docker compose -f docker-compose.selfhost.yml --env-file .env.selfhost` and the `core-worker` service instead) with the integration and routing rule from the [3-minute walkthrough](/docs/getting-started/onboarding) (`$KMQ` is your API URL, `$KMQ_API_KEY` a workspace API key).
 
 ```bash title="terminal"
 # 1. Stop the worker so the job just sits in the queue.

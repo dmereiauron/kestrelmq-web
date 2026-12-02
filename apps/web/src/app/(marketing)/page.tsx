@@ -18,11 +18,68 @@ import {
 
 import { Button } from "@kestrelmq/ui/components/ui/button";
 import { ChannelBadge, StatusBadge } from "@kestrelmq/ui/components/kestrel";
+import { EcosystemSection } from "@/components/marketing/ecosystem-section";
 import { HeroSection } from "@/components/marketing/hero-section";
 import { ComparisonSection } from "@/components/marketing/comparison-section";
 import { FaqSection } from "@/components/marketing/faq-section";
 import { McpSection } from "@/components/marketing/mcp-section";
 import { PricingSection } from "@/components/marketing/pricing-section";
+import { siteConfig } from "@kestrelmq/ui/config/site";
+import {
+  NPM_SDK_URL,
+  PUBLIC_SITE_URL,
+  PYPI_SDK_URL,
+  PYTHON_SDK_SOURCE_URL,
+  TS_SDK_SOURCE_URL,
+} from "@/lib/site-url";
+
+const LANDING_JSON_LD = {
+  "@context": "https://schema.org",
+  "@graph": [
+    {
+      "@type": "SoftwareApplication",
+      "@id": `${PUBLIC_SITE_URL}/#software`,
+      name: siteConfig.name,
+      url: PUBLIC_SITE_URL,
+      applicationCategory: "DeveloperApplication",
+      operatingSystem: "Linux, macOS, Windows (Docker)",
+      license: "https://opensource.org/licenses/MIT",
+      description:
+        "Open-source webhook and event delivery infrastructure with at-least-once delivery, HMAC-signed webhooks, Workspace System Alerts (Slack, Discord, Telegram), official TypeScript and Python SDKs, and a 5-minute Docker self-hosted stack.",
+      sameAs: [siteConfig.coreRepoUrl, NPM_SDK_URL, PYPI_SDK_URL],
+      offers: {
+        "@type": "Offer",
+        price: "0",
+        priceCurrency: "USD",
+      },
+    },
+    {
+      "@type": "SoftwareSourceCode",
+      "@id": `${PUBLIC_SITE_URL}/#sdk-typescript`,
+      name: "@kestrelmq/sdk",
+      description:
+        "Official zero-dependency TypeScript SDK for KestrelMQ. Install with npm install @kestrelmq/sdk.",
+      programmingLanguage: "TypeScript",
+      codeRepository: TS_SDK_SOURCE_URL,
+      url: NPM_SDK_URL,
+      license: "https://opensource.org/licenses/MIT",
+      isPartOf: { "@id": `${PUBLIC_SITE_URL}/#software` },
+    },
+    {
+      "@type": "SoftwareSourceCode",
+      "@id": `${PUBLIC_SITE_URL}/#sdk-python`,
+      name: "kestrelmq",
+      description:
+        "Official Python SDK for KestrelMQ with sync KestrelMQ and async AsyncKestrelMQ clients and webhook signature verification. Install with pip install kestrelmq.",
+      programmingLanguage: "Python",
+      runtimePlatform: "Python 3.10+",
+      codeRepository: PYTHON_SDK_SOURCE_URL,
+      url: PYPI_SDK_URL,
+      license: "https://opensource.org/licenses/MIT",
+      isPartOf: { "@id": `${PUBLIC_SITE_URL}/#software` },
+    },
+  ],
+};
 
 const PIPELINE_STEPS = [
   {
@@ -64,8 +121,18 @@ const PIPELINE_STEPS = [
 export default function LandingPage() {
   return (
     <div className="flex flex-col">
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{
+          __html: JSON.stringify(LANDING_JSON_LD).replace(/</g, "\\u003c"),
+        }}
+      />
+
       {/* 1. Hero Section */}
       <HeroSection />
+
+      {/* 1b. Official SDKs & Self-Hosted Strip */}
+      <EcosystemSection />
 
       {/* 2. Architecture Bento Grid */}
       <section

@@ -1,5 +1,12 @@
 import { getAllMarkdownPages, markdownUrl } from "@/lib/markdown";
-import { getSiteUrl } from "@/lib/site-url";
+import {
+  getSiteUrl,
+  NPM_SDK_URL,
+  PYPI_SDK_URL,
+  PYTHON_SDK_SOURCE_URL,
+  SELF_HOSTING_GUIDE_URL,
+  TS_SDK_SOURCE_URL,
+} from "@/lib/site-url";
 
 export function GET() {
   const site = getSiteUrl();
@@ -12,7 +19,7 @@ export function GET() {
 
 Publisher and maintainer: KestrelMQ Engineering (KestrelMQ Core Maintainers), https://github.com/dmereiauron/kestrelmq
 
-> KestrelMQ is an open-source (MIT), self-hosted notification orchestration and guaranteed webhook delivery platform. Events are ingested over a REST API, routed by rules, and delivered to webhooks, email, Telegram and other channels with at-least-once semantics, retries, and a dead-letter queue.
+> KestrelMQ is an open-source (MIT), self-hosted notification orchestration and guaranteed webhook delivery platform. Events are ingested over a REST API, routed by rules, and delivered to webhooks, email, Telegram and other channels with at-least-once semantics, retries, and a dead-letter queue. Official SDKs: TypeScript (\`npm install @kestrelmq/sdk\`) and Python (\`pip install kestrelmq\`). Self-host in 5 minutes with \`./scripts/selfhost-up.sh\`.
 
 ## Pricing
 
@@ -35,20 +42,34 @@ Publisher and maintainer: KestrelMQ Engineering (KestrelMQ Core Maintainers), ht
 - \`GET /v1/deliveries/:id\`: delivery detail with attempts.
 - \`POST /v1/deliveries/:id/replay\`: replay a FAILED delivery with a fresh retry budget.
 - \`POST /v1/deliveries/:id/cancel\`: cancel an uncompleted delivery.
-- TypeScript SDK: \`@kestrelmq/sdk\` on npm.
+- \`PATCH /v1/workspaces/:id\` (\`alertWebhookUrl\`, \`dlqAlertsEnabled\`) and \`POST /v1/workspaces/:id/alerts/test\`: Workspace System Alerts.
 
-## Self-hosted setup
+## Official SDKs
 
-- Clone https://github.com/dmereiauron/kestrelmq, copy \`.env.example\` to \`.env\`.
-- Run \`docker compose --profile prod up -d --build\` (postgres, redis, api, worker).
-- Apply migrations: \`docker compose --profile prod exec api npm run prisma:migrate:deploy\`.
-- Guide: ${site}/docs/getting-started/docker-quickstart
+Both SDKs are MIT licensed, send events (\`POST /v1/events\`) and verify outbound webhook signatures, including the \`v1=<new>,v1=<old>\` header sent during secret rotation. Both read \`KESTRELMQ_API_KEY\` and \`KESTRELMQ_BASE_URL\`.
+
+- TypeScript: \`@kestrelmq/sdk\` 0.2.0 (${NPM_SDK_URL}, source ${TS_SDK_SOURCE_URL}). Install: \`npm install @kestrelmq/sdk\`. Zero dependencies, ESM, Node.js >= 22.12. \`new KestrelClient({ baseUrl, apiKey })\`, \`kestrel.events.send({ event, payload, idempotencyKey })\`, \`events.sendBulk\`, \`deliveries.list/get/replay/cancel\`, \`analytics.summary\`, \`verifyWebhookSignature({ payload, signatureHeader, secret, timestamp })\`. Docs: ${site}/docs/sdk/typescript-sdk
+- Python: \`kestrelmq\` 0.1.0 (${PYPI_SDK_URL}, source ${PYTHON_SDK_SOURCE_URL}). Install: \`pip install kestrelmq\`. Python 3.10+, typed, built on \`httpx\` with a sync \`KestrelMQ\` and an async \`AsyncKestrelMQ\` client: \`KestrelMQ(api_key="kmq_live_...").send_event(event="order.paid", payload={...}, idempotency_key=...)\`. Webhooks: \`verify_webhook_signature(payload, signature_header, secrets, tolerance_seconds=300, *, timestamp=None)\` accepts a list of secrets. Errors: \`KestrelAPIError\`, \`KestrelTimeoutError\`. Docs: ${site}/docs/sdk/python-sdk
+- Side-by-side TypeScript / Python / cURL quickstart: ${site}/docs/getting-started/quickstart
+
+## Self-hosted setup (5 minutes)
+
+- Requires Docker with Compose v2, \`openssl\`, \`curl\`, \`git\`.
+- \`git clone https://github.com/dmereiauron/kestrelmq.git && cd kestrelmq && ./scripts/selfhost-up.sh\`
+- The script generates \`.env.selfhost\` with random secrets and runs \`docker compose -f docker-compose.selfhost.yml --env-file .env.selfhost up -d --build\`: PostgreSQL, Redis, migrations, API (\`http://localhost:8080\`), worker and dashboard (\`http://localhost:3000\`).
+- Guide: ${site}/docs/getting-started/docker-quickstart (HTTPS reverse proxy and variables: ${SELF_HOSTING_GUIDE_URL})
+
+## Workspace System Alerts
+
+- One alert destination per workspace (Settings → Alerts & Notifications in the dashboard): Slack incoming webhook, Discord webhook, Telegram \`sendMessage?chat_id=\` URL, or any URL (raw JSON signed with \`X-KestrelMQ-Signature\`).
+- Alerts: \`dlq.threshold\` when a delivery is dead-lettered (at most one per event name every 5 minutes); quota alerts at 80% and 100% on KestrelMQ Cloud; \`alert.test\`.
+- Docs: ${site}/docs/concepts/system-alerts
 
 ## Key Endpoints & MCP
 
 - API: https://api.kestrelmq.dev
 - MCP: https://api.kestrelmq.dev/mcp (6 tools, 2 resources)
-- SDK: \`@kestrelmq/sdk\` (${"https://www.npmjs.com/package/@kestrelmq/sdk"})
+- SDKs: \`@kestrelmq/sdk\` (${NPM_SDK_URL}), \`kestrelmq\` (${PYPI_SDK_URL})
 - Full text of all docs and posts: ${site}/llms-full.txt
 
 Endpoint \`POST /mcp\` (stateless Streamable HTTP, \`Authorization: Bearer kmq_live_...\`). Tools: \`send_event\`, \`list_deliveries\`, \`inspect_delivery\`, \`replay_delivery\`, \`get_analytics_summary\`, \`toggle_inbound_source\` (6 total, strict Zod schemas). Resources: \`kestrelmq://schemas\`, \`kestrelmq://templates\`.
@@ -74,6 +95,8 @@ ${posts}
 - Append \`.md\` to any docs/blog URL, or send \`Accept: text/markdown\`, to get Markdown.
 
 - Source code: https://github.com/dmereiauron/kestrelmq
+- npm: ${NPM_SDK_URL}
+- PyPI: ${PYPI_SDK_URL}
 - Sitemap: ${site}/sitemap.xml
 `;
 

@@ -14,7 +14,7 @@ export default function sitemap(): MetadataRoute.Sitemap {
   const marketingRoutes: MetadataRoute.Sitemap = [
     {
       url: PUBLIC_SITE_URL,
-      lastModified: DEFAULT_LAST_MODIFIED,
+      lastModified: "2026-12-02",
       changeFrequency: "weekly",
       priority: 1,
     },

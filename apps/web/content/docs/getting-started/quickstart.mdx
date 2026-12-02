@@ -1,0 +1,231 @@
+---
+title: Quickstart
+description: Install the official TypeScript (@kestrelmq/sdk) or Python (kestrelmq) SDK, send your first event, and verify signed outbound webhooks with zero-downtime secret rotation.
+updated: Updated 2026-12-02
+readTime: ~5 min read
+badge: TypeScript · Python · cURL
+---
+
+KestrelMQ has two official SDKs: **`@kestrelmq/sdk`** for TypeScript ([npm](https://www.npmjs.com/package/@kestrelmq/sdk)) and **`kestrelmq`** for Python ([PyPI](https://pypi.org/project/kestrelmq/)). Both wrap the same REST API, so plain `curl` works too. Pick a language once and every tab on this page follows it.
+
+You need a `kmq_live_` API key: create one under **API Keys** in the dashboard, or follow [Self-Hosted Onboarding](/docs/getting-started/onboarding). Don't have a server yet? [Self-host in 5 minutes](/docs/getting-started/docker-quickstart) with `./scripts/selfhost-up.sh`.
+
+## 1. Install the SDK
+
+<Tabs groupId="language" persist items={["TypeScript", "Python", "cURL"]}>
+<Tab value="TypeScript">
+
+```bash title="terminal"
+npm install @kestrelmq/sdk
+```
+
+Zero runtime dependencies, ESM only, Node.js `>=22.12`.
+
+</Tab>
+<Tab value="Python">
+
+```bash title="terminal"
+pip install kestrelmq
+```
+
+Python 3.10+, typed (`py.typed`), one runtime dependency: `httpx`.
+
+</Tab>
+<Tab value="cURL">
+
+No install needed. Every SDK call maps to one HTTPS request with a JSON body.
+
+</Tab>
+</Tabs>
+
+Set the API key and base URL. Self-hosted stacks started with `selfhost-up.sh` listen on `http://localhost:8080`:
+
+```bash title=".env"
+KESTRELMQ_API_KEY=kmq_live_...
+KESTRELMQ_BASE_URL=http://localhost:8080
+```
+
+The Python client reads both variables automatically. The base URL may include or omit `/v1`.
+
+## 2. Send an event
+
+`POST /v1/events` validates the payload, locks the `Idempotency-Key`, fans the event out through your routing rules and returns `202 Accepted`.
+
+<Tabs groupId="language" persist items={["TypeScript", "Python", "cURL"]}>
+<Tab value="TypeScript">
+
+```typescript title="checkout.service.ts"
+import { KestrelClient } from "@kestrelmq/sdk";
+
+const kestrel = new KestrelClient({
+  baseUrl: process.env.KESTRELMQ_BASE_URL!,
+  apiKey: process.env.KESTRELMQ_API_KEY!,
+});
+
+const receipt = await kestrel.events.send({
+  event: "order.paid",
+  payload: { orderId: "ord_9812", amount: 4900 },
+  idempotencyKey: "order-paid-ord_9812",
+});
+
+console.log(receipt.eventId, receipt.deliveryIds);
+```
+
+</Tab>
+<Tab value="Python">
+
+```python title="checkout_service.py"
+from kestrelmq import KestrelMQ
+
+mq = KestrelMQ(api_key="kmq_live_...")  # or rely on KESTRELMQ_API_KEY
+receipt = mq.send_event(
+    event="order.paid",
+    payload={"order_id": "ord_9812", "amount": 4900},
+    idempotency_key="order-paid-ord_9812",
+)
+print(receipt["eventId"], receipt["deliveryIds"])
+```
+
+The async client has the same method:
+
+```python title="checkout_service_async.py"
+import asyncio
+from kestrelmq import AsyncKestrelMQ
+
+
+async def main() -> None:
+    async with AsyncKestrelMQ() as mq:  # reads KESTRELMQ_API_KEY / KESTRELMQ_BASE_URL
+        await mq.send_event("order.paid", {"order_id": "ord_9812", "amount": 4900})
+
+
+asyncio.run(main())
+```
+
+</Tab>
+<Tab value="cURL">
+
+```bash title="terminal"
+curl -X POST "$KESTRELMQ_BASE_URL/v1/events" \
+  -H "Authorization: Bearer $KESTRELMQ_API_KEY" \
+  -H "Content-Type: application/json" \
+  -H "Idempotency-Key: order-paid-ord_9812" \
+  -d '{"event":"order.paid","payload":{"order_id":"ord_9812","amount":4900}}'
+```
+
+</Tab>
+</Tabs>
+
+```json title="202 Accepted"
+{
+  "eventId": "2b6f0c1d-4e5a-4b6e-9c0e-2f6a1f3c9a10",
+  "eventName": "order.paid",
+  "workspaceId": "6f0c1d4e-5a52-4b6e-9c0e-2f6a1f3c9a10",
+  "idempotencyKey": "order-paid-ord_9812",
+  "idempotentReplay": false,
+  "scheduledFor": null,
+  "schemaWarnings": null,
+  "deliveryIds": ["9bafef5c-41d2-4e89-9a0b-3c14d78e02f1"],
+  "deliveries": [
+    {
+      "id": "9bafef5c-41d2-4e89-9a0b-3c14d78e02f1",
+      "routingRuleId": "c1a2b3d4-5e6f-4a1b-8c9d-0e1f2a3b4c5d",
+      "integrationId": "d4c3b2a1-6f5e-4b1a-9d8c-5c4b3a2f1e0d",
+      "status": "PENDING",
+      "scheduledFor": null
+    }
+  ]
+}
+```
+
+Repeating the same `Idempotency-Key` returns the original event with `idempotentReplay: true` and creates no new deliveries. Errors are RFC 9457 Problem Details: `KestrelApiError` in TypeScript, `KestrelAPIError` in Python.
+
+## 3. Verify outbound webhook signatures
+
+Every webhook attempt carries `X-KestrelMQ-Timestamp` and `X-KestrelMQ-Signature: v1=<hex>`, an HMAC-SHA256 of `"{timestamp}.{rawBody}"` keyed with your workspace signing secret. Both SDKs ship a constant-time verifier that rejects timestamps more than 300 seconds off.
+
+<Callout type="info" title="Zero-downtime secret rotation">
+  After `POST /v1/workspaces/:id/rotate-secret`, KestrelMQ signs every attempt with **both** secrets for the grace window and sends `X-KestrelMQ-Signature: v1=<new>,v1=<old>`. Both verifiers accept the request if any `v1=` entry matches, so receivers holding the old secret keep working while you deploy the new one.
+</Callout>
+
+<Tabs groupId="language" persist items={["TypeScript", "Python", "cURL"]}>
+<Tab value="TypeScript">
+
+```typescript title="app/api/webhooks/kestrelmq/route.ts"
+import { verifyWebhookSignature } from "@kestrelmq/sdk";
+
+export const runtime = "nodejs";
+
+export async function POST(request: Request) {
+  const payload = await request.text(); // raw body, before JSON.parse
+
+  const ok = verifyWebhookSignature({
+    payload,
+    signatureHeader: request.headers.get("x-kestrelmq-signature") ?? "",
+    timestamp: request.headers.get("x-kestrelmq-timestamp") ?? undefined,
+    secret: process.env.KESTRELMQ_SIGNING_SECRET!,
+  });
+  if (!ok) return new Response("invalid signature", { status: 401 });
+
+  const event = JSON.parse(payload);
+  // ...deduplicate on X-KestrelMQ-Delivery-Id, then process
+  return new Response(null, { status: 204 });
+}
+```
+
+`verifyWebhookSignature` takes one `secret` and checks it against every `v1=` entry, so the old secret keeps verifying during the grace window.
+
+</Tab>
+<Tab value="Python">
+
+```python title="main.py"
+import os
+
+from fastapi import FastAPI, HTTPException, Request
+from kestrelmq import verify_webhook_signature
+
+app = FastAPI()
+# Comma-separated while you roll out a rotation: "whsec_new...,whsec_old..."
+SECRETS = os.environ["KESTRELMQ_SIGNING_SECRETS"].split(",")
+
+
+@app.post("/webhooks/kestrelmq", status_code=204)
+async def kestrelmq_webhook(request: Request) -> None:
+    body = await request.body()  # raw bytes, before json.loads
+    if not verify_webhook_signature(
+        body,
+        request.headers.get("x-kestrelmq-signature", ""),
+        SECRETS,  # str or list[str]
+        timestamp=request.headers.get("x-kestrelmq-timestamp"),
+    ):
+        raise HTTPException(status_code=401)
+```
+
+`verify_webhook_signature(payload, signature_header, secrets, tolerance_seconds=300, *, timestamp=None)` returns `True` if any secret matches any `v1=` entry. It never raises on malformed input.
+
+</Tab>
+<Tab value="cURL">
+
+Reproduce a signature with `openssl` to test a receiver:
+
+```bash title="terminal"
+TS=$(date +%s)
+BODY='{"event":"order.paid","payload":{"order_id":"ord_9812"}}'
+SIG=$(printf '%s.%s' "$TS" "$BODY" | openssl dgst -sha256 -hmac "$KESTRELMQ_SIGNING_SECRET" -hex | awk '{print $NF}')
+
+curl -X POST http://localhost:4000/webhooks/kestrelmq \
+  -H "Content-Type: application/json" \
+  -H "X-KestrelMQ-Timestamp: $TS" \
+  -H "X-KestrelMQ-Signature: v1=$SIG" \
+  --data-raw "$BODY"
+```
+
+</Tab>
+</Tabs>
+
+Always verify the raw body: parsing and re-serializing JSON changes the bytes and breaks the signature. KestrelMQ is at-least-once, so deduplicate on `X-KestrelMQ-Delivery-Id`.
+
+## Next steps
+
+- [TypeScript SDK reference](/docs/sdk/typescript-sdk) and [Python SDK reference](/docs/sdk/python-sdk)
+- [Routing rules](/docs/concepts/routing-rules) to fan one event out to webhooks, email and Telegram
+- [System alerts](/docs/concepts/system-alerts) to get dead-letter alerts in Slack, Discord or Telegram

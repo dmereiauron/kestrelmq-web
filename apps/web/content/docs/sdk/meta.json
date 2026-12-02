@@ -1,5 +1,9 @@
 {
-  "title": "SDK",
-  "defaultOpen": false,
-  "pages": ["typescript-sdk"]
+  "title": "SDKs",
+  "defaultOpen": true,
+  "pages": [
+    "index",
+    "typescript-sdk",
+    "python-sdk"
+  ]
 }

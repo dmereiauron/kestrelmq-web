@@ -2,7 +2,7 @@
 title: Debug Failed Webhooks From Claude Code With KestrelMQ's MCP Server
 description: Connect Claude Code or Cursor to KestrelMQ's built-in MCP server with one command, then send test events, inspect failed deliveries and replay them without leaving your editor. Includes real tool responses.
 date: "2026-11-29"
-updated: "2026-12-01"
+updated: "2026-12-02"
 author: KestrelMQ Engineering
 tags: [mcp, claude-code, tutorial, agents]
 faq:
@@ -29,10 +29,10 @@ claude mcp add --transport http kestrelmq https://api.kestrelmq.dev/mcp \
   --header "Authorization: Bearer $KESTRELMQ_API_KEY"
 ```
 
-Self-hosted (Docker quickstart):
+Self-hosted ([`./scripts/selfhost-up.sh`](/docs/getting-started/docker-quickstart), API on port `8080`):
 
 ```bash title="terminal"
-claude mcp add --transport http kestrelmq http://localhost:3000/mcp \
+claude mcp add --transport http kestrelmq http://localhost:8080/mcp \
   --header "Authorization: Bearer $KESTRELMQ_API_KEY"
 ```
 
@@ -67,7 +67,7 @@ Cursor uses a different interpolation syntax. Put this in `.cursor/mcp.json`:
 }
 ```
 
-Sanity-check with a JSON-RPC `tools/list` call (swap in `http://localhost:3000` when self-hosting), then run `/mcp` in Claude Code; `kestrelmq` should show as connected:
+Sanity-check with a JSON-RPC `tools/list` call (swap in `http://localhost:8080` when self-hosting with `docker-compose.selfhost.yml`), then run `/mcp` in Claude Code; `kestrelmq` should show as connected:
 
 ```bash title="terminal"
 curl -s -X POST https://api.kestrelmq.dev/mcp \
@@ -170,7 +170,7 @@ A fatal `422` (any `4xx` except `429` is not retried) plus your handler's code i
 
 ## Next step
 
-Create a workspace API key, run the one-line `claude mcp add`, and paste the debugging prompt above. The full reference is in the [MCP server docs](/docs/mcp/mcp-server); to see what happens after `send_event`, read [how at-least-once delivery works](/blog/at-least-once-webhook-delivery-postgres-bullmq). No instance yet? Follow the [Docker quickstart](/docs/getting-started/docker-quickstart).
+Create a workspace API key, run the one-line `claude mcp add`, and paste the debugging prompt above. The full reference is in the [MCP server docs](/docs/mcp/mcp-server); to see what happens after `send_event`, read [how at-least-once delivery works](/blog/at-least-once-webhook-delivery-postgres-bullmq). No instance yet? [Self-host in 5 minutes](/docs/getting-started/docker-quickstart) with `./scripts/selfhost-up.sh`. Your application code keeps sending events through [`@kestrelmq/sdk`](/docs/sdk/typescript-sdk) or the [`kestrelmq` Python SDK](/docs/sdk/python-sdk); MCP is the operator's view of the same workspace.
 
 ## FAQ
 
