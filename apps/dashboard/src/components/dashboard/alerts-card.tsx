@@ -26,7 +26,7 @@ export function AlertsCard({ canManage }: { canManage: boolean }) {
         </p>
       </div>
 
-      {/* Cloud MEMBERs surface as ADMIN here, so the API's 403 decides for them. */}
+      {/* Cloud MEMBERs map to VIEWER (`!canManage`), with the API's 403 as defense in depth. */}
       {!canManage || query.problemError?.problem.status === 403 ? (
         <p className="p-5 font-sans text-xs text-text-muted">
           Only workspace owners and admins can view or change alert settings.

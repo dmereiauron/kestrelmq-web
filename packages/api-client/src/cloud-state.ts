@@ -52,6 +52,7 @@ export function getCloudWorkspaceId(coreWorkspaceId: string): string | null {
 
 interface CachedCoreToken {
   token: string;
+  role?: "OWNER" | "ADMIN" | "MEMBER";
   /** Epoch ms after which the token must be re-exchanged. */
   refreshAt: number;
 }
@@ -83,10 +84,27 @@ export function getCachedCoreToken(coreWorkspaceId: string): string | null {
   return entry.token;
 }
 
-export function cacheCoreToken(coreWorkspaceId: string, token: string): void {
+export function getCachedCoreRole(
+  coreWorkspaceId: string
+): "OWNER" | "ADMIN" | "MEMBER" | null {
+  const entry = coreTokens.get(coreWorkspaceId);
+  if (!entry) return null;
+  if (Date.now() >= entry.refreshAt) {
+    coreTokens.delete(coreWorkspaceId);
+    return null;
+  }
+  return entry.role ?? null;
+}
+
+export function cacheCoreToken(
+  coreWorkspaceId: string,
+  token: string,
+  role?: "OWNER" | "ADMIN" | "MEMBER"
+): void {
   const exp = decodeJwtExpMs(token);
   coreTokens.set(coreWorkspaceId, {
     token,
+    ...(role !== undefined ? { role } : {}),
     refreshAt: exp ? exp - EXPIRY_SKEW_MS : Date.now() + FALLBACK_TTL_MS,
   });
 }

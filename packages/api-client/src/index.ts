@@ -28,6 +28,7 @@ import {
 import {
   cacheCoreToken,
   clearCloudSessionState,
+  getCachedCoreRole,
   getCachedCoreToken,
   getCloudToken,
   getCloudWorkspaceId,
@@ -246,6 +247,7 @@ export type CreateIntegrationInput =
       provider: "CUSTOM_WEBHOOK";
       credentials: CustomWebhookCredentials;
       isActive?: boolean;
+      maxConcurrency?: number;
     }
   | {
       name: string;
@@ -253,6 +255,7 @@ export type CreateIntegrationInput =
       provider: "MAILGUN";
       credentials: MailgunCredentials;
       isActive?: boolean;
+      maxConcurrency?: number;
     }
   | {
       name: string;
@@ -260,6 +263,7 @@ export type CreateIntegrationInput =
       provider: "TELEGRAM_BOT";
       credentials: TelegramBotCredentials;
       isActive?: boolean;
+      maxConcurrency?: number;
     };
 
 export interface IntegrationItem {
@@ -269,6 +273,7 @@ export interface IntegrationItem {
   channel: IntegrationChannel;
   provider: IntegrationProvider;
   isActive: boolean;
+  maxConcurrency?: number | null;
   /** Why the circuit breaker paused this integration (when `isActive` is false) */
   pausedReason?: string | null;
   /** Redacted preview metadata shown in UI */
@@ -700,9 +705,10 @@ function resolveCoreWorkspaceId(options: RestRequestOptions): string | null {
   return match?.[1] ? decodeURIComponent(match[1]) : null;
 }
 
-interface CoreSessionExchange {
+export interface CoreSessionExchange {
   coreAccessToken: string;
   coreWorkspaceId: string;
+  role?: CloudMemberRole;
   coreApiUrl?: string;
 }
 
@@ -735,7 +741,7 @@ export async function getCoreAccessToken(
       method: "POST",
       path: `/workspaces/${encodeURIComponent(cloudWorkspaceId)}/core-session`,
     });
-    cacheCoreToken(coreWorkspaceId, session.coreAccessToken);
+    cacheCoreToken(coreWorkspaceId, session.coreAccessToken, session.role);
     return session.coreAccessToken;
   });
 }
@@ -994,6 +1000,14 @@ function cloudQuotaState(ws: CloudWorkspaceDto): QuotaState {
   return included > 0 && used / included >= 0.8 ? "WARNING" : "OK";
 }
 
+export function mapCloudRoleToWorkspaceRole(
+  role: CloudMemberRole | null | undefined
+): WorkspaceRole {
+  if (role === "OWNER") return "OWNER";
+  if (role === "ADMIN") return "ADMIN";
+  return "VIEWER";
+}
+
 /** Maps a Cloud workspace onto the dashboard model (`id` = Core workspace id). */
 export function mapCloudWorkspace(ws: CloudWorkspaceDto): WorkspaceSummary {
   const plan = resolveWorkspacePlan(ws.plan);
@@ -1004,8 +1018,7 @@ export function mapCloudWorkspace(ws: CloudWorkspaceDto): WorkspaceSummary {
     name: ws.name,
     slug: slugifyWorkspaceName(ws.name) || ws.coreWorkspaceId,
     plan,
-    // Cloud `MEMBER`s operate webhooks with an OWNER-scoped Core token, so surface them as ADMIN.
-    role: ws.role === "OWNER" ? "OWNER" : "ADMIN",
+    role: mapCloudRoleToWorkspaceRole(ws.role),
     billingMode: "cloud",
     canSelfManagePlan: false,
     monthlyDeliveries: ws.includedMonthlyDeliveries,
@@ -4113,9 +4126,19 @@ export async function getWorkspaceDetails(
     path: `/workspaces/${encodeURIComponent(workspaceId)}`,
     workspaceId,
   });
-  // Cloud mode: plan and quota are owned by the control plane, not by Core.
+  const exchangedCloudRole = isCloudMode ? getCachedCoreRole(workspaceId) : null;
+  // Cloud mode: plan, quota, and RBAC role are owned by the control plane, not by Core.
   return withDefaults(
-    isCloudMode && fallback ? { ...remote, ...fallback, id: workspaceId } : remote
+    isCloudMode && fallback
+      ? {
+          ...remote,
+          ...fallback,
+          ...(exchangedCloudRole !== null
+            ? { role: mapCloudRoleToWorkspaceRole(exchangedCloudRole) }
+            : {}),
+          id: workspaceId,
+        }
+      : remote
   );
 }
 
