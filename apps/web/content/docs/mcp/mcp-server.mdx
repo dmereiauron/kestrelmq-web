@@ -1,7 +1,7 @@
 ---
 title: MCP Server
-description: Connect Claude Code, Cursor, and autonomous ops agents to KestrelMQ over stateless Streamable HTTP (/mcp) with 6 strict Zod-validated tools and 2 workspace resources.
-updated: Updated 2026-11-28
+description: Connect Claude Code, Cursor, and autonomous ops agents to KestrelMQ over stateless Streamable HTTP (/mcp) with 6 strict Zod-validated tools and 4 workspace resources.
+updated: Updated 2026-12-03
 readTime: ~5 min read
 badge: MCP · Streamable HTTP
 accent: cyan
@@ -99,14 +99,16 @@ All 6 tools validate inputs with **`z.strictObject`** — unknown properties are
 }
 ```
 
-## Available Resources (2)
+## Available Resources (4)
 
-AI agents should read `kestrelmq://schemas` and `kestrelmq://templates` before calling `send_event` so payload properties and template placeholders match workspace contracts:
+AI agents should read `kestrelmq://schemas` and `kestrelmq://templates` before calling `send_event` so payload properties and template placeholders match workspace contracts. `kestrelmq://routing-rules` and `kestrelmq://integrations` show the delivery topology. All resources are read-only:
 
 | Resource URI | Return Type | Fields |
 | --- | --- | --- |
 | `kestrelmq://schemas` | `McpEventSchemaEntry[]` | `eventName`, `validationMode` (`"DISABLED" \| "WARN" \| "STRICT"`), `variables` (sorted dot-paths), `jsonSchema`. |
 | `kestrelmq://templates` | `McpTemplateEntry[]` | `id` (UUID), `name`, `subjectTemplate`, `variables` (Handlebars placeholders), `routes` (`{ ruleId, eventName, integrationId, channel, isActive }[]`). |
+| `kestrelmq://routing-rules` | `McpRoutingRuleEntry[]` | `id`, `eventName`, `isActive`, `integrationId`, `integrationName`, `channel`, `templateId`, `targetOverride` (URL targets are reduced to their origin). |
+| `kestrelmq://integrations` | `McpIntegrationEntry[]` | `id`, `name`, `channel`, `provider`, `isActive`, `maxConcurrency`, `pausedReason`. Credentials, URLs and signing keys are never included. |
 
 <CodeGrid>
 
@@ -156,3 +158,15 @@ AI agents should read `kestrelmq://schemas` and `kestrelmq://templates` before c
 ```
 
 </CodeGrid>
+
+## Audit Attribution (`triggeredBy`)
+
+Events and deliveries record where they came from, and `GET /v1/deliveries` returns it as `triggeredBy`:
+
+| Value | Meaning |
+| --- | --- |
+| `api` | REST call with an API key (the default). |
+| `dashboard` | Dashboard action: a user session, or a request that declares `X-KestrelMQ-Client: dashboard`. |
+| `mcp` | MCP tool call: `send_event` or `replay_delivery`. |
+
+A replay overwrites the delivery's `triggeredBy` with the source of the replay. The field is informational and never used for authorization.

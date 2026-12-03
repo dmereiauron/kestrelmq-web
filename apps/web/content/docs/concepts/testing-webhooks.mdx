@@ -1,0 +1,68 @@
+---
+title: Testing Webhooks
+description: Test webhook delivery, retries, timeouts and the dead-letter queue with the built-in Echo Sandbox (/v1/sandbox/sink/:workspaceId), without third-party request bins or tunnels.
+updated: Updated 2026-12-03
+readTime: ~4 min read
+badge: Echo Sandbox
+---
+
+The **Echo Sandbox** is a webhook receiver built into the KestrelMQ API. It records what your workspace sends, answers with the status you choose and checks the HMAC signature. No external request bin or tunnel is needed.
+
+```text
+{API_ORIGIN}/v1/sandbox/sink/:workspaceId
+```
+
+## Response modes
+
+| Mode | Sink behaviour | What the delivery does |
+| --- | --- | --- |
+| `200` *(default)* | `200 OK` | `DELIVERED` |
+| `500` | `500 Internal Server Error` | `RETRYING`, then `FAILED` and dead-lettered |
+| `429` | `429` with `Retry-After: 5` | `RETRYING` on the KestrelMQ backoff schedule, then `FAILED` |
+| `timeout` | Waits 12s before answering | The worker gives up at 10s, then retries |
+
+Choose a mode per URL with `?simulate=500` or `/v1/sandbox/sink/:workspaceId/500`. Without either, the sink uses the mode saved for the workspace in the dashboard (`PATCH .../config` with `{"mode":"500"}`, `OWNER` or `ADMIN`), which expires after 24 hours.
+
+## Create the integration
+
+In the dashboard, open **Routing Rules** and click **Create Sandbox Endpoint** in the Echo Sandbox panel, then route an event to that integration. With the API:
+
+```json title="POST /v1/integrations"
+{
+  "name": "Echo Sandbox (500)",
+  "channel": "WEBHOOK",
+  "provider": "CUSTOM_WEBHOOK",
+  "credentials": { "url": "http://localhost:3000/v1/sandbox/sink/<workspaceId>?simulate=500" }
+}
+```
+
+Add a [routing rule](/docs/concepts/routing-rules) for the integration and send an event.
+
+<Callout type="warn" title="Self-hosted: set PUBLIC_API_URL">
+  The SSRF guard lets a workspace reach its own sink only on the origin in `PUBLIC_API_URL`. The **worker** process must be able to connect to that origin. Inside Docker, `localhost` is the worker's own container, not the API.
+</Callout>
+
+## Inspect requests and signatures
+
+The sink's response, and `GET /v1/sandbox/sink/:workspaceId/requests` (Access JWT), include:
+
+- `signatureValid`: `true` or `false` from checking `X-KestrelMQ-Signature` against the workspace signing secret (and the previous secret during rotation); `null` when the request has no signature headers.
+- `headers` and `body` as received. `Authorization`, cookies and other credential headers are redacted, and bodies are cut at 16,384 characters.
+
+The last 20 requests are kept for 24 hours. For deliveries, the response is also stored on the attempt, visible in the Delivery Inspector.
+
+## Retry and DLQ timing
+
+A delivery gets 5 attempts. The delays between them are 10s, 1m, 5m and 30m (±10% jitter), so with default settings a `500` reaches the dead-letter queue after about 36 minutes. The first failure and the `RETRYING` status show up right away.
+
+On a local or test stack, shrink the schedule on the worker:
+
+```bash title=".env.selfhost"
+BACKOFF_SCALE_FACTOR=0.01
+```
+
+The delays become about 0.1s, 0.6s, 3s and 18s. Restart the worker, and remove the variable before production.
+
+## Limits
+
+The sink URL needs no API key, so treat it as publicly writable and do not send real customer data to it. It accepts 300 requests per minute per workspace.

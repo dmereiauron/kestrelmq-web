@@ -1,7 +1,7 @@
 ---
 title: Security, RBAC & Rate Limits
 description: RFC 9700 refresh token rotation with reuse detection, API Key vs. JWT workspace guards, OWNER/ADMIN/VIEWER RBAC, sliding-window rate limits, PII masking, and audit retention.
-updated: Updated 2026-11-28
+updated: Updated 2026-12-03
 readTime: ~5 min read
 badge: Security & Governance
 ---
@@ -64,6 +64,12 @@ X-RateLimit-Reset: 1764363660
 ```
 
 When the quota is exhausted, KestrelMQ responds with `429 Too Many Requests` (`application/problem+json`, `type: "https://errors.kestrelmq.dev/too-many-requests"`) and a `Retry-After` header (in seconds).
+
+## Webhook Signatures: Verification Snippets
+
+Outbound webhooks are signed with HMAC-SHA256 ([signature format](/docs#outbound-hmac-sha256-signatures-v1)). In the dashboard, open a delivery in the **Delivery Inspector** and select **Verify Signature** to generate a snippet for **Node.js**, **Python** or **Go**, filled with that attempt's signature, timestamp and body.
+
+Set `KESTRELMQ_WEBHOOK_SECRET` to the workspace signing secret and run it: it prints whether the signature matches. If sensitive fields in the body were masked, the snippet prints false, so use the body your receiver got. The snippet does not check the timestamp's age; your receiver should reject timestamps older than 300 seconds.
 
 ## Secret & PII Redaction and Audit Retention
 

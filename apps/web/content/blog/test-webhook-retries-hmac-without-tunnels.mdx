@@ -1,0 +1,63 @@
+---
+title: Test Webhook Retries and HMAC Signatures Without Tunnels
+description: Use KestrelMQ's built-in Echo Sandbox to force 500, 429 and timeout responses, watch retries and the dead-letter queue, and check HMAC-SHA256 signatures without a request bin or tunnel.
+date: "2026-12-03"
+author: KestrelMQ Engineering
+tags: [webhooks, testing, hmac, tutorial]
+faq:
+  - question: Can I test webhook retries without ngrok or a request bin?
+    answer: Yes. KestrelMQ has a built-in Echo Sandbox at /v1/sandbox/sink/:workspaceId that answers 200, 500, 429 or times out, so retries and the dead-letter queue can be exercised inside your own stack.
+  - question: How long does it take for a failing delivery to reach the dead-letter queue?
+    answer: About 36 minutes with the default 5 attempts and backoff delays of 10s, 1m, 5m and 30m. On a test stack, BACKOFF_SCALE_FACTOR=0.01 on the worker reduces that to under a minute.
+  - question: How do I check that a webhook signature is valid?
+    answer: The Echo Sandbox returns signatureValid for each signed request, and the Delivery Inspector generates HMAC-SHA256 verification snippets for Node.js, Python and Go.
+---
+
+Testing a webhook sender usually means a public request bin or a tunnel to your laptop. Both put your payloads in front of a third party, and neither makes it easy to fail on demand. KestrelMQ ships its own receiver: the **Echo Sandbox**.
+
+## Pick how the receiver fails
+
+Use your workspace id and add `?simulate=`:
+
+```text
+/v1/sandbox/sink/<workspaceId>?simulate=200      delivered
+/v1/sandbox/sink/<workspaceId>?simulate=500      retried, then dead-lettered
+/v1/sandbox/sink/<workspaceId>?simulate=429      retried (Retry-After: 5 in the response)
+/v1/sandbox/sink/<workspaceId>?simulate=timeout  answers after 12s, worker gives up at 10s
+```
+
+Set that URL on a webhook integration, add a routing rule and send an event. [Testing Webhooks](/docs/concepts/testing-webhooks) has the setup, including the `PUBLIC_API_URL` requirement for self-hosted stacks.
+
+## Watch the retries
+
+The first attempt fails within seconds and the delivery turns `RETRYING`. By default the next attempts wait 10s, 1m, 5m and 30m, so the dead-letter queue takes about 36 minutes. To see the whole path quickly on a test stack, set this on the worker and restart it:
+
+```bash title=".env.selfhost"
+BACKOFF_SCALE_FACTOR=0.01
+```
+
+After the fifth attempt the delivery is `FAILED`. Switch the integration to `?simulate=200` and replay it from the dashboard, with `POST /v1/deliveries/:id/replay`, or with the MCP `replay_delivery` tool.
+
+## Check the signature
+
+You can also call the sink yourself. This signs a body the way KestrelMQ does:
+
+```bash title="terminal"
+TS=$(date +%s)
+BODY='{"event":"order.paid"}'
+SIG=$(printf '%s.%s' "$TS" "$BODY" | openssl dgst -sha256 -hmac "$KESTRELMQ_SIGNING_SECRET" -hex | awk '{print $NF}')
+
+curl -X POST "$KESTRELMQ_BASE_URL/v1/sandbox/sink/$WORKSPACE_ID" \
+  -H "Content-Type: application/json" \
+  -H "X-KestrelMQ-Timestamp: $TS" \
+  -H "X-KestrelMQ-Signature: v1=$SIG" \
+  --data-raw "$BODY"
+```
+
+The response includes `"signatureValid": true`. Change one byte of the body after signing and it becomes `false`.
+
+To verify in your own receiver, open the delivery in the **Delivery Inspector**, choose **Verify Signature** and copy the Node.js, Python or Go snippet. Add a 300 second timestamp check, as described in [secret rotation and verification](/blog/hmac-webhook-signatures-secret-rotation).
+
+## Keep test data fake
+
+The sink URL needs no API key. Anyone who knows it can post to it, so don't send customer data there.

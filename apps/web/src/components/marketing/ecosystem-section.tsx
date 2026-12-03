@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { ArrowUpRight, BellRing, Package, Server } from "lucide-react";
+import { ArrowUpRight, BellRing, FlaskConical, Package, Server } from "lucide-react";
 
 import {
   NPM_SDK_URL,
@@ -160,6 +160,29 @@ export function EcosystemSection() {
             </div>
           </article>
         </div>
+
+        <article className="flex flex-col gap-3 rounded-[10px] border border-border bg-bg-card p-5">
+          <div className="flex items-center gap-2">
+            <FlaskConical className="size-4 text-accent-primary" />
+            <h3 className="font-sans text-[14px] font-semibold text-text-primary">
+              Built-in Echo Sandbox
+            </h3>
+          </div>
+          <p className="font-sans text-[13px] leading-[1.6] text-text-secondary">
+            Test delivery, retries and the dead-letter queue without third-party
+            services. Make the sink answer 200, 500, 429 or time out, and check
+            HMAC signatures. AI agents can read the routing topology through MCP
+            Topology Resources.
+          </p>
+          <div className="flex flex-wrap items-center gap-4">
+            <Link href="/docs/concepts/testing-webhooks" className={linkClass}>
+              Testing webhooks
+            </Link>
+            <Link href="/docs/mcp/mcp-server" className={linkClass}>
+              MCP resources
+            </Link>
+          </div>
+        </article>
       </div>
     </section>
   );

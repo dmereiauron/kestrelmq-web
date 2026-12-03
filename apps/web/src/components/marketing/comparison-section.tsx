@@ -48,7 +48,7 @@ const ROWS: { feature: string; diy: Cell; saas: Cell; kmq: Cell }[] = [
     feature: "Native MCP for AI agents",
     diy: { text: "None" },
     saas: { text: "Rarely" },
-    kmq: { text: "6 tools and 2 resources at /mcp", good: true },
+    kmq: { text: "6 tools and 4 resources at /mcp", good: true },
   },
   {
     feature: "Leaving later",
