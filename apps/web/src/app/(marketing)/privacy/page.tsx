@@ -218,8 +218,8 @@ export default function PrivacyPage() {
             provide delivery observability, dead-letter recovery, and MCP agent
             inspection tools within your workspace; (c) enforce rate limits,
             prevent SSRF/abuse, and protect platform integrity; and (d) send
-            essential account, security, or billing notifications. We never sell
-            customer data or train machine-learning models on your event
+            transactional account, security, or billing notifications. We never
+            sell customer data or train machine-learning models on your event
             payloads.
           </p>
         </section>
@@ -403,8 +403,8 @@ export default function PrivacyPage() {
                 Privacy &amp; DPA inquiries
               </h3>
               <p className="font-sans text-[13px] text-text-secondary">
-                Reach our team at privacy@kestrelmq.dev for data export, deletion,
-                or Data Processing Addendum requests.
+                Email privacy@kestrelmq.dev for data export, deletion, or Data
+                Processing Addendum requests.
               </p>
             </div>
           </div>

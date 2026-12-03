@@ -164,7 +164,7 @@ const PIPELINE_STEPS = [
     step: "1",
     title: "Ingest (<10ms)",
     icon: Zap,
-    body: "API key auth, Ajv JSON Schema check, Idempotency-Key lock, and transactional PostgreSQL insert — responds 202 Accepted without blocking.",
+    body: "Checks the SHA-256 API key, runs Ajv validation, locks Idempotency-Key for 24h, commits the event and PENDING rows in one PostgreSQL transaction, and returns 202 Accepted.",
     tags: [
       { label: "202 Accepted", dot: "bg-dot-ok" },
       { label: "Idempotency-Key" },
@@ -174,21 +174,21 @@ const PIPELINE_STEPS = [
     step: "2",
     title: "Route & Render",
     icon: GitBranch,
-    body: "Wildcard and JsonLogic rules fan out to matched integrations; Handlebars templates render channel bodies or pass BYOT payload.html.",
+    body: "Dot-prefix wildcards (order.*) and JsonLogic predicates fan one event out across matched integrations. Workers render sandboxed Handlebars templates or pass pre-rendered payload fields.",
     tags: [{ label: "order.*" }, { label: "JsonLogic · Handlebars" }],
   },
   {
     step: "3",
     title: "Sign & Deliver",
     icon: Send,
-    body: "Isolated BullMQ worker decrypts AES-256-GCM credentials in memory, computes HMAC-SHA256 signature, and dispatches with a strict 10s timeout.",
+    body: "A BullMQ worker decrypts AES-256-GCM credentials in memory, signs \"{timestamp}.{rawBody}\" with HMAC-SHA256 (v1=), pins the resolved IP against DNS rebinding, and dispatches with a 10s timeout.",
     tags: [{ label: "X-KestrelMQ-Signature" }, { label: "10s timeout" }],
   },
   {
     step: "4",
     title: "Audit & DLQ",
     icon: History,
-    body: "Every attempt logs masked payloads, triggeredBy (api · dashboard · mcp), and Node.js/Python/Go signature snippets before transient 429/5xx land in deliveries-dlq.",
+    body: "Transient 429/5xx failures back off across 10s → 1m → 5m → 30m → 2h (±10% jitter) before landing in deliveries-dlq. Every attempt logs masked payloads, triggeredBy attribution, and verifier snippets.",
     tags: [
       { label: "Verify Signature" },
       { label: "DLQ Replay", dot: "bg-dot-err" },
@@ -223,12 +223,12 @@ export default function LandingPage() {
               CORE ARCHITECTURE
             </span>
             <h2 className="font-sans text-[25px] leading-[1.2] font-bold tracking-[-0.025em] text-text-primary sm:text-[32px] lg:text-[36px]">
-              Built like infrastructure, not a connector you can&apos;t swap.
+              How the gateway, outbox, and workers split the work.
             </h2>
             <p className="font-sans text-[14px] leading-[1.65] text-text-secondary sm:text-[15.5px]">
-              Four operational guarantees that carry every event from your
-              backend to any destination — and every third-party webhook safely
-              back in, whichever provider signed it.
+              Ingestion never waits on an external HTTP call. PostgreSQL holds
+              the state, Redis and BullMQ drive retries, and outbound sockets
+              validate every resolved IP before connecting.
             </p>
           </div>
 
@@ -246,18 +246,22 @@ export default function LandingPage() {
                   </h3>
                 </div>
                 <p className="font-sans text-[13.5px] leading-[1.65] text-text-secondary sm:text-[14px]">
-                  Strict API vs. worker separation: the stateless HTTP gateway
-                  validates, persists, and enqueues in under 10ms (applying{" "}
+                  The HTTP gateway writes to PostgreSQL, pushes to BullMQ, and
+                  returns in under 10ms without opening an outbound socket. If
+                  waiting jobs cross{" "}
+                  <code className="font-mono text-xs text-text-primary">
+                    MAX_QUEUE_WAITING_JOBS
+                  </code>
+                  , ingestion sheds load with{" "}
                   <code className="font-mono text-xs text-text-primary">
                     503 + Retry-After
                   </code>{" "}
-                  queue backpressure under extreme load) without ever making an
-                  outbound network call. Isolated BullMQ workers honor
-                  per-integration{" "}
+                  instead of exhausting Redis memory. Separate worker processes
+                  enforce per-integration{" "}
                   <code className="font-mono text-xs text-text-primary">
                     maxConcurrency
                   </code>{" "}
-                  caps (<code className="font-mono text-xs text-text-primary">1..50</code>), retry transient 429/5xx with jittered backoff, and route
+                  caps (<code className="font-mono text-xs text-text-primary">1..50</code>), retry transient 429/5xx with ±10% jitter, and move
                   exhausted jobs to{" "}
                   <code className="font-mono text-xs text-text-primary">
                     deliveries-dlq
@@ -345,20 +349,21 @@ export default function LandingPage() {
                   </h3>
                 </div>
                 <p className="font-sans text-[13.5px] leading-[1.65] text-text-secondary sm:text-[14px]">
-                  Versioned JSON Schema contracts compiled with Ajv and cached
-                  in Redis. Reject malformed payloads before queue ingress in{" "}
-                  <code className="font-mono text-xs text-text-primary">
-                    STRICT
-                  </code>{" "}
-                  mode with RFC 9457{" "}
-                  <code className="font-mono text-xs text-text-primary">
-                    application/problem+json
-                  </code>
-                  , or log drift safely in{" "}
+                  Attach Draft-07 JSON Schemas to event names and compile them
+                  once with Ajv. Turn on{" "}
                   <code className="font-mono text-xs text-text-primary">
                     WARN
                   </code>{" "}
-                  mode during migrations.
+                  during migrations to record payload drift without dropping
+                  traffic, then flip to{" "}
+                  <code className="font-mono text-xs text-text-primary">
+                    STRICT
+                  </code>{" "}
+                  to reject malformed payloads at ingress with RFC 9457{" "}
+                  <code className="font-mono text-xs text-text-primary">
+                    application/problem+json
+                  </code>
+                  .
                 </p>
               </div>
 
@@ -388,13 +393,21 @@ export default function LandingPage() {
                   </h3>
                 </div>
                 <p className="font-sans text-[13.5px] leading-[1.65] text-text-secondary sm:text-[14px]">
-                  Verify upstream webhook signatures over raw request bytes —
-                  Stripe, Shopify, GitHub, or custom HMAC — then pause forward
-                  delivery during deploys and drain buffered events smoothly at{" "}
+                  Check Stripe, Shopify, GitHub, or custom HMAC signatures over
+                  raw request bytes before JSON parsing. Pause an inbound source
+                  during database deploys — KestrelMQ keeps returning{" "}
+                  <code className="font-mono text-xs text-text-primary">
+                    200 OK
+                  </code>{" "}
+                  upstream, holds deliveries as{" "}
+                  <code className="font-mono text-xs text-text-primary">
+                    PAUSED
+                  </code>
+                  , and drains them at{" "}
                   <code className="font-mono text-xs text-text-primary">
                     max_rate_per_sec
-                  </code>
-                  .
+                  </code>{" "}
+                  on resume.
                 </p>
               </div>
 
@@ -418,12 +431,13 @@ export default function LandingPage() {
                   </h3>
                 </div>
                 <p className="font-sans text-[13.5px] leading-[1.65] text-text-secondary sm:text-[14px]">
-                  Adapter tokens, SMTP credentials, and signing secrets are
-                  sealed at rest with{" "}
+                  Provider tokens, Mailgun keys, and signing secrets are
+                  encrypted before hitting PostgreSQL using{" "}
                   <code className="font-mono text-xs text-text-primary">
                     AES-256-GCM
-                  </code>
-                  . Workspace API keys store only{" "}
+                  </code>{" "}
+                  with a random 12-byte IV and 16-byte auth tag per record.
+                  Workspace API keys store only{" "}
                   <code className="font-mono text-xs text-text-primary">
                     SHA-256
                   </code>{" "}
@@ -431,8 +445,8 @@ export default function LandingPage() {
                   <code className="font-mono text-xs text-text-primary">
                     Argon2id
                   </code>
-                  , and recursive redaction masks sensitive fields before any
-                  audit row touches disk.
+                  , and sensitive keys are scrubbed before attempt logs touch
+                  disk.
                 </p>
               </div>
 
@@ -477,11 +491,12 @@ export default function LandingPage() {
               PIPELINE WALKTHROUGH
             </span>
             <h2 className="font-sans text-[25px] leading-[1.2] font-bold tracking-[-0.025em] text-text-primary sm:text-[32px] lg:text-[36px]">
-              From one POST to a signed, audited delivery.
+              What happens after POST /v1/events.
             </h2>
             <p className="font-sans text-[14px] leading-[1.65] text-text-secondary sm:text-[15.5px]">
-              Every event walks the same four stages. Each stage is observable,
-              replayable, and isolated from the one before it.
+              One transactional write on the way in, asynchronous fan-out on the
+              way out, and an outbox sweeper every 60 seconds that re-enqueues
+              any PENDING row older than 30 seconds if Redis loses state.
             </p>
           </div>
 
@@ -569,15 +584,20 @@ export default function LandingPage() {
           <div className="flex flex-col justify-between gap-4 lg:flex-row lg:items-end">
             <div className="flex max-w-[760px] flex-col gap-3.5">
               <span className="font-mono text-[11px] tracking-[0.08em] text-accent-primary uppercase sm:text-[11.5px]">
-                EXTENSIBLE CONNECTOR ECOSYSTEM
+                OUTBOUND &amp; INBOUND DRIVERS
               </span>
               <h2 className="font-sans text-[25px] leading-[1.2] font-bold tracking-[-0.025em] text-text-primary sm:text-[32px] lg:text-[36px]">
-                Connector-agnostic by design.
+                Webhooks, email, Telegram, and inbound gateways in one worker
+                pool.
               </h2>
               <p className="font-sans text-[14px] leading-[1.65] text-text-secondary sm:text-[15.5px]">
-                Channels are drivers behind one interface. Ship with built-in
-                outbound and inbound providers, swap credentials without
-                touching product code, or register your own adapter.
+                Every delivery channel implements the same{" "}
+                <code className="font-mono text-[13px] text-text-primary">
+                  NotificationProvider
+                </code>{" "}
+                interface, so Mailgun emails and Telegram alerts share the same
+                retry curve, concurrency caps, and dead-letter replay as HTTP
+                webhooks.
               </p>
             </div>
 
@@ -587,7 +607,7 @@ export default function LandingPage() {
                 className="size-1.5 rounded-full bg-dot-ok"
               />
               <span className="font-mono text-[11px] text-text-secondary">
-                Growing registry • Modular driver architecture
+                NotificationProvider interface • Built-in drivers
               </span>
             </div>
           </div>

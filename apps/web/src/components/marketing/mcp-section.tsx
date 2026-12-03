@@ -132,16 +132,27 @@ export function McpSection() {
             NATIVE MCP SERVER
           </span>
           <h2 className="font-sans text-[25px] leading-[1.2] font-bold tracking-[-0.025em] text-text-primary sm:text-[32px] lg:text-[36px]">
-            Your delivery pipeline, operable by AI agents.
+            Inspect and replay failed deliveries from Claude Code or Cursor.
           </h2>
           <p className="font-sans text-[14px] leading-[1.65] text-text-secondary sm:text-[15.5px]">
-            A stateless Streamable HTTP server at{" "}
+            Point your editor at{" "}
             <code className="rounded-[4px] border border-border bg-bg-elevated px-1.5 py-0.5 font-mono text-[13px] text-text-primary">
               /mcp
             </code>{" "}
-            exposes workspace-isolated tools and schema discovery resources to
-            Claude Code and Cursor — behind the same API key guard and rate
-            limit as REST.
+            with a workspace{" "}
+            <code className="rounded-[4px] border border-border bg-bg-elevated px-1.5 py-0.5 font-mono text-[13px] text-text-primary">
+              kmq_live_
+            </code>{" "}
+            key. The stateless Streamable HTTP endpoint runs behind the same API
+            key guard and sliding-window rate limit as{" "}
+            <code className="rounded-[4px] border border-border bg-bg-elevated px-1.5 py-0.5 font-mono text-[13px] text-text-primary">
+              POST /v1/events
+            </code>
+            , and tags agent-initiated writes with{" "}
+            <code className="rounded-[4px] border border-border bg-bg-elevated px-1.5 py-0.5 font-mono text-[13px] text-text-primary">
+              triggeredBy: &quot;mcp&quot;
+            </code>
+            .
           </p>
         </div>
 

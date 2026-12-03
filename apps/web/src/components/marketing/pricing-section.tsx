@@ -44,14 +44,14 @@ export function PricingSection() {
               CLOUD PRICING
             </span>
             <h2 className="font-sans text-[25px] leading-[1.2] font-bold tracking-[-0.025em] text-text-primary sm:text-[32px] lg:text-[36px]">
-              Simple cloud pricing. Self-host it free, forever.
+              Predictable cloud pricing. MIT self-hosted is $0.
             </h2>
             <p className="font-sans text-[14px] leading-[1.65] text-text-secondary sm:text-[15.5px]">
               Two managed plans, no sales calls.{" "}
               <strong className="font-semibold text-text-primary">
                 Failed retries never count against your monthly delivery quota
-              </strong>
-              {" "}— you only pay for events that actually deliver.
+              </strong>{" "}
+              — a downstream 500 storm won&apos;t burn your allowance.
             </p>
           </div>
 
@@ -90,7 +90,7 @@ export function PricingSection() {
             plan="FREE"
             price="$0"
             period="/ month"
-            description="Everything you need to wire up your first events."
+            description="For staging environments, side projects, and wiring up your first webhook consumers."
             features={FREE_FEATURES}
             ctaLabel="Start for free"
             ctaHref={`${DASHBOARD_URL}/register`}
@@ -100,7 +100,7 @@ export function PricingSection() {
             plan="PRO"
             price={proPrice}
             period={proPeriod}
-            description="Higher throughput, longer history, and DLQ tooling for production workloads."
+            description="For production volume, 30-day attempt history, and dead-letter alerting."
             features={PRO_FEATURES}
             ctaLabel="Get Pro"
             ctaHref={`${DASHBOARD_URL}/register`}
@@ -118,8 +118,8 @@ export function PricingSection() {
                 Self-Hosted · MIT Open Source
               </h3>
               <p className="font-sans text-[13.5px] leading-[1.6] text-text-secondary">
-                Run KestrelMQ on your own Docker or Kubernetes stack with no
-                quotas and no license fees.
+                Run the same gateway, workers, and dashboard on your own Docker
+                host or VPC with no quotas, no telemetry, and no license keys.
               </p>
             </div>
           </div>

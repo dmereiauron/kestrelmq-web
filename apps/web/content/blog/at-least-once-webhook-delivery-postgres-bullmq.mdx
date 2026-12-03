@@ -16,9 +16,9 @@ faq:
     answer: The Idempotency-Key header deduplicates events at ingestion (200 instead of 202 on a repeat within 24 hours, backed by a unique constraint in PostgreSQL). The BullMQ job ID equals the delivery ID, so enqueueing the same delivery twice is a no-op. A replay removes the old job and enqueues a new one with the ID delivery-ID-replay-UUID and a fresh retry budget.
 ---
 
-Most queue-backed systems have the same hole: the database commit and the queue push are two writes to two stores. Crash in between, or lose Redis, and an accepted event silently never gets delivered.
+Most queue-backed webhook workers have the same hole: committing to the database and pushing to Redis are two writes to two separate stores. Crash between them — or restart Redis without AOF — and an event you already answered `202 Accepted` to vanishes without a trace.
 
-KestrelMQ treats **PostgreSQL as the source of truth** and the queue as a disposable accelerator. Every delivery is committed as a `PENDING` row first, and an **outbox sweeper** re-enqueues any row that has no job. You can break Redis on purpose and watch it recover.
+KestrelMQ makes **PostgreSQL the source of truth** and treats Redis as a replaceable scheduler. Every delivery commits as a `PENDING` row inside the ingestion transaction first, and a 60-second **outbox sweeper** re-enqueues any `PENDING` row older than 30 seconds whose BullMQ job is missing. You can wipe Redis on purpose and watch the queue heal itself.
 
 ## Prove it: wipe Redis and watch the delivery land
 
@@ -91,7 +91,9 @@ await deliveriesQueue.addBulk(
 
 ### Step 2: BullMQ executes the attempts
 
-Workers consume the `deliveries` queue (honoring per-integration `maxConcurrency` limits `1..50` so a slow downstream endpoint cannot monopolize worker slots): load the delivery, decrypt integration credentials in memory, render the template, sign the request and call the target with a 10-second timeout through the SSRF-pinned client (see [SSRF protection](/blog/preventing-ssrf-dns-rebinding-webhook-workers)). When waiting jobs in `deliveries` exceed `MAX_QUEUE_WAITING_JOBS`, ingestion sheds load with `503 Service Unavailable` + `Retry-After` so Redis memory stays bounded. Every attempt is recorded in `delivery_attempts`. Transient failures (`429`, `5xx`, network errors, timeouts) retry; any other `4xx` and configuration errors are fatal and go straight to `FAILED`. You can exercise `500`, `429`, and `timeout` retries without external tunnels using the built-in [Echo Sandbox](/blog/test-webhook-retries-hmac-without-tunnels) (`/v1/sandbox/sink/:workspaceId`).
+Workers pull from `deliveries`, unseal integration credentials in memory, render the Handlebars template, sign `"{timestamp}.{rawBody}"` with `HMAC-SHA256`, and dispatch through the [SSRF-pinned HTTP client](/blog/preventing-ssrf-dns-rebinding-webhook-workers) under a 10-second timeout. Every attempt writes a redacted row to `delivery_attempts`. Transient errors (`429`, `5xx`, network resets, timeouts) reschedule with backoff; `400`/`401`/`403`/`404`/`422` responses and configuration errors fail immediately without wasting retry slots.
+
+Two guardrails keep noisy tenants or dead endpoints from taking down the queue: per-integration `maxConcurrency` (`1..50`) limits simultaneous in-flight requests to a single destination, and `MAX_QUEUE_WAITING_JOBS` sheds load at ingestion with `503 Service Unavailable` + `Retry-After` before Redis runs out of memory. You can force `500`, `429`, and `timeout` attempts locally with the [Echo Sandbox](/blog/test-webhook-retries-hmac-without-tunnels) (`/v1/sandbox/sink/:workspaceId`).
 
 ### Step 3: the outbox sweeper closes the gap
 

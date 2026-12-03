@@ -129,7 +129,7 @@ export function FaqSection() {
             FAQ
           </span>
           <h2 className="font-sans text-[25px] leading-[1.2] font-bold tracking-[-0.025em] text-text-primary sm:text-[32px] lg:text-[36px]">
-            Questions, answered.
+            Technical &amp; billing FAQ
           </h2>
         </div>
 

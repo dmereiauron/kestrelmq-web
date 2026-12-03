@@ -1,19 +1,20 @@
 ---
 title: Introduction
-description: Self-hosted multi-tenant notification orchestration and guaranteed webhook delivery platform built on NestJS 12, PostgreSQL 18, and Redis 8.2 / BullMQ 6.
+description: Architecture overview — PostgreSQL 18 transactional outbox, isolated BullMQ 6 workers, AES-256-GCM vault, HMAC-SHA256 rotation, and idempotent ingestion.
 updated: Updated 2026-12-03
 readTime: ~4 min read
 badge: Core Architecture
 ---
 
-KestrelMQ is a self-hosted operational control plane for guaranteed outbound webhook, email, and Telegram delivery, signed inbound webhook buffering, built-in Echo Sandbox testing, and native MCP agent tooling. Your backend emits one structured event and KestrelMQ handles schema validation, fan-out routing, cryptographic signing, exponential retries, and dead-letter recovery.
+When your application calls `POST /v1/events`, KestrelMQ writes the event and one `PENDING` delivery row per matched route in a single PostgreSQL 18 transaction, pushes job IDs to BullMQ, and returns `202 Accepted` in under `10ms`. Separate worker processes handle all outbound network I/O — HTTP webhooks, Mailgun emails, and Telegram messages — while a 60-second outbox sweeper re-enqueues any `PENDING` row older than 30 seconds if Redis loses state.
 
 ## Split API Gateway & BullMQ Workers
 
-KestrelMQ enforces a strict process boundary between **ingestion** (`node dist/main.js`) and **execution** (`node dist/worker.js`):
+Ingestion (`node dist/main.js`) and delivery execution (`node dist/worker.js`) run as separate processes so slow or dead third-party endpoints never block your HTTP callers.
 
-- **Stateless API Gateway (`<10ms` p99):** Authenticates the `kmq_live_` workspace API key (`Authorization: Bearer` or `X-API-Key`), enforces sliding-window rate limits and global queue backpressure (`503 Service Unavailable` + `Retry-After` when `MAX_QUEUE_WAITING_JOBS` is exceeded), locks the `Idempotency-Key`, validates `payload` against **Ajv** JSON Schemas (`DISABLED`, `WARN`, or `STRICT`), writes the event and delivery records (with `triggeredBy`: `api` | `dashboard` | `mcp`) in a single PostgreSQL 18 transaction, enqueues BullMQ jobs, and immediately returns `202 Accepted`. The HTTP gateway **never** makes outbound network calls to external providers.
-- **Isolated BullMQ Workers:** Dedicated worker processes consume from the `deliveries` queue (`concurrency: 10`, honoring per-integration `maxConcurrency` limits `1..50`) and `maintenance` queue, decrypt integration credentials in memory, render sandboxed Handlebars templates, invoke provider adapters under a strict `10s` timeout, and persist masked `delivery_attempts` audit rows.
+The stateless API gateway checks the `kmq_live_` workspace key (`Authorization: Bearer` or `X-API-Key`), enforces sliding-window rate limits, and sheds load with `503 Service Unavailable` + `Retry-After` if waiting jobs exceed `MAX_QUEUE_WAITING_JOBS`. After locking `Idempotency-Key` and running **Ajv** JSON Schema validation (`DISABLED`, `WARN`, or `STRICT`), it commits the event and deliveries (recording `triggeredBy`: `api` | `dashboard` | `mcp`) in PostgreSQL and enqueues BullMQ jobs. It never opens an outbound connection to a webhook target or messaging provider.
+
+Worker processes pull from the `deliveries` queue (`concurrency: 10`, capped per destination by `maxConcurrency` `1..50`) and the `maintenance` queue. Each job unseals integration credentials in memory, renders sandboxed Handlebars templates, calls the provider adapter under a `10s` timeout, and writes a redacted `delivery_attempts` audit row.
 
 ```bash title="architecture-processes.sh"
 # Stateless HTTP API & MCP Server (<10ms ingestion, zero outbound I/O)
@@ -40,12 +41,11 @@ Every task in `deliveries` uses a UUID primary key and transitions strictly thro
 
 ## AES-256-GCM Credential Vault & Secret Storage
 
-Sensitive material is protected across four distinct cryptographic primitives:
+External provider tokens in `integrations` and upstream secrets in `inbound_sources` are encrypted at rest with authenticated `AES-256-GCM` derived from `ENCRYPTION_MASTER_KEY` (exact 64 hex chars / 32 bytes). Each record stores a random `12-byte` IV, `16-byte` GCM auth tag, and Base64 ciphertext in detached columns (`encrypted_credentials` or `encrypted_signing_secret`, `iv`, `auth_tag`).
 
-- **External credentials (`integrations` & `inbound_sources`):** Encrypted at rest with authenticated `AES-256-GCM` (`12-byte` random IV + `16-byte` GCM auth tag + ciphertext, stored in detached Base64 columns `encrypted_credentials`/`encrypted_signing_secret`, `iv`, `auth_tag`) derived from `ENCRYPTION_MASTER_KEY` (exact 64 hex chars / 32 bytes).
-- **Workspace outbound signing secret (`workspaces.webhook_signing_secret`):** Generated per workspace as `whsec_<64-hex>` and rotatable via `POST /v1/workspaces/:id/rotate-secret`.
-- **Workspace API keys (`kmq_live_<48-hex>`):** Returned in plaintext once upon creation; only the lowercase hex `SHA-256` digest (`key_hash`) is persisted in `api_keys` (cached in Redis for `300s`).
-- **Operator passwords & audit logs:** Passwords use `Argon2id`. Audit payloads and response bodies pass through `maskSensitiveData`, which recursively replaces `password`, `apiKey`, `credentials`, `token`, `secret`, `privateKey`, and `Authorization` (plus PII fields `email` and `phone` in response bodies and error logs) with `"[REDACTED]"`.
+Workspace `kmq_live_<48-hex>` API keys are returned in plaintext once on creation; PostgreSQL stores only the lowercase hex `SHA-256` digest (`key_hash`, cached in Redis for `300s`). Each workspace also gets a rotatable outbound signing secret (`whsec_<64-hex>`) via `POST /v1/workspaces/:id/rotate-secret`.
+
+Operator passwords use `Argon2id`. Before audit payloads or upstream response bodies hit disk, `maskSensitiveData` recursively replaces `password`, `apiKey`, `credentials`, `token`, `secret`, `privateKey`, and `Authorization` — plus `email` and `phone` keys in response bodies and error logs — with `"[REDACTED]"`.
 
 <Callout type="warn" title="Keep ENCRYPTION_MASTER_KEY immutable">
   Provider credentials in `integrations` and upstream secrets in `inbound_sources` are sealed with `ENCRYPTION_MASTER_KEY`. Changing this key makes previously stored ciphertexts undecryptable (`ProviderConfigurationError`).

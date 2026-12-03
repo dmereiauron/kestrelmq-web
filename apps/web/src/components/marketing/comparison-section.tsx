@@ -105,12 +105,14 @@ export function ComparisonSection() {
             WHY KESTRELMQ
           </span>
           <h2 className="font-sans text-[25px] leading-[1.2] font-bold tracking-[-0.025em] text-text-primary sm:text-[32px] lg:text-[36px]">
-            Own the pipeline without building it.
+            Raw queue vs. proprietary SaaS vs. KestrelMQ.
           </h2>
           <p className="font-sans text-[14px] leading-[1.65] text-text-secondary sm:text-[15.5px]">
-            A raw queue gives you primitives. A closed SaaS gives you a vendor.
-            KestrelMQ gives you the finished delivery pipeline under an MIT
-            license.
+            BullMQ gives you a fast Redis queue, not a transactional outbox,
+            DNS-pinned SSRF protection, or dual-secret HMAC rotation. Hosted
+            webhook gateways ship those pieces, then jump to $490+/mo or lock
+            routing behind a closed control plane. KestrelMQ gives you the whole
+            stack under MIT — run it yourself or use Cloud.
           </p>
         </div>
 

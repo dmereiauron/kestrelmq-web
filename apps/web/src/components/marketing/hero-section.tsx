@@ -397,16 +397,15 @@ export function HeroSection() {
 
           {/* Headline */}
           <h1 className="font-sans text-[30px] leading-[1.12] font-bold tracking-[-0.03em] text-text-primary sm:text-[42px] lg:text-[50px] lg:leading-[1.08]">
-            Unified Delivery Pipeline for Webhooks, Email, Chat &amp; Custom
-            Adapters.
+            Webhook and event delivery you can inspect, replay, and self-host.
           </h1>
 
           {/* Subheadline */}
           <p className="max-w-[680px] font-sans text-[14.5px] leading-[1.65] text-text-secondary sm:text-[16.5px]">
-            Open-source webhook &amp; event delivery infrastructure: one ingestion API, a pluggable driver layer for every outbound
-            channel, and a signed inbound gateway for any provider. Guaranteed
-            at-least-once delivery on NestJS, PostgreSQL 18, BullMQ and native
-            MCP tools.
+            Commit events to a PostgreSQL transactional outbox, fan them out
+            through BullMQ workers to signed HTTP endpoints, Mailgun, or
+            Telegram, and buffer inbound Stripe, Shopify, and GitHub webhooks
+            during deploys. MIT-licensed — run it on Docker or KestrelMQ Cloud.
           </p>
 
           {/* CTAs: Deploy with Docker, Live Demo & Read Docs */}

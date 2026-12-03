@@ -159,10 +159,18 @@ export default async function BlogArticlePage(props: PageProps<"/blog/[slug]">) 
                 {author}
               </p>
               <p className="font-sans text-[13px] leading-[1.6] text-text-secondary">
-                The KestrelMQ core maintainers, building the self-hosted,
-                MIT-licensed webhook and notification delivery platform. Writing
-                about queues, delivery guarantees, and secure outbound
-                networking.
+                Maintained in public by{" "}
+                <a
+                  href="https://github.com/dmereiauron"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="font-mono text-xs text-accent-primary hover:underline"
+                >
+                  @dmereiauron
+                </a>{" "}
+                under the MIT License. Engineering write-ups on PostgreSQL
+                outboxes, BullMQ workers, HMAC secret rotation, and outbound
+                network security.
               </p>
               <a
                 href={siteConfig.coreRepoUrl}
@@ -177,11 +185,11 @@ export default async function BlogArticlePage(props: PageProps<"/blog/[slug]">) 
 
           <section className="flex flex-col items-start gap-3 rounded-[12px] border border-[#F59E0B]/25 bg-bg-card p-6">
             <h2 className="font-sans text-[18px] font-semibold text-text-primary">
-              Run guaranteed webhook delivery on your own infrastructure
+              Self-host KestrelMQ in five minutes
             </h2>
             <p className="font-sans text-[13.5px] leading-[1.65] text-text-secondary">
-              KestrelMQ is MIT-licensed and boots with a single Docker Compose
-              file. Follow the quickstart or start in the hosted dashboard.
+              MIT-licensed NestJS, PostgreSQL, and BullMQ stack. Boot locally
+              with Docker Compose or create a free Cloud workspace.
             </p>
             <div className="flex flex-wrap gap-2.5">
               <Button nativeButton={false} render={<Link href="/docs/getting-started/docker-quickstart" />}>

@@ -6,7 +6,7 @@ readTime: ~4 min read
 badge: Ajv Contracts
 ---
 
-Event Schemas (`event_schemas`) let workspace operators attach **Draft-07 JSON Schema** contracts to event names (such as `order.paid`), extract nested dot-path variables for Handlebars autocomplete and MCP agents, and guard the ingestion pipeline with **Ajv** + `ajv-formats`.
+Event payloads drift over time: a producer renames `orderId` to `order_id`, and downstream Handlebars templates or customer webhooks fail silently hours later. Attaching a **Draft-07 JSON Schema** to an event name (`event_schemas`) validates incoming payloads at `POST /v1/events` with **Ajv** + `ajv-formats` and extracts dot-path variables for template autocomplete and `kestrelmq://schemas`.
 
 ## Inferring a Schema from a Sample Payload (`POST /v1/schemas/infer`)
 

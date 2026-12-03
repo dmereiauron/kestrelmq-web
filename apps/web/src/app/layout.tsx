@@ -26,7 +26,7 @@ export const metadata: Metadata = {
   }),
   title: "KestrelMQ — Open-Source Webhook & Event Delivery Infrastructure",
   description:
-    "Open-source (MIT) webhook and event delivery infrastructure with guaranteed at-least-once delivery to webhooks, email, Telegram, and MCP. Run it on KestrelMQ Cloud or self-host.",
+    "MIT-licensed webhook and event delivery infrastructure with a PostgreSQL transactional outbox, BullMQ workers, HMAC-SHA256 rotation, and MCP tools. Self-host with Docker or run on KestrelMQ Cloud.",
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {

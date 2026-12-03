@@ -13,7 +13,7 @@ faq:
     answer: The Echo Sandbox returns signatureValid for each signed request, and the Delivery Inspector generates HMAC-SHA256 verification snippets for Node.js, Python and Go.
 ---
 
-Testing a webhook sender usually means a public request bin or a tunnel to your laptop. Both put your payloads in front of a third party, and neither makes it easy to fail on demand. KestrelMQ ships its own receiver: the **Echo Sandbox**.
+Pointing a test webhook at `webhook.site` sends your payloads to a third-party server, while spinning up `ngrok` or `cloudflared` still leaves you editing local route code every time you want to test a `429` or a socket timeout. Every KestrelMQ workspace ships a built-in receiver — the **Echo Sandbox** at `/v1/sandbox/sink/:workspaceId` — that forces specific HTTP failure modes and verifies `HMAC-SHA256` signatures in-process.
 
 ## Pick how the receiver fails
 
@@ -72,9 +72,9 @@ The response returns diagnostic JSON (`receivedAt`, `method`, `headers`, `body`,
 
 To verify in your own receiver, open the delivery in the **Delivery Inspector**, choose **Verify Signature**, and copy the pre-filled **Node.js**, **Python**, or **Go** snippet. Add a 300-second timestamp check, as described in [secret rotation and verification](/blog/hmac-webhook-signatures-secret-rotation).
 
-## Keep test data fake
+## Do not send real customer data to the sink
 
-The sink URL needs no API key. Anyone who knows it can post to it, so don't send customer data there.
+`/v1/sandbox/sink/:workspaceId` is intentionally unauthenticated (capped at 300 requests/min per workspace) so outbound workers can hit it like any external receiver. Anyone who knows the workspace UUID can post to that path, so keep sandbox payloads synthetic.
 
 ## FAQ
 

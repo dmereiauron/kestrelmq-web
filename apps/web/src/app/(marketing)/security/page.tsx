@@ -98,13 +98,14 @@ export default function SecurityPage() {
             SECURITY ARCHITECTURE
           </span>
           <h1 className="font-sans text-[30px] leading-[1.15] font-bold tracking-[-0.03em] text-text-primary sm:text-[40px]">
-            Defense-in-depth for secrets, webhooks, and multi-tenant workloads.
+            How KestrelMQ handles secrets, signatures, and untrusted URLs.
           </h1>
           <p className="font-sans text-[14.5px] leading-[1.65] text-text-secondary sm:text-[16px]">
-            KestrelMQ sits in the critical path between your internal events and
-            external network endpoints. Every credential, signature, outbound
-            socket connection, and tenant query is hardened by default in both
-            Managed Cloud and MIT Self-Hosted deployments.
+            A webhook worker makes outbound HTTP requests to URLs supplied by
+            users and API callers while holding third-party credentials in its
+            database. Below are the exact controls KestrelMQ enforces on stored
+            secrets, dual-secret HMAC rotation, outbound TCP sockets, and
+            workspace isolation across both Cloud and MIT Self-Hosted.
           </p>
 
           <div className="flex flex-wrap items-center gap-2 pt-0.5">
@@ -257,22 +258,29 @@ export default function SecurityPage() {
           </div>
 
           <p className="font-sans text-[14px] leading-[1.7] text-text-secondary sm:text-[14.5px]">
-            Every outbound HTTP webhook dispatched by KestrelMQ is signed with a
-            per-workspace{" "}
+            Every outbound HTTP webhook carries a{" "}
             <code className="rounded-[4px] border border-border bg-bg-elevated px-1.5 py-0.5 font-mono text-xs text-text-primary">
               whsec_
             </code>{" "}
-            secret (rotatable via{" "}
-            <code className="rounded-[4px] border border-border bg-bg-elevated px-1.5 py-0.5 font-mono text-xs text-text-primary">
-              POST /v1/workspaces/:id/rotate-secret
-            </code>{" "}
-            or overridden per integration). The worker computes{" "}
+            workspace signature (or a per-integration override). Workers compute{" "}
             <code className="rounded-[4px] border border-border bg-bg-elevated px-1.5 py-0.5 font-mono text-xs text-text-primary">
               HMAC-SHA256(&quot;${"{timestamp}"}.${"{rawBody}"}&quot;, secret)
             </code>{" "}
-            over the exact UTF-8 byte sequence transmitted on the wire, binding
-            the payload to a Unix epoch timestamp to defeat replay and
-            tampering attacks.
+            over the exact UTF-8 wire bytes at send time. When you rotate a
+            secret via{" "}
+            <code className="rounded-[4px] border border-border bg-bg-elevated px-1.5 py-0.5 font-mono text-xs text-text-primary">
+              POST /v1/workspaces/:id/rotate-secret
+            </code>
+            , KestrelMQ retains the previous key for{" "}
+            <code className="rounded-[4px] border border-border bg-bg-elevated px-1.5 py-0.5 font-mono text-xs text-text-primary">
+              gracePeriodHours
+            </code>{" "}
+            (default 24h) and emits{" "}
+            <code className="rounded-[4px] border border-border bg-bg-elevated px-1.5 py-0.5 font-mono text-xs text-text-primary">
+              X-KestrelMQ-Signature: v1=&lt;new_hex&gt;,v1=&lt;old_hex&gt;
+            </code>{" "}
+            so receivers verifying every <code className="font-mono text-xs text-text-primary">v1=</code>{" "}
+            entry roll over without downtime.
           </p>
 
           <div className="overflow-hidden rounded-[10px] border border-border bg-bg-card">
@@ -594,16 +602,18 @@ export default function SecurityPage() {
           </div>
 
           <p className="font-sans text-[14px] leading-[1.7] text-text-secondary sm:text-[14.5px]">
-            We welcome coordinated security research across the KestrelMQ core
-            engine,{" "}
+            If you find a security vulnerability in the KestrelMQ core engine,{" "}
             <code className="rounded-[4px] border border-border bg-bg-elevated px-1.5 py-0.5 font-mono text-xs text-text-primary">
               @kestrelmq/sdk
             </code>
-            , MCP server, control-plane dashboard, and Managed Cloud
-            infrastructure. Please{" "}
+            , the{" "}
+            <code className="rounded-[4px] border border-border bg-bg-elevated px-1.5 py-0.5 font-mono text-xs text-text-primary">
+              kestrelmq
+            </code>{" "}
+            Python package, the MCP server, the dashboard, or KestrelMQ Cloud,{" "}
             <strong className="font-semibold text-text-primary">
-              do not report undisclosed security vulnerabilities in public
-              GitHub issues
+              please report it privately rather than opening a public GitHub
+              issue
             </strong>
             .
           </p>

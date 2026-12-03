@@ -6,7 +6,7 @@ readTime: ~5 min read
 badge: Provider Vault
 ---
 
-Outbound integrations store external provider credentials inside a workspace so routing rules can dispatch to email, chat, and HTTP destinations without embedding third-party secrets in your application code.
+Instead of scattering Mailgun keys, Telegram bot tokens, and customer webhook URLs across application services, store them once as workspace integrations (`/v1/integrations`). Credentials are validated with Zod and sealed with `AES-256-GCM` before touching PostgreSQL.
 
 ## Channel & Provider Matrix
 
