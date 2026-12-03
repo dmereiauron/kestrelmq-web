@@ -13,6 +13,7 @@ const FORWARDED_REQUEST_HEADERS = [
   "content-type",
   "idempotency-key",
   "x-api-key",
+  "x-kestrelmq-client",
   "x-request-id",
   "x-workspace-id",
 ] as const;

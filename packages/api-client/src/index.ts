@@ -762,8 +762,10 @@ async function restRequest<T>(options: RestRequestOptions): Promise<T> {
     const headers: Record<string, string> = {
       Accept: "application/json, application/problem+json",
     };
-    if (!isCloudApi && options.workspaceId) {
-      headers["X-Workspace-Id"] = options.workspaceId;
+    if (!isCloudApi) {
+      // Audit attribution (`triggeredBy`) on events and replays.
+      headers["X-KestrelMQ-Client"] = "dashboard";
+      if (options.workspaceId) headers["X-Workspace-Id"] = options.workspaceId;
     }
     if (bearer) {
       headers["Authorization"] = `Bearer ${bearer}`;
@@ -3060,6 +3062,7 @@ export function createKestrelSdkClient(
       const merged = new Headers(init?.headers);
       // The SDK always sets a placeholder Authorization header; cookies replace it.
       merged.delete("Authorization");
+      merged.set("X-KestrelMQ-Client", "dashboard");
       if (apiKey && apiKey.startsWith("kmq_live_")) {
         merged.set("Authorization", `Bearer ${apiKey}`);
         merged.set("X-API-Key", apiKey);
@@ -3292,9 +3295,11 @@ function normalizeSandboxRequests(raw: unknown): SandboxRequestItem[] {
           ? (r.headers as Record<string, string>)
           : {},
       body: r.body ?? r.payload ?? null,
-      ...(typeof r.responseStatus === "number"
-        ? { responseStatus: r.responseStatus }
-        : {}),
+      ...(typeof r.statusCode === "number"
+        ? { responseStatus: r.statusCode }
+        : typeof r.responseStatus === "number"
+          ? { responseStatus: r.responseStatus }
+          : {}),
     };
   });
 }
