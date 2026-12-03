@@ -10,6 +10,8 @@ const SUMMARY = [
   `- Official TypeScript SDK: \`@kestrelmq/sdk\` (\`npm install @kestrelmq/sdk\`, ${NPM_SDK_URL}).`,
   `- Official Python SDK: \`kestrelmq\` (\`pip install kestrelmq\`, ${PYPI_SDK_URL}): Python 3.10+, sync \`KestrelMQ\` and async \`AsyncKestrelMQ\` clients on \`httpx\`, \`verify_webhook_signature\` with secret rotation support.`,
   "- Self-host in 5 minutes: `./scripts/selfhost-up.sh` starts `docker-compose.selfhost.yml` (PostgreSQL, Redis, API on :8080, worker, dashboard on :3000).",
+  "- Built-in Echo Sandbox (`/v1/sandbox/sink/:workspaceId`): test delivery, retries, timeouts and the dead-letter queue without third-party services; modes 200, 500, 429, timeout, with `signatureValid` HMAC checks.",
+  "- MCP Topology Resources: read-only `kestrelmq://routing-rules` and `kestrelmq://integrations`, alongside `kestrelmq://schemas` and `kestrelmq://templates`.",
   "- Workspace System Alerts: dead-letter and quota alerts to Slack, Discord, Telegram or any HMAC-signed webhook.",
 ].join("\n");
 

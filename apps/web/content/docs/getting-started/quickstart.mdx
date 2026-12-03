@@ -1,7 +1,7 @@
 ---
 title: Quickstart
 description: Install the official TypeScript (@kestrelmq/sdk) or Python (kestrelmq) SDK, send your first event, and verify signed outbound webhooks with zero-downtime secret rotation.
-updated: Updated 2026-12-02
+updated: Updated 2026-12-03
 readTime: ~5 min read
 badge: TypeScript · Python · cURL
 ---
@@ -223,6 +223,16 @@ curl -X POST http://localhost:4000/webhooks/kestrelmq \
 </Tabs>
 
 Always verify the raw body: parsing and re-serializing JSON changes the bytes and breaks the signature. KestrelMQ is at-least-once, so deduplicate on `X-KestrelMQ-Delivery-Id`.
+
+## 4. Test delivery with the Echo Sandbox
+
+You don't need a third-party request bin. Point a webhook integration at the built-in sink and pick the answer it gives:
+
+```text
+{API_ORIGIN}/v1/sandbox/sink/:workspaceId?simulate=200
+```
+
+`simulate` accepts `200`, `500`, `429` or `timeout`, and the sink reports `signatureValid` for every signed request. See [Testing Webhooks](/docs/concepts/testing-webhooks) for setup and retry timing.
 
 ## Next steps
 

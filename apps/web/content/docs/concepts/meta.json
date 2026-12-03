@@ -5,6 +5,7 @@
     "integrations",
     "event-schemas",
     "routing-rules",
+    "testing-webhooks",
     "inbound-gateways",
     "security-and-rbac",
     "system-alerts"

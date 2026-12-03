@@ -90,6 +90,16 @@ const MCP_RESOURCES = [
     description:
       "Notification templates with Handlebars variables and the routing rules that use them.",
   },
+  {
+    uri: "kestrelmq://routing-rules",
+    description:
+      "Topology: which events route to which integration. URL targets are reduced to their origin.",
+  },
+  {
+    uri: "kestrelmq://integrations",
+    description:
+      "Topology: channels, providers and pause state. Credentials and URLs are never included.",
+  },
 ] as const;
 
 export function McpSection() {
@@ -206,7 +216,7 @@ export function McpSection() {
 
             <div className="flex flex-wrap items-center gap-2 border-t border-border bg-bg-elevated px-4 py-3">
               <span className="font-mono text-[10.5px] text-text-muted">
-                6 tools · 2 resources · Streamable HTTP
+                6 tools · 4 resources · Streamable HTTP
               </span>
             </div>
           </div>

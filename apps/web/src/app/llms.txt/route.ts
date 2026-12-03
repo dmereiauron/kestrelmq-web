@@ -65,14 +65,22 @@ Both SDKs are MIT licensed, send events (\`POST /v1/events\`) and verify outboun
 - Alerts: \`dlq.threshold\` when a delivery is dead-lettered (at most one per event name every 5 minutes); quota alerts at 80% and 100% on KestrelMQ Cloud; \`alert.test\`.
 - Docs: ${site}/docs/concepts/system-alerts
 
+## Built-in Echo Sandbox
+
+- \`/v1/sandbox/sink/:workspaceId\` is a built-in webhook receiver: test delivery, retries and the dead-letter queue without third-party request bins or tunnels.
+- Modes \`200\`, \`500\`, \`429\`, \`timeout\` (\`?simulate=\`); reports \`signatureValid\` for HMAC-signed requests.
+- Default backoff reaches the dead-letter queue after about 36 minutes; \`BACKOFF_SCALE_FACTOR=0.01\` on a test worker makes it under a minute.
+- The Delivery Inspector generates HMAC-SHA256 verification snippets for Node.js, Python and Go.
+- Docs: ${site}/docs/concepts/testing-webhooks
+
 ## Key Endpoints & MCP
 
 - API: https://api.kestrelmq.dev
-- MCP: https://api.kestrelmq.dev/mcp (6 tools, 2 resources)
+- MCP: https://api.kestrelmq.dev/mcp (6 tools, 4 resources)
 - SDKs: \`@kestrelmq/sdk\` (${NPM_SDK_URL}), \`kestrelmq\` (${PYPI_SDK_URL})
 - Full text of all docs and posts: ${site}/llms-full.txt
 
-Endpoint \`POST /mcp\` (stateless Streamable HTTP, \`Authorization: Bearer kmq_live_...\`). Tools: \`send_event\`, \`list_deliveries\`, \`inspect_delivery\`, \`replay_delivery\`, \`get_analytics_summary\`, \`toggle_inbound_source\` (6 total, strict Zod schemas). Resources: \`kestrelmq://schemas\`, \`kestrelmq://templates\`.
+Endpoint \`POST /mcp\` (stateless Streamable HTTP, \`Authorization: Bearer kmq_live_...\`). Tools: \`send_event\`, \`list_deliveries\`, \`inspect_delivery\`, \`replay_delivery\`, \`get_analytics_summary\`, \`toggle_inbound_source\` (6 total, strict Zod schemas). Read-only resources: \`kestrelmq://schemas\`, \`kestrelmq://templates\`, and the MCP Topology Resources \`kestrelmq://routing-rules\` and \`kestrelmq://integrations\` (no credentials or full webhook URLs). Events and deliveries record \`triggeredBy\` (\`api\`, \`dashboard\`, \`mcp\`).
 - Reference: ${site}/docs/mcp/mcp-server
 
 ## Documentation

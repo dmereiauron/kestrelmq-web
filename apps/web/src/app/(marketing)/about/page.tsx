@@ -131,7 +131,7 @@ const ARCHITECTURE_LAYERS = [
     title: "Native Streamable HTTP MCP Server",
     icon: Bot,
     detail:
-      "Mounted natively at /mcp behind the same workspace API key guard and rate limiter, KestrelMQ exposes 6 strict Zod-validated tools (send_event, list_deliveries, inspect_delivery, replay_delivery, get_analytics_summary, toggle_inbound_source) and 2 discovery resources (kestrelmq://schemas, kestrelmq://templates) to Claude Code, Cursor, and SRE agents.",
+      "Mounted natively at /mcp behind the same workspace API key guard and rate limiter, KestrelMQ exposes 6 strict Zod-validated tools (send_event, list_deliveries, inspect_delivery, replay_delivery, get_analytics_summary, toggle_inbound_source) and 4 read-only resources (kestrelmq://schemas, kestrelmq://templates, kestrelmq://routing-rules, kestrelmq://integrations) to Claude Code, Cursor, and SRE agents.",
     badges: ["POST /mcp", "6 Agent Tools", "kestrelmq://schemas"],
   },
 ] as const;

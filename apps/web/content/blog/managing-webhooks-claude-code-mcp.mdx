@@ -2,14 +2,14 @@
 title: Debug Failed Webhooks From Claude Code With KestrelMQ's MCP Server
 description: Connect Claude Code or Cursor to KestrelMQ's built-in MCP server with one command, then send test events, inspect failed deliveries and replay them without leaving your editor. Includes real tool responses.
 date: "2026-11-29"
-updated: "2026-12-02"
+updated: "2026-12-03"
 author: KestrelMQ Engineering
 tags: [mcp, claude-code, tutorial, agents]
 faq:
   - question: How does Claude Code authenticate to the KestrelMQ MCP server?
     answer: With a workspace API key (kmq_live_...) sent as an Authorization Bearer header or as X-API-Key. The workspace is derived from the key, never from tool arguments, so an agent cannot reach another tenant's data.
   - question: Which MCP tools does KestrelMQ expose?
-    answer: Six tools with strict Zod schemas (send_event, list_deliveries, inspect_delivery, replay_delivery, get_analytics_summary and toggle_inbound_source) plus the resources kestrelmq://schemas and kestrelmq://templates.
+    answer: Six tools with strict Zod schemas (send_event, list_deliveries, inspect_delivery, replay_delivery, get_analytics_summary and toggle_inbound_source) plus the resources kestrelmq://schemas, kestrelmq://templates, kestrelmq://routing-rules and kestrelmq://integrations.
   - question: Does it work with Cursor?
     answer: Yes. Add the server to .cursor/mcp.json with the header Authorization set to Bearer ${env:KESTRELMQ_API_KEY}. Cursor uses the ${env:NAME} interpolation syntax, which differs from Claude Code's ${NAME}.
   - question: Do MCP calls count toward my rate limit?
@@ -94,7 +94,7 @@ The server is stateless Streamable HTTP, so it needs no session affinity behind 
 | `get_analytics_summary` | `window?` (`24h`, `7d`, `30d`) | Totals, status counts, success rate, avg and p95 duration |
 | `toggle_inbound_source` | `sourceId`, `action` (`pause`, `resume`) | Buffers inbound webhooks as `PAUSED`, or drains them |
 
-Two resources let the agent learn your contracts before it sends anything: `kestrelmq://schemas` (event names, validation mode, JSON Schemas) and `kestrelmq://templates` (placeholders and the routes that use them). Every tool uses a strict schema, so unknown arguments are rejected, and none accepts a `workspaceId`.
+Four read-only resources let the agent learn your contracts and topology before it sends anything: `kestrelmq://routing-rules`, `kestrelmq://integrations`, `kestrelmq://schemas` (event names, validation mode, JSON Schemas) and `kestrelmq://templates` (placeholders and the routes that use them). Every tool uses a strict schema, so unknown arguments are rejected, and none accepts a `workspaceId`.
 
 ## A real debugging session
 
