@@ -28,6 +28,16 @@ import {
   SheetHeader,
   SheetTitle,
 } from "@kestrelmq/ui/components/ui/sheet";
+import {
+  Tabs,
+  TabsContent,
+  TabsList,
+  TabsTrigger,
+} from "@kestrelmq/ui/components/ui/tabs";
+import {
+  findSignedRequest,
+  SignatureVerifier,
+} from "@/components/dashboard/signature-verifier";
 import type { DeliveryDetailResponse } from "@kestrelmq/api-client";
 import {
   useCancelDelivery,
@@ -211,9 +221,7 @@ export function DeliveryInspector({
   const showSignedHeaders =
     channelType === "WEBHOOK" || detail?.event.direction === "INBOUND";
 
-  const unixTs = detail
-    ? Math.floor(new Date(detail.createdAt).getTime() / 1000)
-    : 1764237342;
+  const signedRequest = detail ? findSignedRequest(detail.attempts) : null;
 
   const timelineItems = React.useMemo(
     () => (detail ? buildTimelineItems(detail) : []),
@@ -336,7 +344,15 @@ export function DeliveryInspector({
               className="p-3.5"
             />
           ) : detail ? (
-            <>
+            <Tabs key={detail.id} defaultValue="trace" className="gap-4">
+              <TabsList>
+                <TabsTrigger value="trace">Trace</TabsTrigger>
+                <TabsTrigger value="verify">Verify Signature</TabsTrigger>
+              </TabsList>
+              <TabsContent value="verify">
+                <SignatureVerifier signed={signedRequest} />
+              </TabsContent>
+              <TabsContent value="trace" className="flex flex-col gap-4">
               {/* Metadata Grid */}
               <div className="grid grid-cols-2 gap-2.5 rounded-[9px] border border-[#242429] bg-[#18181B]/70 p-3 font-mono text-[11px]">
                 <div className="flex flex-col gap-0.5">
@@ -389,7 +405,7 @@ export function DeliveryInspector({
               </div>
 
               {/* Signed Headers Box matching .pen */}
-              {showSignedHeaders && (
+              {showSignedHeaders && signedRequest && (
                 <div className="flex flex-col gap-1.5">
                   <div className="flex items-center justify-between font-mono text-[9.5px] tracking-[0.06em] text-text-muted uppercase">
                     <span className="inline-flex items-center gap-1.5">
@@ -403,15 +419,16 @@ export function DeliveryInspector({
                       <span className="text-text-secondary">
                         X-KestrelMQ-Timestamp:{" "}
                       </span>
-                      <span className="text-text-primary">{unixTs}</span>
+                      <span className="text-text-primary">
+                        {signedRequest.headers["x-kestrelmq-timestamp"]}
+                      </span>
                     </div>
                     <div className="truncate">
                       <span className="text-text-secondary">
                         X-KestrelMQ-Signature:{" "}
                       </span>
                       <span className="text-accent-primary">
-                        v1={detail.id.replace(/-/g, "").slice(0, 8)}…
-                        {detail.eventId.replace(/-/g, "").slice(-6)}
+                        {signedRequest.headers["x-kestrelmq-signature"]}
                       </span>
                     </div>
                   </div>
@@ -448,7 +465,8 @@ export function DeliveryInspector({
                   className="border-[#242429] bg-[#18181B]/60"
                 />
               </div>
-            </>
+              </TabsContent>
+            </Tabs>
           ) : null}
         </div>
 
