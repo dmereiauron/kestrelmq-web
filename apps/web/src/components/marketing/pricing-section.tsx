@@ -8,6 +8,7 @@ import { Button } from "@kestrelmq/ui/components/ui/button";
 import { StatusBadge } from "@kestrelmq/ui/components/kestrel";
 import { cn } from "@kestrelmq/ui/lib/utils";
 import { DASHBOARD_URL } from "@kestrelmq/ui/config/site";
+import { CloudBetaNotice } from "@/components/marketing/cloud-beta-notice";
 
 type Billing = "monthly" | "yearly";
 
@@ -83,6 +84,8 @@ export function PricingSection() {
             ))}
           </div>
         </div>
+
+        <CloudBetaNotice className="max-w-none" />
 
         <div className="grid grid-cols-1 gap-5 md:grid-cols-2">
           <PlanCard
