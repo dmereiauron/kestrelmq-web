@@ -20,13 +20,13 @@ export default function sitemap(): MetadataRoute.Sitemap {
     },
     {
       url: `${PUBLIC_SITE_URL}/about`,
-      lastModified: DEFAULT_LAST_MODIFIED,
+      lastModified: "2026-12-03",
       changeFrequency: "monthly",
       priority: 0.8,
     },
     {
       url: `${PUBLIC_SITE_URL}/security`,
-      lastModified: DEFAULT_LAST_MODIFIED,
+      lastModified: "2026-12-03",
       changeFrequency: "monthly",
       priority: 0.8,
     },

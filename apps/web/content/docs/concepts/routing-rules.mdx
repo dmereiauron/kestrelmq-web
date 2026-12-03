@@ -1,8 +1,8 @@
 ---
 title: Routing Rules & Templates
-description: Match events with dot-prefix wildcards, resolve recipient targets dynamically, render isolated Handlebars templates or BYOT payloads, schedule delayed deliveries, and handle retries and DLQ.
-updated: Updated 2026-11-28
-readTime: ~6 min read
+description: Match events with dot-prefix wildcards, render isolated Handlebars templates, shape traffic with per-integration maxConcurrency and 503 queue backpressure, and handle retries and DLQ.
+updated: Updated 2026-12-03
+readTime: ~7 min read
 badge: Delivery Engine
 ---
 
@@ -103,4 +103,29 @@ Provider adapters enforce a `10s` HTTP timeout (`DEFAULT_PROVIDER_TIMEOUT_MS = 1
 
 ### Replaying Failed Deliveries (`POST /v1/deliveries/:id/replay`)
 
-Calling `POST /v1/deliveries/:id/replay` (or `kestrel.deliveries.replay(id)` / MCP `replay_delivery`) resets `status` to `PENDING` (`nextRetryAt: null`) and enqueues a new BullMQ job with `attempts = attemptCount + maxAttempts`, granting a fresh 5-attempt budget along `10s -> 1m -> 5m -> 30m -> 2h`.
+Calling `POST /v1/deliveries/:id/replay` (or `kestrel.deliveries.replay(id)` / MCP `replay_delivery`) resets `status` to `PENDING` (`nextRetryAt: null`), updates `triggeredBy` (`api` | `dashboard` | `mcp`), and enqueues a new BullMQ job with `attempts = attemptCount + maxAttempts`, granting a fresh 5-attempt budget along `10s -> 1m -> 5m -> 30m -> 2h`.
+
+## Traffic Shaping & Queue Backpressure
+
+KestrelMQ protects both downstream receivers and its own Redis queue during traffic spikes:
+
+### Per-Integration Concurrency Limits (`maxConcurrency`)
+
+Set `maxConcurrency` (`1..50`, or `null` for unconstrained sharing of the worker pool) when creating or updating an [Outbound Integration](/docs/concepts/integrations) (`POST /v1/integrations` or `PATCH /v1/integrations/:id`):
+
+```json title="PATCH /v1/integrations/:id"
+{
+  "maxConcurrency": 5
+}
+```
+
+- Workers track active in-flight attempts per `integrationId` in Redis (`1` to `50`).
+- When an integration reaches its `maxConcurrency` ceiling, additional jobs targeting that integration yield cleanly back to BullMQ without consuming an attempt or recording a failed `delivery_attempts` row.
+- Slow or rate-limited third-party receivers cannot starve other integrations or tenants sharing the worker pool.
+
+### Global Queue Backpressure (`MAX_QUEUE_WAITING_JOBS`)
+
+To keep Redis memory bounded under sustained downstream outages or extreme ingestion bursts, KestrelMQ monitors the waiting job depth on the BullMQ `deliveries` queue against `MAX_QUEUE_WAITING_JOBS`:
+
+- When waiting jobs exceed `MAX_QUEUE_WAITING_JOBS`, ingestion endpoints (`POST /v1/events`, `POST /v1/events/bulk`, `POST /v1/inbound/:sourceSlug`, and MCP `send_event`) reject new work at the edge with **`503 Service Unavailable`** (`application/problem+json`) and a **`Retry-After`** header (in seconds).
+- Callers and official SDKs (`KestrelApiError.retryAfterSec` in TypeScript, `KestrelAPIError.retry_after` in Python) can read `Retry-After` and safely retry with the same `Idempotency-Key` once workers drain the backlog.

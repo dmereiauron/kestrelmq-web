@@ -1,7 +1,7 @@
 ---
 title: Python SDK
 description: Official kestrelmq Python SDK (PyPI) with sync KestrelMQ and async AsyncKestrelMQ httpx clients, RFC 9457 errors, and verify_webhook_signature with secret rotation support.
-updated: Updated 2026-12-02
+updated: Updated 2026-12-03
 readTime: ~5 min read
 badge: kestrelmq · PyPI
 ---
@@ -50,7 +50,7 @@ with KestrelMQ(api_key="kmq_live_...", base_url="http://localhost:8080") as mq:
     except KestrelAPIError as err:
         # RFC 9457 Problem Details
         print(err.status, err.type, err.detail, err.errors)
-        if err.status == 429 and err.retry_after is not None:
+        if err.status in (429, 503) and err.retry_after is not None:
             print(f"retry after {err.retry_after}s")
 ```
 
@@ -165,4 +165,4 @@ async def kestrelmq_webhook(request: Request) -> None:
 </Tab>
 </Tabs>
 
-The same verifier works for generic [system alert](/docs/concepts/system-alerts) webhooks, which are signed with the same workspace secret.
+The same verifier works for generic [system alert](/docs/concepts/system-alerts) webhooks, which are signed with the same workspace secret. In the dashboard **Delivery Inspector → Verify Signature** tab, you can also generate a standalone **Python**, **Node.js**, or **Go** verification snippet populated with any attempt's `x-kestrelmq-signature`, `x-kestrelmq-timestamp`, and raw body.

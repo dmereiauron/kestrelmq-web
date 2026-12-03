@@ -15,14 +15,14 @@ KestrelMQ mounts an official **Model Context Protocol (MCP)** server (`@nestjs/m
 
 ## Connecting via `.mcp.json`
 
-Add `kestrelmq` to `.mcp.json` (Claude Code) or `.cursor/mcp.json` (Cursor):
+Add `kestrelmq` to `.mcp.json` (Claude Code) or `.cursor/mcp.json` (Cursor). Use `https://api.kestrelmq.dev/mcp` on KestrelMQ Cloud, `http://localhost:8080/mcp` on the `docker-compose.selfhost.yml` stack, or `http://localhost:3000/mcp` in local development:
 
 ```json title=".mcp.json"
 {
   "mcpServers": {
     "kestrelmq": {
       "type": "http",
-      "url": "http://localhost:3000/mcp",
+      "url": "http://localhost:8080/mcp",
       "headers": {
         "Authorization": "Bearer ${KESTRELMQ_API_KEY}"
       }
@@ -34,7 +34,7 @@ Add `kestrelmq` to `.mcp.json` (Claude Code) or `.cursor/mcp.json` (Cursor):
 Verify connectivity from a shell with a JSON-RPC `tools/list` request:
 
 ```bash title="terminal"
-curl -s -X POST http://localhost:3000/mcp \
+curl -s -X POST http://localhost:8080/mcp \
   -H "Authorization: Bearer ${KESTRELMQ_API_KEY}" \
   -H "Content-Type: application/json" \
   -H "Accept: application/json, text/event-stream" \
@@ -159,14 +159,47 @@ AI agents should read `kestrelmq://schemas` and `kestrelmq://templates` before c
 
 </CodeGrid>
 
+<CodeGrid>
+
+```json title="resource · kestrelmq://routing-rules"
+[
+  {
+    "id": "1b9d6bcd-bbfd-4b2d-9b5d-ab8dfbbd4bed",
+    "eventName": "order.*",
+    "isActive": true,
+    "integrationId": "6ec0bd7f-11c0-43da-975e-2a8ad9ebae0b",
+    "integrationName": "Order Fulfillment Webhook",
+    "channel": "WEBHOOK",
+    "templateId": null,
+    "targetOverride": "https://hooks.acme.io"
+  }
+]
+```
+
+```json title="resource · kestrelmq://integrations"
+[
+  {
+    "id": "6ec0bd7f-11c0-43da-975e-2a8ad9ebae0b",
+    "name": "Order Fulfillment Webhook",
+    "channel": "WEBHOOK",
+    "provider": "CUSTOM_WEBHOOK",
+    "isActive": true,
+    "maxConcurrency": 10,
+    "pausedReason": null
+  }
+]
+```
+
+</CodeGrid>
+
 ## Audit Attribution (`triggeredBy`)
 
-Events and deliveries record where they came from, and `GET /v1/deliveries` returns it as `triggeredBy`:
+Events and deliveries record which surface initiated them (`api` | `dashboard` | `mcp`), returned on delivery list and detail responses (`GET /v1/deliveries`, `GET /v1/deliveries/:id`):
 
 | Value | Meaning |
 | --- | --- |
-| `api` | REST call with an API key (the default). |
-| `dashboard` | Dashboard action: a user session, or a request that declares `X-KestrelMQ-Client: dashboard`. |
-| `mcp` | MCP tool call: `send_event` or `replay_delivery`. |
+| `api` | REST call authenticated with a `kmq_live_` API key (the default). |
+| `dashboard` | Dashboard action: an operator JWT session, or a request carrying `X-KestrelMQ-Client: dashboard`. |
+| `mcp` | MCP tool call at `/mcp`: `send_event` or `replay_delivery`. |
 
-A replay overwrites the delivery's `triggeredBy` with the source of the replay. The field is informational and never used for authorization.
+Replaying a delivery (`POST /v1/deliveries/:id/replay` or MCP `replay_delivery`) updates `triggeredBy` to the caller that triggered the replay so operators can audit agent-initiated vs. human-initiated recoveries. The field is informational and never used for authorization.

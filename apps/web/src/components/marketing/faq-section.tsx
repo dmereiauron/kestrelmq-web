@@ -51,8 +51,43 @@ const FAQ_ITEMS: { q: string; a: ReactNode }[] = [
         or <code>pip install kestrelmq</code> (Python 3.10+, sync and async
         clients). Both send events and verify webhook signatures, including
         during secret rotation. Any other language can call the REST API
-        directly; see the{" "}
+        directly, and the dashboard Delivery Inspector generates ready-to-run{" "}
+        <strong>Node.js</strong>, <strong>Python</strong> and{" "}
+        <strong>Go</strong> HMAC verification snippets for any attempt; see the{" "}
         <Link href="/docs/getting-started/quickstart">quickstart</Link>.
+      </>
+    ),
+  },
+  {
+    q: "How can I test retries, DLQ and HMAC signatures without ngrok or webhook.site?",
+    a: (
+      <>
+        Use the built-in <strong>Echo Sandbox</strong> at{" "}
+        <code>/v1/sandbox/sink/:workspaceId</code> (with optional{" "}
+        <code>/200</code>, <code>/500</code>, <code>/429</code> or{" "}
+        <code>/timeout</code> modes). It records incoming requests inside your
+        own workspace, returns diagnostic JSON including{" "}
+        <code>signatureValid</code>, and exercises retries and{" "}
+        <code>deliveries-dlq</code> with zero external tunnels — see{" "}
+        <Link href="/docs/concepts/testing-webhooks">testing webhooks</Link>.
+      </>
+    ),
+  },
+  {
+    q: "How do Claude Code and Cursor inspect my routing topology via MCP without exposing secrets?",
+    a: (
+      <>
+        Point your editor at <code>/mcp</code> with a workspace{" "}
+        <code>kmq_live_</code> API key. Alongside 6 strict Zod-validated tools,
+        KestrelMQ exposes 4 read-only resources:{" "}
+        <code>kestrelmq://schemas</code>, <code>kestrelmq://templates</code>,{" "}
+        <code>kestrelmq://routing-rules</code> (URLs reduced to their origin)
+        and <code>kestrelmq://integrations</code> (channel, provider,{" "}
+        <code>maxConcurrency</code> and pause state — credentials and signing
+        secrets are never included). Every event and replay also records{" "}
+        <code>triggeredBy</code> (<code>api</code>, <code>dashboard</code> or{" "}
+        <code>mcp</code>); see the{" "}
+        <Link href="/docs/mcp/mcp-server">MCP server docs</Link>.
       </>
     ),
   },

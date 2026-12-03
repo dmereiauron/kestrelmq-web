@@ -18,7 +18,7 @@ type McpTarget = "cloud" | "self-hosted";
 
 const MCP_URLS: Record<McpTarget, string> = {
   cloud: "https://api.kestrelmq.dev/mcp",
-  "self-hosted": "http://localhost:3000/mcp",
+  "self-hosted": "http://localhost:8080/mcp",
 };
 
 const MCP_TARGET_LABELS: Record<McpTarget, string> = {
@@ -210,13 +210,13 @@ export function McpSection() {
               <p className="pt-3 font-sans text-[11.5px] leading-[1.5] text-text-muted">
                 {target === "cloud"
                   ? "KestrelMQ Cloud endpoint. Create a workspace API key in the dashboard."
-                  : "Local or self-hosted gateway on port 3000. Swap the host for your own domain in production."}
+                  : "Self-hosted gateway on port 8080 (selfhost-up.sh) or 3000 in local dev. Swap the host for your domain in production."}
               </p>
             </div>
 
             <div className="flex flex-wrap items-center gap-2 border-t border-border bg-bg-elevated px-4 py-3">
               <span className="font-mono text-[10.5px] text-text-muted">
-                6 tools · 4 resources · Streamable HTTP
+                6 tools · 4 resources · triggeredBy: mcp audit · Streamable HTTP
               </span>
             </div>
           </div>

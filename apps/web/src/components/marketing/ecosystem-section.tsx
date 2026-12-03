@@ -162,24 +162,49 @@ export function EcosystemSection() {
         </div>
 
         <article className="flex flex-col gap-3 rounded-[10px] border border-border bg-bg-card p-5">
-          <div className="flex items-center gap-2">
-            <FlaskConical className="size-4 text-accent-primary" />
-            <h3 className="font-sans text-[14px] font-semibold text-text-primary">
-              Built-in Echo Sandbox
-            </h3>
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex items-center gap-2">
+              <FlaskConical className="size-4 text-accent-primary" />
+              <h3 className="font-sans text-[14px] font-semibold text-text-primary">
+                Built-in Echo Sandbox &amp; Signature Verifier
+              </h3>
+            </div>
+            <span className="rounded-[5px] border border-border bg-bg-elevated px-2 py-0.5 font-mono text-[10.5px] text-text-secondary">
+              Zero external tunnels
+            </span>
           </div>
           <p className="font-sans text-[13px] leading-[1.6] text-text-secondary">
-            Test delivery, retries and the dead-letter queue without third-party
-            services. Make the sink answer 200, 500, 429 or time out, and check
-            HMAC signatures. AI agents can read the routing topology through MCP
-            Topology Resources.
+            Test retries, dead-letter routing and HMAC-SHA256 signatures in 10
+            seconds without <code className="font-mono text-[12px]">webhook.site</code>{" "}
+            or local tunnels. Point any route at{" "}
+            <code className="font-mono text-[12px]">
+              /v1/sandbox/sink/:workspaceId
+            </code>{" "}
+            to simulate <code className="font-mono text-[12px]">200</code>,{" "}
+            <code className="font-mono text-[12px]">500</code>,{" "}
+            <code className="font-mono text-[12px]">429</code> or{" "}
+            <code className="font-mono text-[12px]">timeout</code> responses with{" "}
+            <code className="font-mono text-[12px]">signatureValid</code>{" "}
+            diagnostics, copy pre-filled Node.js, Python and Go snippets from
+            the Delivery Inspector, and let AI agents discover your routing
+            graph safely via secret-redacted MCP Topology Resources (
+            <code className="font-mono text-[12px]">kestrelmq://routing-rules</code>
+            ,{" "}
+            <code className="font-mono text-[12px]">kestrelmq://integrations</code>
+            ).
           </p>
           <div className="flex flex-wrap items-center gap-4">
             <Link href="/docs/concepts/testing-webhooks" className={linkClass}>
-              Testing webhooks
+              Echo Sandbox guide
+            </Link>
+            <Link
+              href="/blog/test-webhook-retries-hmac-without-tunnels"
+              className={linkClass}
+            >
+              10-second retry walkthrough
             </Link>
             <Link href="/docs/mcp/mcp-server" className={linkClass}>
-              MCP resources
+              MCP topology resources
             </Link>
           </div>
         </article>

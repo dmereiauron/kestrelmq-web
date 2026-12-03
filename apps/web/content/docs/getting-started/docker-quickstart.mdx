@@ -1,7 +1,7 @@
 ---
 title: Self-Hosting with Docker
 description: Self-host KestrelMQ in 5 minutes with ./scripts/selfhost-up.sh and docker-compose.selfhost.yml (PostgreSQL, Redis, API, worker and dashboard), or configure the development Docker Compose stack by hand.
-updated: Updated 2026-12-02
+updated: Updated 2026-12-03
 readTime: ~6 min read
 badge: Docker Compose
 ---
@@ -116,7 +116,9 @@ BACKOFF_SCALE_FACTOR=1
 | `RATE_LIMIT_WINDOW_MS` | No | `60000` | Sliding-window duration in milliseconds. |
 | `RATE_LIMIT_FREE_MAX` | No | `60` | Max requests per window for `FREE` workspaces (`PRO`: `3000`). |
 | `BILLING_MODE` | No | `self-hosted` | `self-hosted` lets operators switch a workspace between `FREE` (`60` req/min, `10k` deliveries/mo, 7-day retention) and `PRO` (`3,000` req/min, `500k` deliveries/mo, 30-day retention) from the dashboard; `cloud` disables self-serve plan switching (`canSelfManagePlan: false`) and defers to Cloud Billing. |
-| `BACKOFF_SCALE_FACTOR` | No | `1` | Multiplier applied to the `10s -> 1m -> 5m -> 30m -> 2h` retry schedule. |
+| `BACKOFF_SCALE_FACTOR` | No | `1` | Multiplier applied to the `10s -> 1m -> 5m -> 30m -> 2h` retry schedule (set `0.01` on test stacks for sub-minute DLQ testing). |
+| `MAX_QUEUE_WAITING_JOBS` | No | — | Global BullMQ `deliveries` waiting-job cap; when exceeded, ingestion returns `503 Service Unavailable` with `Retry-After`. |
+| `PUBLIC_API_URL` / `SANDBOX_INTERNAL_URL` | No | `http://localhost:8080` | Origin allowed for the workspace's [Echo Sandbox](/docs/concepts/testing-webhooks) (`/v1/sandbox/sink/:workspaceId`) and internal container target (`http://core-api:8080` in `docker-compose.selfhost.yml`). |
 
 ### 3. Start the Stack & Apply Migrations
 

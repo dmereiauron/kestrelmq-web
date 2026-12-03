@@ -1,7 +1,7 @@
 ---
 title: TypeScript SDK
 description: Official @kestrelmq/sdk client for single and streaming CSV bulk ingestion, cursor-paginated delivery inspection, replay/cancel operations, analytics, and RFC 9457 error handling.
-updated: Updated 2026-11-28
+updated: Updated 2026-12-03
 readTime: ~6 min read
 badge: "@kestrelmq/sdk"
 ---
@@ -166,14 +166,14 @@ try {
 } catch (err) {
   if (err instanceof KestrelApiError) {
     console.error({
-      status: err.status,             // 400 (or 429 on rate limit)
+      status: err.status,             // 400 (or 429 on rate limit, 503 on queue backpressure)
       type: err.type,                 // "https://errors.kestrelmq.dev/bad-request"
       title: err.title,               // "Bad Request"
       detail: err.detail,
       instance: err.instance,         // "/v1/events"
       timestamp: err.timestamp,
       errors: err.errors,             // readonly string[] (e.g. Ajv validation messages)
-      retryAfterSec: err.retryAfterSec, // parsed from Retry-After on 429
+      retryAfterSec: err.retryAfterSec, // parsed from Retry-After on 429 or 503 backpressure
       requestId: err.requestId,       // X-Request-Id correlation ID
     });
   } else if (err instanceof KestrelTimeoutError) {
@@ -207,4 +207,4 @@ export async function POST(request: Request) {
 }
 ```
 
-During a [secret rotation](/blog/hmac-webhook-signatures-secret-rotation) grace window the header is `v1=<new>,v1=<old>`. The function accepts the request when **any** `v1=` entry matches, so a receiver still configured with the old secret keeps verifying. `timestamp` may be omitted when the header carries it inline (`t=<unix>,v1=<hex>`); conflicting timestamps are rejected.
+During a [secret rotation](/blog/hmac-webhook-signatures-secret-rotation) grace window the header is `v1=<new>,v1=<old>`. The function accepts the request when **any** `v1=` entry matches, so a receiver still configured with the old secret keeps verifying. `timestamp` may be omitted when the header carries it inline (`t=<unix>,v1=<hex>`); conflicting timestamps are rejected. You can also inspect any webhook attempt in the dashboard **Delivery Inspector → Verify Signature** tab to copy a pre-filled **Node.js**, **Python**, or **Go** snippet.

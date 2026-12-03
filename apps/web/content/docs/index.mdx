@@ -1,19 +1,19 @@
 ---
 title: Introduction
 description: Self-hosted multi-tenant notification orchestration and guaranteed webhook delivery platform built on NestJS 12, PostgreSQL 18, and Redis 8.2 / BullMQ 6.
-updated: Updated 2026-11-28
+updated: Updated 2026-12-03
 readTime: ~4 min read
 badge: Core Architecture
 ---
 
-KestrelMQ is a self-hosted operational control plane for guaranteed outbound webhook, email, and Telegram delivery, signed inbound webhook buffering, and native MCP agent tooling. Your backend emits one structured event and KestrelMQ handles schema validation, fan-out routing, cryptographic signing, exponential retries, and dead-letter recovery.
+KestrelMQ is a self-hosted operational control plane for guaranteed outbound webhook, email, and Telegram delivery, signed inbound webhook buffering, built-in Echo Sandbox testing, and native MCP agent tooling. Your backend emits one structured event and KestrelMQ handles schema validation, fan-out routing, cryptographic signing, exponential retries, and dead-letter recovery.
 
 ## Split API Gateway & BullMQ Workers
 
 KestrelMQ enforces a strict process boundary between **ingestion** (`node dist/main.js`) and **execution** (`node dist/worker.js`):
 
-- **Stateless API Gateway (`<10ms` p99):** Authenticates the `kmq_live_` workspace API key (`Authorization: Bearer` or `X-API-Key`), enforces sliding-window rate limits, locks the `Idempotency-Key`, validates `payload` against **Ajv** JSON Schemas (`DISABLED`, `WARN`, or `STRICT`), writes the event and delivery records in a single PostgreSQL 18 transaction, enqueues BullMQ jobs, and immediately returns `202 Accepted`. The HTTP gateway **never** makes outbound network calls to external providers.
-- **Isolated BullMQ Workers:** Dedicated worker processes consume from the `deliveries` queue (`concurrency: 10`) and `maintenance` queue, decrypt integration credentials in memory, render sandboxed Handlebars templates, invoke provider adapters under a strict `10s` timeout, and persist masked `delivery_attempts` audit rows.
+- **Stateless API Gateway (`<10ms` p99):** Authenticates the `kmq_live_` workspace API key (`Authorization: Bearer` or `X-API-Key`), enforces sliding-window rate limits and global queue backpressure (`503 Service Unavailable` + `Retry-After` when `MAX_QUEUE_WAITING_JOBS` is exceeded), locks the `Idempotency-Key`, validates `payload` against **Ajv** JSON Schemas (`DISABLED`, `WARN`, or `STRICT`), writes the event and delivery records (with `triggeredBy`: `api` | `dashboard` | `mcp`) in a single PostgreSQL 18 transaction, enqueues BullMQ jobs, and immediately returns `202 Accepted`. The HTTP gateway **never** makes outbound network calls to external providers.
+- **Isolated BullMQ Workers:** Dedicated worker processes consume from the `deliveries` queue (`concurrency: 10`, honoring per-integration `maxConcurrency` limits `1..50`) and `maintenance` queue, decrypt integration credentials in memory, render sandboxed Handlebars templates, invoke provider adapters under a strict `10s` timeout, and persist masked `delivery_attempts` audit rows.
 
 ```bash title="architecture-processes.sh"
 # Stateless HTTP API & MCP Server (<10ms ingestion, zero outbound I/O)
@@ -90,7 +90,7 @@ export function verifyKestrelSignature(
 }
 ```
 
-Both official SDKs ship this verifier, including support for the `v1=<new>,v1=<old>` header sent during secret rotation: `verifyWebhookSignature` in [`@kestrelmq/sdk`](/docs/sdk/typescript-sdk#verify-webhook-signatures-verifywebhooksignature) and `verify_webhook_signature` in the [`kestrelmq` Python SDK](/docs/sdk/python-sdk#verify-webhook-signatures-verify_webhook_signature).
+Both official SDKs ship this verifier, including support for the `v1=<new>,v1=<old>` header sent during secret rotation: `verifyWebhookSignature` in [`@kestrelmq/sdk`](/docs/sdk/typescript-sdk#verify-webhook-signatures-verifywebhooksignature) and `verify_webhook_signature` in the [`kestrelmq` Python SDK](/docs/sdk/python-sdk#verify-webhook-signatures-verify_webhook_signature). Inside the dashboard **Delivery Inspector**, the **Verify Signature** tab also generates copy-paste **Node.js**, **Python**, and **Go** verification snippets for any recorded attempt, and the built-in [Echo Sandbox](/docs/concepts/testing-webhooks) (`/v1/sandbox/sink/:workspaceId`) lets you test `200`, `500`, `429`, and `timeout` responses plus `signatureValid` verification with zero external tunnels.
 
 ## Official SDKs
 
