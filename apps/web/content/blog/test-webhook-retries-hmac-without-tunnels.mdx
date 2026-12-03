@@ -17,16 +17,16 @@ Testing a webhook sender usually means a public request bin or a tunnel to your 
 
 ## Pick how the receiver fails
 
-Use your workspace id and add `?simulate=`:
+Use your workspace ID with either `/v1/sandbox/sink/<workspaceId>/<mode>` or `?simulate=<mode>`:
 
-```text
-/v1/sandbox/sink/<workspaceId>?simulate=200      delivered
-/v1/sandbox/sink/<workspaceId>?simulate=500      retried, then dead-lettered
-/v1/sandbox/sink/<workspaceId>?simulate=429      retried (Retry-After: 5 in the response)
-/v1/sandbox/sink/<workspaceId>?simulate=timeout  answers after 12s, worker gives up at 10s
+```text title="Echo Sandbox response modes"
+/v1/sandbox/sink/<workspaceId>/200      delivered (200 OK)
+/v1/sandbox/sink/<workspaceId>/500      retried, then dead-lettered
+/v1/sandbox/sink/<workspaceId>/429      retried (Retry-After: 5 in the response)
+/v1/sandbox/sink/<workspaceId>/timeout  answers after 12s, worker gives up at 10s
 ```
 
-Set that URL on a webhook integration, add a routing rule and send an event. [Testing Webhooks](/docs/concepts/testing-webhooks) has the setup, including the `PUBLIC_API_URL` requirement for self-hosted stacks.
+In the dashboard, click **Test with Echo Sandbox** on **Deliveries** (or **Create Sandbox Endpoint** on **Routing Rules**), or set that URL on a webhook integration, add a routing rule, and send an event. [Testing Webhooks](/docs/concepts/testing-webhooks) has the full setup, including the `PUBLIC_API_URL` and `SANDBOX_INTERNAL_URL` variables for self-hosted stacks.
 
 ## Watch the retries
 
@@ -54,10 +54,38 @@ curl -X POST "$KESTRELMQ_BASE_URL/v1/sandbox/sink/$WORKSPACE_ID" \
   --data-raw "$BODY"
 ```
 
-The response includes `"signatureValid": true`. Change one byte of the body after signing and it becomes `false`.
+The response returns diagnostic JSON (`receivedAt`, `method`, `headers`, `body`, `signatureValid`) — change one byte of the body after signing and `signatureValid` flips to `false`:
 
-To verify in your own receiver, open the delivery in the **Delivery Inspector**, choose **Verify Signature** and copy the Node.js, Python or Go snippet. Add a 300 second timestamp check, as described in [secret rotation and verification](/blog/hmac-webhook-signatures-secret-rotation).
+```json title="200 OK · diagnostic response"
+{
+  "receivedAt": "2026-12-03T12:00:01.142Z",
+  "method": "POST",
+  "headers": {
+    "content-type": "application/json",
+    "x-kestrelmq-timestamp": "1764763201",
+    "x-kestrelmq-signature": "v1=9c4e2b8f01d7a63e54b109c8a72f6d41e80b3c529a14f7d603e8b2c1a490f512"
+  },
+  "body": { "event": "order.paid" },
+  "signatureValid": true
+}
+```
+
+To verify in your own receiver, open the delivery in the **Delivery Inspector**, choose **Verify Signature**, and copy the pre-filled **Node.js**, **Python**, or **Go** snippet. Add a 300-second timestamp check, as described in [secret rotation and verification](/blog/hmac-webhook-signatures-secret-rotation).
 
 ## Keep test data fake
 
 The sink URL needs no API key. Anyone who knows it can post to it, so don't send customer data there.
+
+## FAQ
+
+### Can I test webhook retries without ngrok or a request bin?
+
+Yes. KestrelMQ has a built-in Echo Sandbox at `/v1/sandbox/sink/:workspaceId` that answers `200`, `500`, `429` or times out, so retries and the dead-letter queue can be exercised inside your own stack.
+
+### How long does it take for a failing delivery to reach the dead-letter queue?
+
+About 36 minutes with the default 5 attempts and backoff delays of 10s, 1m, 5m and 30m. On a test stack, `BACKOFF_SCALE_FACTOR=0.01` on the worker reduces that to under a minute.
+
+### How do I check that a webhook signature is valid?
+
+The Echo Sandbox returns `signatureValid` for each signed request, and the Delivery Inspector generates HMAC-SHA256 verification snippets for Node.js, Python and Go.

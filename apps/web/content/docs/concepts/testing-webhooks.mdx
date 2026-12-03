@@ -6,10 +6,11 @@ readTime: ~4 min read
 badge: Echo Sandbox
 ---
 
-The **Echo Sandbox** is a webhook receiver built into the KestrelMQ API. It records what your workspace sends, answers with the status you choose and checks the HMAC signature. No external request bin or tunnel is needed.
+The **Echo Sandbox** is a webhook receiver built into the KestrelMQ API. It records what your workspace sends, answers with the status you choose, and checks the HMAC-SHA256 signature — no external `webhook.site` request bin or local tunnel (`ngrok`, `cloudflared`) is needed.
 
-```text
+```text title="Echo Sandbox URLs"
 {API_ORIGIN}/v1/sandbox/sink/:workspaceId
+{API_ORIGIN}/v1/sandbox/sink/:workspaceId/:mode
 ```
 
 ## Response modes
@@ -21,11 +22,11 @@ The **Echo Sandbox** is a webhook receiver built into the KestrelMQ API. It reco
 | `429` | `429` with `Retry-After: 5` | `RETRYING` on the KestrelMQ backoff schedule, then `FAILED` |
 | `timeout` | Waits 12s before answering | The worker gives up at 10s, then retries |
 
-Choose a mode per URL with `?simulate=500` or `/v1/sandbox/sink/:workspaceId/500`. Without either, the sink uses the mode saved for the workspace in the dashboard (`PATCH .../config` with `{"mode":"500"}`, `OWNER` or `ADMIN`), which expires after 24 hours.
+Choose a mode per URL with `/v1/sandbox/sink/:workspaceId/:mode` (for example `/v1/sandbox/sink/:workspaceId/500`) or `?simulate=500`. Without either, the sink uses the mode saved for the workspace in the dashboard (`GET` / `PATCH /v1/sandbox/sink/:workspaceId/config` with `{"mode":"500"}`, `OWNER` or `ADMIN`), which expires after 24 hours.
 
 ## Create the integration
 
-In the dashboard, open **Routing Rules** and click **Create Sandbox Endpoint** in the Echo Sandbox panel, then route an event to that integration. With the API:
+In the dashboard, click **Test with Echo Sandbox** on **Deliveries** or open **Routing Rules** and click **Create Sandbox Endpoint** in the Echo Sandbox panel, then route an event to that integration. With the API:
 
 ```json title="POST /v1/integrations"
 {
@@ -44,12 +45,27 @@ Add a [routing rule](/docs/concepts/routing-rules) for the integration and send 
 
 ## Inspect requests and signatures
 
-The sink's response, and `GET /v1/sandbox/sink/:workspaceId/requests` (Access JWT), include:
+The sink's diagnostic JSON response, and `GET /v1/sandbox/sink/:workspaceId/requests` (Access JWT), include `receivedAt`, `method`, `headers`, `body`, and `signatureValid`:
+
+```json title="Diagnostic JSON · Echo Sandbox"
+{
+  "receivedAt": "2026-12-03T12:00:01.142Z",
+  "method": "POST",
+  "headers": {
+    "content-type": "application/json",
+    "user-agent": "KestrelMQ-Webhook/1.0",
+    "x-kestrelmq-timestamp": "1764763201",
+    "x-kestrelmq-signature": "v1=9c4e2b8f01d7a63e54b109c8a72f6d41e80b3c529a14f7d603e8b2c1a490f512"
+  },
+  "body": { "orderId": "ord_9812", "amount": 4900 },
+  "signatureValid": true
+}
+```
 
 - `signatureValid`: `true` or `false` from checking `X-KestrelMQ-Signature` against the workspace signing secret (and the previous secret during rotation); `null` when the request has no signature headers.
 - `headers` and `body` as received. `Authorization`, cookies and other credential headers are redacted, and bodies are cut at 16,384 characters.
 
-The last 20 requests are kept for 24 hours. For deliveries, the response is also stored on the attempt, visible in the Delivery Inspector.
+The last 20 requests are kept for 24 hours. For deliveries, the response is also stored on the attempt in the **Delivery Inspector**, where the **Verify Signature** tab generates ready-to-run **Node.js**, **Python**, and **Go** HMAC-SHA256 verification snippets from the attempt's `x-kestrelmq-signature` and `x-kestrelmq-timestamp` headers.
 
 ## Retry and DLQ timing
 

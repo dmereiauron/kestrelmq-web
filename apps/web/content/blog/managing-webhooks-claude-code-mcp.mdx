@@ -94,7 +94,14 @@ The server is stateless Streamable HTTP, so it needs no session affinity behind 
 | `get_analytics_summary` | `window?` (`24h`, `7d`, `30d`) | Totals, status counts, success rate, avg and p95 duration |
 | `toggle_inbound_source` | `sourceId`, `action` (`pause`, `resume`) | Buffers inbound webhooks as `PAUSED`, or drains them |
 
-Four read-only resources let the agent learn your contracts and topology before it sends anything: `kestrelmq://routing-rules`, `kestrelmq://integrations`, `kestrelmq://schemas` (event names, validation mode, JSON Schemas) and `kestrelmq://templates` (placeholders and the routes that use them). Every tool uses a strict schema, so unknown arguments are rejected, and none accepts a `workspaceId`.
+Four read-only resources let the agent learn your contracts and topology before it sends anything:
+
+- `kestrelmq://schemas`: event names, validation modes (`DISABLED`, `WARN`, `STRICT`), dot-path variables and JSON Schemas.
+- `kestrelmq://templates`: Handlebars placeholders and the routing rules attached to each template.
+- `kestrelmq://routing-rules`: active and inactive routing topology (`eventName`, `integrationId`, `integrationName`, `channel`, `templateId`, and `targetOverride` with URLs reduced to their origin).
+- `kestrelmq://integrations`: channels, providers, `isActive`, `maxConcurrency`, and `pausedReason` — credentials, signing secrets, and full webhook URLs are never exposed.
+
+Every tool uses a strict schema, so unknown arguments are rejected, and none accepts a `workspaceId`. When an agent calls `send_event` or `replay_delivery`, KestrelMQ records `triggeredBy: "mcp"` (alongside `"api"` and `"dashboard"`) on the event and delivery audit trail, and agents can route test events to the built-in [Echo Sandbox](/docs/concepts/testing-webhooks) (`/v1/sandbox/sink/:workspaceId`) without external tunnels.
 
 ## A real debugging session
 
@@ -180,7 +187,7 @@ With a workspace API key (`kmq_live_...`) sent as an Authorization Bearer header
 
 ### Which MCP tools does KestrelMQ expose?
 
-Six tools with strict Zod schemas (send_event, list_deliveries, inspect_delivery, replay_delivery, get_analytics_summary and toggle_inbound_source) plus the resources `kestrelmq://schemas` and `kestrelmq://templates`.
+Six tools with strict Zod schemas (`send_event`, `list_deliveries`, `inspect_delivery`, `replay_delivery`, `get_analytics_summary` and `toggle_inbound_source`) plus the four read-only resources `kestrelmq://schemas`, `kestrelmq://templates`, `kestrelmq://routing-rules` and `kestrelmq://integrations`.
 
 ### Does it work with Cursor?
 

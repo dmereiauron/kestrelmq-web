@@ -30,18 +30,19 @@ Publisher and maintainer: KestrelMQ Engineering (KestrelMQ Core Maintainers), ht
 ## Architecture
 
 - API gateway: NestJS service exposing \`/v1\` REST endpoints and a \`/mcp\` Model Context Protocol endpoint.
-- Storage: PostgreSQL is the source of truth for events, deliveries, and delivery attempts (transactional outbox).
-- Queues: Redis + BullMQ \`deliveries\` queue (concurrency 10), \`deliveries-dlq\` dead-letter queue, a \`maintenance\` queue, and an \`outbox-sweeper\` queue (60s repeatable job that re-enqueues PENDING deliveries stale for 30s).
+- Storage: PostgreSQL is the source of truth for events, deliveries, and delivery attempts (transactional outbox). Events and deliveries record \`triggeredBy\` (\`api\` | \`dashboard\` | \`mcp\`).
+- Queues & traffic shaping: Redis + BullMQ \`deliveries\` queue (concurrency 10, honoring per-integration \`maxConcurrency\` limits \`1..50\`), \`deliveries-dlq\` dead-letter queue, a \`maintenance\` queue, and an \`outbox-sweeper\` queue (60s repeatable job that re-enqueues PENDING deliveries stale for 30s). When waiting jobs exceed \`MAX_QUEUE_WAITING_JOBS\`, ingestion returns \`503 Service Unavailable\` with a \`Retry-After\` header (global queue backpressure).
 - Workers: isolated BullMQ workers decrypt integration credentials (AES-256-GCM), render Handlebars templates, and call providers with a 10s timeout.
 - Retries: exponential backoff 10s -> 1m -> 5m -> 30m -> 2h with ±10% jitter; 5 attempts by default; fatal 4xx fail immediately.
-- Security: workspace-scoped SHA-256 API keys, HMAC-signed outbound webhooks (\`X-KestrelMQ-Timestamp\` + \`X-KestrelMQ-Signature: v1=<hex>\`, \`X-KestrelMQ-Delivery-Id\` / \`X-KestrelMQ-Event-Id\` for idempotency; \`POST /v1/workspaces/:id/rotate-secret\` keeps the previous secret for a grace window (\`gracePeriodHours\`, default 24 via \`SECRET_ROTATION_GRACE_HOURS\`, \`0\` = immediate) and emits \`v1=<new_hex>,v1=<old_hex>\` so receivers checking all \`v1=\` signatures rotate with zero downtime), SSRF protection for outbound requests.
+- Security: workspace-scoped SHA-256 API keys, HMAC-signed outbound webhooks (\`X-KestrelMQ-Timestamp\` + \`X-KestrelMQ-Signature: v1=<hex>\`, \`X-KestrelMQ-Delivery-Id\` / \`X-KestrelMQ-Event-Id\` for idempotency; \`POST /v1/workspaces/:id/rotate-secret\` keeps the previous secret for a grace window (\`gracePeriodHours\`, default 24 via \`SECRET_ROTATION_GRACE_HOURS\`, \`0\` = immediate) and emits \`v1=<new_hex>,v1=<old_hex>\` so receivers checking all \`v1=\` signatures rotate with zero downtime), DNS-pinned SSRF protection for outbound requests.
 
 ## Core APIs
 
-- \`POST /v1/events\`: ingest an event (supports \`idempotencyKey\`, \`deliverAt\`).
-- \`GET /v1/deliveries/:id\`: delivery detail with attempts.
-- \`POST /v1/deliveries/:id/replay\`: replay a FAILED delivery with a fresh retry budget.
+- \`POST /v1/events\`: ingest an event (supports \`idempotencyKey\`, \`deliverAt\`; returns \`503\` + \`Retry-After\` if \`MAX_QUEUE_WAITING_JOBS\` is exceeded).
+- \`GET /v1/deliveries\` and \`GET /v1/deliveries/:id\`: cursor-paginated deliveries and attempt timelines (includes \`triggeredBy\`: \`api\` | \`dashboard\` | \`mcp\`).
+- \`POST /v1/deliveries/:id/replay\`: replay a FAILED delivery with a fresh retry budget (updates \`triggeredBy\`).
 - \`POST /v1/deliveries/:id/cancel\`: cancel an uncompleted delivery.
+- \`POST /v1/integrations\` and \`PATCH /v1/integrations/:id\`: create or update outbound integrations, including per-integration \`maxConcurrency\` (\`1..50\`) and \`isActive\` resume.
 - \`PATCH /v1/workspaces/:id\` (\`alertWebhookUrl\`, \`dlqAlertsEnabled\`) and \`POST /v1/workspaces/:id/alerts/test\`: Workspace System Alerts.
 
 ## Official SDKs
@@ -65,22 +66,22 @@ Both SDKs are MIT licensed, send events (\`POST /v1/events\`) and verify outboun
 - Alerts: \`dlq.threshold\` when a delivery is dead-lettered (at most one per event name every 5 minutes); quota alerts at 80% and 100% on KestrelMQ Cloud; \`alert.test\`.
 - Docs: ${site}/docs/concepts/system-alerts
 
-## Built-in Echo Sandbox
+## Built-in Echo Sandbox & Signature Verifier
 
-- \`/v1/sandbox/sink/:workspaceId\` is a built-in webhook receiver: test delivery, retries and the dead-letter queue without third-party request bins or tunnels.
-- Modes \`200\`, \`500\`, \`429\`, \`timeout\` (\`?simulate=\`); reports \`signatureValid\` for HMAC-signed requests.
+- \`/v1/sandbox/sink/:workspaceId\` (and optional \`/:mode\` or \`?simulate=\` supporting \`200\`, \`500\`, \`429\`, \`timeout\`) is a built-in webhook receiver: test delivery, retries, dead-letter routing and HMAC signatures without \`webhook.site\` or local tunnels (\`ngrok\`, \`cloudflared\`).
+- Returns diagnostic JSON (\`receivedAt\`, \`method\`, \`headers\`, \`body\`, \`signatureValid\`) and stores the last 20 requests for 24 hours (\`GET /v1/sandbox/sink/:workspaceId/requests\`, workspace mode via \`GET\`/\`PATCH /v1/sandbox/sink/:workspaceId/config\`).
 - Default backoff reaches the dead-letter queue after about 36 minutes; \`BACKOFF_SCALE_FACTOR=0.01\` on a test worker makes it under a minute.
-- The Delivery Inspector generates HMAC-SHA256 verification snippets for Node.js, Python and Go.
+- Interactive HMAC Signature Verifier: inside the dashboard **Delivery Inspector → Verify Signature** tab, KestrelMQ generates ready-to-run **Node.js**, **Python**, and **Go** verification snippets populated with that attempt's \`x-kestrelmq-signature\`, \`x-kestrelmq-timestamp\`, and raw body (handling comma-separated \`v1=<new>,v1=<old>\` rotation headers).
 - Docs: ${site}/docs/concepts/testing-webhooks
 
 ## Key Endpoints & MCP
 
 - API: https://api.kestrelmq.dev
-- MCP: https://api.kestrelmq.dev/mcp (6 tools, 4 resources)
+- MCP: https://api.kestrelmq.dev/mcp (6 tools, 4 read-only resources)
 - SDKs: \`@kestrelmq/sdk\` (${NPM_SDK_URL}), \`kestrelmq\` (${PYPI_SDK_URL})
 - Full text of all docs and posts: ${site}/llms-full.txt
 
-Endpoint \`POST /mcp\` (stateless Streamable HTTP, \`Authorization: Bearer kmq_live_...\`). Tools: \`send_event\`, \`list_deliveries\`, \`inspect_delivery\`, \`replay_delivery\`, \`get_analytics_summary\`, \`toggle_inbound_source\` (6 total, strict Zod schemas). Read-only resources: \`kestrelmq://schemas\`, \`kestrelmq://templates\`, and the MCP Topology Resources \`kestrelmq://routing-rules\` and \`kestrelmq://integrations\` (no credentials or full webhook URLs). Events and deliveries record \`triggeredBy\` (\`api\`, \`dashboard\`, \`mcp\`).
+Endpoint \`POST /mcp\` (stateless Streamable HTTP, \`Authorization: Bearer kmq_live_...\`). Tools: \`send_event\`, \`list_deliveries\`, \`inspect_delivery\`, \`replay_delivery\`, \`get_analytics_summary\`, \`toggle_inbound_source\` (6 total, strict Zod schemas). Read-only resources: \`kestrelmq://schemas\`, \`kestrelmq://templates\`, and secret-redacted MCP Topology Resources \`kestrelmq://routing-rules\` (URL targets reduced to origin) and \`kestrelmq://integrations\` (\`channel\`, \`provider\`, \`isActive\`, \`maxConcurrency\`, \`pausedReason\` — credentials, signing secrets and full webhook URLs never included). Events and replays record \`triggeredBy\` (\`api\` | \`dashboard\` | \`mcp\`) for audit attribution.
 - Reference: ${site}/docs/mcp/mcp-server
 
 ## Documentation

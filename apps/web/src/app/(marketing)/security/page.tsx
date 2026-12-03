@@ -318,8 +318,18 @@ export default function SecurityPage() {
             <code className="rounded-[4px] border border-border bg-bg-elevated px-1.5 py-0.5 font-mono text-xs text-text-primary">
               X-KestrelMQ-Timestamp
             </code>
-            . On the ingress path, Inbound Gateways verify Stripe, Shopify,
-            GitHub, and custom HMAC signatures using{" "}
+            . In the dashboard Delivery Inspector, the{" "}
+            <strong className="font-semibold text-text-primary">
+              Verify Signature
+            </strong>{" "}
+            tab generates ready-to-run Node.js, Python, and Go verification
+            snippets for any recorded attempt, while the built-in Echo Sandbox (
+            <code className="rounded-[4px] border border-border bg-bg-elevated px-1.5 py-0.5 font-mono text-xs text-text-primary">
+              /v1/sandbox/sink/:workspaceId
+            </code>
+            ) verifies signatures live without external request bins. On the
+            ingress path, Inbound Gateways verify Stripe, Shopify, GitHub, and
+            custom HMAC signatures using{" "}
             <code className="rounded-[4px] border border-border bg-bg-elevated px-1.5 py-0.5 font-mono text-xs text-text-primary">
               crypto.timingSafeEqual
             </code>{" "}
@@ -525,8 +535,40 @@ export default function SecurityPage() {
             <code className="rounded-[4px] border border-border bg-bg-elevated px-1.5 py-0.5 font-mono text-xs text-text-primary">
               ratelimit:workspace:{"{workspaceId}"}
             </code>
-            ) isolate noisy-neighbor bursts before database writes, and a daily
-            maintenance worker automatically purges expired{" "}
+            ), per-integration concurrency caps (
+            <code className="rounded-[4px] border border-border bg-bg-elevated px-1.5 py-0.5 font-mono text-xs text-text-primary">
+              maxConcurrency
+            </code>{" "}
+            1..50), and global queue backpressure (
+            <code className="rounded-[4px] border border-border bg-bg-elevated px-1.5 py-0.5 font-mono text-xs text-text-primary">
+              503 Service Unavailable
+            </code>{" "}
+            +{" "}
+            <code className="rounded-[4px] border border-border bg-bg-elevated px-1.5 py-0.5 font-mono text-xs text-text-primary">
+              Retry-After
+            </code>{" "}
+            above{" "}
+            <code className="rounded-[4px] border border-border bg-bg-elevated px-1.5 py-0.5 font-mono text-xs text-text-primary">
+              MAX_QUEUE_WAITING_JOBS
+            </code>
+            ) isolate noisy-neighbor bursts before database or Redis exhaustion.
+            Every event and replay records{" "}
+            <code className="rounded-[4px] border border-border bg-bg-elevated px-1.5 py-0.5 font-mono text-xs text-text-primary">
+              triggeredBy
+            </code>{" "}
+            (
+            <code className="rounded-[4px] border border-border bg-bg-elevated px-1.5 py-0.5 font-mono text-xs text-text-primary">
+              api
+            </code>
+            ,{" "}
+            <code className="rounded-[4px] border border-border bg-bg-elevated px-1.5 py-0.5 font-mono text-xs text-text-primary">
+              dashboard
+            </code>
+            , or{" "}
+            <code className="rounded-[4px] border border-border bg-bg-elevated px-1.5 py-0.5 font-mono text-xs text-text-primary">
+              mcp
+            </code>
+            ), and a daily maintenance worker automatically purges expired{" "}
             <code className="rounded-[4px] border border-border bg-bg-elevated px-1.5 py-0.5 font-mono text-xs text-text-primary">
               delivery_attempts
             </code>{" "}

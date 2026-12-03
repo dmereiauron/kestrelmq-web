@@ -2,7 +2,7 @@
 title: "At-Least-Once Webhook Delivery That Survives a Redis Wipe: PostgreSQL, BullMQ and the Outbox Sweeper"
 description: KestrelMQ commits every delivery to PostgreSQL before queueing it, and an outbox sweeper re-enqueues anything Redis loses. Reproduce the recovery yourself with five commands, and see exactly how idempotency keys, job IDs and replays fit together.
 date: "2026-11-30"
-updated: "2026-12-01"
+updated: "2026-12-03"
 author: KestrelMQ Engineering
 tags: [architecture, reliability, bullmq, postgresql]
 faq:
@@ -91,7 +91,7 @@ await deliveriesQueue.addBulk(
 
 ### Step 2: BullMQ executes the attempts
 
-Workers consume the `deliveries` queue: load the delivery, decrypt integration credentials in memory, render the template, sign the request and call the target with a 10-second timeout through the SSRF-pinned client (see [SSRF protection](/blog/preventing-ssrf-dns-rebinding-webhook-workers)). Every attempt is recorded in `delivery_attempts`. Transient failures (`429`, `5xx`, network errors, timeouts) retry; any other `4xx` and configuration errors are fatal and go straight to `FAILED`.
+Workers consume the `deliveries` queue (honoring per-integration `maxConcurrency` limits `1..50` so a slow downstream endpoint cannot monopolize worker slots): load the delivery, decrypt integration credentials in memory, render the template, sign the request and call the target with a 10-second timeout through the SSRF-pinned client (see [SSRF protection](/blog/preventing-ssrf-dns-rebinding-webhook-workers)). When waiting jobs in `deliveries` exceed `MAX_QUEUE_WAITING_JOBS`, ingestion sheds load with `503 Service Unavailable` + `Retry-After` so Redis memory stays bounded. Every attempt is recorded in `delivery_attempts`. Transient failures (`429`, `5xx`, network errors, timeouts) retry; any other `4xx` and configuration errors are fatal and go straight to `FAILED`. You can exercise `500`, `429`, and `timeout` retries without external tunnels using the built-in [Echo Sandbox](/blog/test-webhook-retries-hmac-without-tunnels) (`/v1/sandbox/sink/:workspaceId`).
 
 ### Step 3: the outbox sweeper closes the gap
 

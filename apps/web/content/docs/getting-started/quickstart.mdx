@@ -224,18 +224,60 @@ curl -X POST http://localhost:4000/webhooks/kestrelmq \
 
 Always verify the raw body: parsing and re-serializing JSON changes the bytes and breaks the signature. KestrelMQ is at-least-once, so deduplicate on `X-KestrelMQ-Delivery-Id`.
 
+<Callout type="info" title="Interactive Verify Signature snippets">
+  Open any webhook delivery in the dashboard **Delivery Inspector** and switch to **Verify Signature** to copy a ready-to-run **Node.js**, **Python**, or **Go** verification snippet populated with that attempt's `x-kestrelmq-signature`, `x-kestrelmq-timestamp`, and raw request body.
+</Callout>
+
 ## 4. Test delivery with the Echo Sandbox
 
-You don't need a third-party request bin. Point a webhook integration at the built-in sink and pick the answer it gives:
+You don't need external `webhook.site` request bins or local tunnels (`ngrok`, `cloudflared`) to test webhook delivery, retries, DLQ routing, or HMAC signatures. Every workspace includes a built-in **Echo Sandbox** receiver at `/v1/sandbox/sink/:workspaceId` (with an optional `/:mode` path segment or `?simulate=` query parameter):
 
-```text
-{API_ORIGIN}/v1/sandbox/sink/:workspaceId?simulate=200
+```text title="Echo Sandbox endpoints"
+{API_ORIGIN}/v1/sandbox/sink/:workspaceId            # uses workspace mode (default 200)
+{API_ORIGIN}/v1/sandbox/sink/:workspaceId/200        # 200 OK -> DELIVERED
+{API_ORIGIN}/v1/sandbox/sink/:workspaceId/500        # 500 Internal Server Error -> RETRYING -> FAILED (DLQ)
+{API_ORIGIN}/v1/sandbox/sink/:workspaceId/429        # 429 Too Many Requests + Retry-After: 5 -> RETRYING
+{API_ORIGIN}/v1/sandbox/sink/:workspaceId/timeout    # holds 12s (exceeds 10s worker timeout) -> RETRYING
 ```
 
-`simulate` accepts `200`, `500`, `429` or `timeout`, and the sink reports `signatureValid` for every signed request. See [Testing Webhooks](/docs/concepts/testing-webhooks) for setup and retry timing.
+In the dashboard, click **Test with Echo Sandbox** on **Deliveries** (or **Create Sandbox Endpoint** under **Routing Rules**), or wire the sink via the REST API:
+
+```bash title="terminal"
+# 1. Point a webhook integration at the built-in 500 sink (or ?simulate=500)
+curl -s -X POST "$KESTRELMQ_BASE_URL/v1/integrations" \
+  -H "Authorization: Bearer $ACCESS_TOKEN" \
+  -H "X-Workspace-Id: $WORKSPACE_ID" \
+  -H "Content-Type: application/json" \
+  -d "{
+    \"name\": \"Echo Sandbox\",
+    \"channel\": \"WEBHOOK\",
+    \"provider\": \"CUSTOM_WEBHOOK\",
+    \"credentials\": { \"url\": \"$KESTRELMQ_BASE_URL/v1/sandbox/sink/$WORKSPACE_ID/500\" }
+  }"
+```
+
+Every request received by the sink returns diagnostic JSON (`receivedAt`, `method`, `headers`, `body`, `signatureValid`) and is stored in the last-20 live log (`GET /v1/sandbox/sink/:workspaceId/requests`):
+
+```json title="200 OK · Echo Sandbox diagnostic response"
+{
+  "receivedAt": "2026-12-03T12:00:01.142Z",
+  "method": "POST",
+  "headers": {
+    "content-type": "application/json",
+    "user-agent": "KestrelMQ-Webhook/1.0",
+    "x-kestrelmq-timestamp": "1764763201",
+    "x-kestrelmq-signature": "v1=9c4e2b8f01d7a63e54b109c8a72f6d41e80b3c529a14f7d603e8b2c1a490f512"
+  },
+  "body": { "orderId": "ord_9812", "amount": 4900 },
+  "signatureValid": true
+}
+```
+
+With `BACKOFF_SCALE_FACTOR=0.01` on a local worker, all 5 retry attempts finish in seconds so you can watch `PENDING → PROCESSING → RETRYING → FAILED` (`deliveries-dlq`), switch the sink to `200`, and replay the delivery. See [Testing Webhooks](/docs/concepts/testing-webhooks) for full details.
 
 ## Next steps
 
+- [Testing Webhooks](/docs/concepts/testing-webhooks) for Echo Sandbox modes, `PUBLIC_API_URL` / `SANDBOX_INTERNAL_URL`, and fast DLQ testing
 - [TypeScript SDK reference](/docs/sdk/typescript-sdk) and [Python SDK reference](/docs/sdk/python-sdk)
-- [Routing rules](/docs/concepts/routing-rules) to fan one event out to webhooks, email and Telegram
+- [Routing rules & reliability](/docs/concepts/routing-rules) for fan-out, per-integration `maxConcurrency`, and queue backpressure
 - [System alerts](/docs/concepts/system-alerts) to get dead-letter alerts in Slack, Discord or Telegram

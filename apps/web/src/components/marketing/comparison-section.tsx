@@ -22,7 +22,7 @@ const ROWS: { feature: string; diy: Cell; saas: Cell; kmq: Cell }[] = [
     diy: { text: "Build signing, retries and DLQ yourself" },
     saas: { text: "Included", good: true },
     kmq: {
-      text: "HMAC-SHA256 signing, jittered backoff, DLQ replay",
+      text: "HMAC-SHA256 signing, Echo Sandbox, Node/Python/Go verifier, DLQ replay",
       good: true,
     },
   },
@@ -48,7 +48,10 @@ const ROWS: { feature: string; diy: Cell; saas: Cell; kmq: Cell }[] = [
     feature: "Native MCP for AI agents",
     diy: { text: "None" },
     saas: { text: "Rarely" },
-    kmq: { text: "6 tools and 4 resources at /mcp", good: true },
+    kmq: {
+      text: "6 tools, 4 secret-redacted topology & contract resources, triggeredBy audit at /mcp",
+      good: true,
+    },
   },
   {
     feature: "Leaving later",

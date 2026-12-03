@@ -45,7 +45,15 @@ const LANDING_JSON_LD = {
       operatingSystem: "Linux, macOS, Windows (Docker)",
       license: "https://opensource.org/licenses/MIT",
       description:
-        "Open-source webhook and event delivery infrastructure with at-least-once delivery, HMAC-signed webhooks, Workspace System Alerts (Slack, Discord, Telegram), official TypeScript and Python SDKs, and a 5-minute Docker self-hosted stack.",
+        "Open-source webhook and event delivery infrastructure with at-least-once delivery, HMAC-signed webhooks with interactive Node.js/Python/Go signature verification, a built-in Echo Sandbox (/v1/sandbox/sink/:workspaceId), a native MCP server with secret-redacted topology resources and triggeredBy audit attribution, per-integration concurrency limits, Workspace System Alerts, and official TypeScript and Python SDKs.",
+      featureList: [
+        "Built-in Echo Sandbox (/v1/sandbox/sink/:workspaceId) for 200, 500, 429, and timeout testing without external tunnels",
+        "Interactive HMAC-SHA256 Signature Verifier in the Delivery Inspector (Node.js, Python, Go snippets)",
+        "Native Streamable HTTP MCP Server (/mcp) with 6 tools, 4 read-only resources (kestrelmq://schemas, kestrelmq://templates, kestrelmq://routing-rules, kestrelmq://integrations), and triggeredBy audit attribution",
+        "Per-integration concurrency limits (maxConcurrency 1..50) and 503 + Retry-After queue backpressure (MAX_QUEUE_WAITING_JOBS)",
+        "Zero-downtime dual-secret HMAC rotation, AES-256-GCM credential vault, and DNS-pinned SSRF protection",
+        "Official TypeScript (@kestrelmq/sdk) and Python (kestrelmq) SDKs and 5-minute Docker self-hosting",
+      ],
       sameAs: [siteConfig.coreRepoUrl, NPM_SDK_URL, PYPI_SDK_URL],
       offers: {
         "@type": "Offer",
@@ -77,6 +85,76 @@ const LANDING_JSON_LD = {
       url: PYPI_SDK_URL,
       license: "https://opensource.org/licenses/MIT",
       isPartOf: { "@id": `${PUBLIC_SITE_URL}/#software` },
+    },
+    {
+      "@type": "FAQPage",
+      "@id": `${PUBLIC_SITE_URL}/#faq`,
+      mainEntity: [
+        {
+          "@type": "Question",
+          name: "Do failed retries count against my monthly quota?",
+          acceptedAnswer: {
+            "@type": "Answer",
+            text: "No. Only successfully completed deliveries count toward your monthly allowance (10,000 on Free, 500,000 on Pro). Retries, 429/5xx responses and deliveries that end in the dead-letter queue are never billed.",
+          },
+        },
+        {
+          "@type": "Question",
+          name: "What does at-least-once delivery mean, and how does Idempotency-Key fit in?",
+          acceptedAnswer: {
+            "@type": "Answer",
+            text: "Every accepted event (202 Accepted) is delivered at least once, so a timeout or 5xx after the payload was sent can cause a retry and a duplicate. Send an Idempotency-Key on ingest so a repeated key within 24 hours returns the original event, and on the receiving side verify X-KestrelMQ-Signature and deduplicate on X-KestrelMQ-Delivery-Id.",
+          },
+        },
+        {
+          "@type": "Question",
+          name: "Can I move from Cloud to Self-Hosted later (or the other way)?",
+          acceptedAnswer: {
+            "@type": "Answer",
+            text: "Yes. Cloud and Self-Hosted run the same REST endpoints, JSON Schema contracts, Handlebars templates and signature format, so switching is a base URL and API key change. Self-hosting is MIT licensed with no quotas or license fees via ./scripts/selfhost-up.sh.",
+          },
+        },
+        {
+          "@type": "Question",
+          name: "Which languages have official SDKs?",
+          acceptedAnswer: {
+            "@type": "Answer",
+            text: "TypeScript (npm install @kestrelmq/sdk) and Python (pip install kestrelmq, Python 3.10+, sync and async clients). Both send events and verify webhook signatures, including during secret rotation, and the Delivery Inspector generates ready-to-run Node.js, Python, and Go HMAC verification snippets for any attempt.",
+          },
+        },
+        {
+          "@type": "Question",
+          name: "How can I test retries, DLQ and HMAC signatures without ngrok or webhook.site?",
+          acceptedAnswer: {
+            "@type": "Answer",
+            text: "Use KestrelMQ's built-in Echo Sandbox at /v1/sandbox/sink/:workspaceId (with /200, /500, /429, or /timeout modes). It records incoming requests inside your workspace, returns diagnostic JSON (receivedAt, method, headers, body, signatureValid), and lets you verify retries and deliveries-dlq with zero external tunnels.",
+          },
+        },
+        {
+          "@type": "Question",
+          name: "How do Claude Code and Cursor inspect my routing topology via MCP without exposing secrets?",
+          acceptedAnswer: {
+            "@type": "Answer",
+            text: "Point your editor at /mcp with a workspace kmq_live_ API key. Alongside 6 strict Zod-validated tools, KestrelMQ exposes 4 read-only resources: kestrelmq://schemas, kestrelmq://templates, kestrelmq://routing-rules (URLs reduced to their origin), and kestrelmq://integrations (channel, provider, maxConcurrency, and pause state — credentials and signing secrets are never included). Every event and replay also records triggeredBy (api, dashboard, or mcp).",
+          },
+        },
+        {
+          "@type": "Question",
+          name: "How do billing, cancellation and refunds work?",
+          acceptedAnswer: {
+            "@type": "Answer",
+            text: "Pro is $39 / month, or $29 / month billed yearly, processed via Polar. Cancel any time and keep Pro until the end of the paid period, with a 14-day full refund policy for new Pro subscriptions.",
+          },
+        },
+        {
+          "@type": "Question",
+          name: "What happens if I go over my plan?",
+          acceptedAnswer: {
+            "@type": "Answer",
+            text: "Free workspaces are capped at 10,000 deliveries / month. Pro includes 500,000 and adds $8 per extra 100k. Requests above your rate limit (60 or 3,000 per minute) receive 429 with a Retry-After header.",
+          },
+        },
+      ],
     },
   ],
 };
@@ -110,9 +188,9 @@ const PIPELINE_STEPS = [
     step: "4",
     title: "Audit & DLQ",
     icon: History,
-    body: "Every attempt is recorded in delivery_attempts with [REDACTED] secrets; transient 429/5xx retry with jitter before landing in deliveries-dlq.",
+    body: "Every attempt logs masked payloads, triggeredBy (api · dashboard · mcp), and Node.js/Python/Go signature snippets before transient 429/5xx land in deliveries-dlq.",
     tags: [
-      { label: "delivery_attempts" },
+      { label: "Verify Signature" },
       { label: "DLQ Replay", dot: "bg-dot-err" },
     ],
   },
@@ -169,10 +247,18 @@ export default function LandingPage() {
                 </div>
                 <p className="font-sans text-[13.5px] leading-[1.65] text-text-secondary sm:text-[14px]">
                   Strict API vs. worker separation: the stateless HTTP gateway
-                  validates, persists, and enqueues in under 10ms without ever
-                  making an outbound network call. Isolated BullMQ workers
-                  execute adapters, retry transient 429/5xx with jittered
-                  backoff, and route exhausted jobs to{" "}
+                  validates, persists, and enqueues in under 10ms (applying{" "}
+                  <code className="font-mono text-xs text-text-primary">
+                    503 + Retry-After
+                  </code>{" "}
+                  queue backpressure under extreme load) without ever making an
+                  outbound network call. Isolated BullMQ workers honor
+                  per-integration{" "}
+                  <code className="font-mono text-xs text-text-primary">
+                    maxConcurrency
+                  </code>{" "}
+                  caps (<code className="font-mono text-xs text-text-primary">1..50</code>), retry transient 429/5xx with jittered backoff, and route
+                  exhausted jobs to{" "}
                   <code className="font-mono text-xs text-text-primary">
                     deliveries-dlq
                   </code>

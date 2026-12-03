@@ -39,7 +39,7 @@ const ABOUT_JSON_LD = {
       name: siteConfig.name,
       url: PUBLIC_SITE_URL,
       description:
-        "Open-core notification orchestration and guaranteed webhook, email, Telegram, and MCP event delivery platform.",
+        "Open-core notification orchestration and guaranteed webhook, email, Telegram, and MCP event delivery platform with a built-in Echo Sandbox, interactive HMAC signature verifier, secret-redacted MCP topology resources, and per-integration concurrency controls.",
       sameAs: [siteConfig.coreRepoUrl, NPM_SDK_URL, PYPI_SDK_URL],
       contactPoint: [
         {
