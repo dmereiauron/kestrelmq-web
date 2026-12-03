@@ -6,15 +6,11 @@ readTime: ~7 min read
 badge: Delivery Engine
 ---
 
-Routing rules decouple event producers from downstream notification channels. Producers emit a domain event such as `order.paid`, and KestrelMQ fans it out into independent `Delivery` records for every active rule whose `eventName` pattern matches.
+Your application emits an event name like `order.paid` once; routing rules decide which outbound channels receive it. Every active rule whose `eventName` pattern matches creates an independent `Delivery` row in the same PostgreSQL transaction as the event.
 
 ## Creating Routing Rules (`POST /v1/rules`)
 
-Manage routing rules with an operator Access JWT (`OWNER` or `ADMIN`) and the `X-Workspace-Id` header (or `workspaceId` in the JSON body):
-
-- **Exact match:** `order.paid` matches only `order.paid`.
-- **Dot-prefix wildcard:** `order.*` matches `order.created`, `order.paid`, `order.item.shipped`, etc. (`billing.invoice.*` matches any `billing.invoice.<subpath>`).
-- **Global catch-all:** `*` matches every outbound event in the workspace.
+Create and update rules with an operator Access JWT (`OWNER` or `ADMIN`) and the `X-Workspace-Id` header (or `workspaceId` in the JSON body). Patterns support three forms: an exact string (`order.paid`), a dot-prefix wildcard (`order.*` matches `order.created`, `order.paid`, and `order.item.shipped`), or `*` to catch every outbound event in the workspace.
 
 ```bash title="create-routing-rule.sh"
 curl -s -X POST http://localhost:3000/v1/rules \
@@ -107,11 +103,11 @@ Calling `POST /v1/deliveries/:id/replay` (or `kestrel.deliveries.replay(id)` / M
 
 ## Traffic Shaping & Queue Backpressure
 
-KestrelMQ protects both downstream receivers and its own Redis queue during traffic spikes:
+Unbounded fan-out breaks in two ways: one slow receiver ties up every worker thread, or a downstream outage fills Redis memory with millions of waiting jobs. KestrelMQ caps both.
 
 ### Per-Integration Concurrency Limits (`maxConcurrency`)
 
-Set `maxConcurrency` (`1..50`, or `null` for unconstrained sharing of the worker pool) when creating or updating an [Outbound Integration](/docs/concepts/integrations) (`POST /v1/integrations` or `PATCH /v1/integrations/:id`):
+Pass `maxConcurrency` (`1..50`, or `null` to share the worker pool uncapped) when creating or updating an [Outbound Integration](/docs/concepts/integrations) (`POST /v1/integrations` or `PATCH /v1/integrations/:id`):
 
 ```json title="PATCH /v1/integrations/:id"
 {
@@ -119,13 +115,10 @@ Set `maxConcurrency` (`1..50`, or `null` for unconstrained sharing of the worker
 }
 ```
 
-- Workers track active in-flight attempts per `integrationId` in Redis (`1` to `50`).
-- When an integration reaches its `maxConcurrency` ceiling, additional jobs targeting that integration yield cleanly back to BullMQ without consuming an attempt or recording a failed `delivery_attempts` row.
-- Slow or rate-limited third-party receivers cannot starve other integrations or tenants sharing the worker pool.
+Workers track active in-flight attempts per `integrationId` in Redis. Once an integration hits its ceiling, extra jobs targeting that destination yield back to BullMQ without burning a retry slot or writing a failed `delivery_attempts` row, keeping the rest of the worker pool free for other integrations.
 
 ### Global Queue Backpressure (`MAX_QUEUE_WAITING_JOBS`)
 
-To keep Redis memory bounded under sustained downstream outages or extreme ingestion bursts, KestrelMQ monitors the waiting job depth on the BullMQ `deliveries` queue against `MAX_QUEUE_WAITING_JOBS`:
+`MAX_QUEUE_WAITING_JOBS` puts a hard ceiling on waiting jobs in the BullMQ `deliveries` queue. When queue depth crosses that threshold, ingestion endpoints (`POST /v1/events`, `POST /v1/events/bulk`, `POST /v1/inbound/:sourceSlug`, and MCP `send_event`) stop accepting work and return **`503 Service Unavailable`** (`application/problem+json`) with a **`Retry-After`** header in seconds.
 
-- When waiting jobs exceed `MAX_QUEUE_WAITING_JOBS`, ingestion endpoints (`POST /v1/events`, `POST /v1/events/bulk`, `POST /v1/inbound/:sourceSlug`, and MCP `send_event`) reject new work at the edge with **`503 Service Unavailable`** (`application/problem+json`) and a **`Retry-After`** header (in seconds).
-- Callers and official SDKs (`KestrelApiError.retryAfterSec` in TypeScript, `KestrelAPIError.retry_after` in Python) can read `Retry-After` and safely retry with the same `Idempotency-Key` once workers drain the backlog.
+Both official SDKs parse that header (`KestrelApiError.retryAfterSec` in TypeScript, `KestrelAPIError.retry_after` in Python) so callers can back off and retry with the same `Idempotency-Key` once workers drain the backlog.

@@ -62,9 +62,9 @@ console.log({
 
 ### CSV Columns & Limits
 
-- **Required columns:** `event_name` (or `event`) and `payload` (serialized JSON object).
-- **Optional columns:** `recipient` (JSON object), `idempotency_key`, `deliver_at` (ISO-8601 timestamp).
-- **Guardrails:** Max file size **`10 MiB`**, max **`10,000` rows** (exceeding either returns `413 Payload Too Large`), persisted in transactional chunks of **`500` rows**, with up to `100` row-level validation errors reported in `errors`.
+Every CSV requires `event_name` (or `event`) and `payload` (a serialized JSON object). You can optionally include `recipient` (JSON object), `idempotency_key`, and `deliver_at` (ISO-8601 timestamp).
+
+Uploads are capped at **`10 MiB`** and **`10,000` rows** — exceeding either returns `413 Payload Too Large`. Valid rows commit in transactional batches of **`500`**, and up to `100` row-level validation failures are returned in `errors`.
 
 ```typescript title="bulk-import.worker.ts"
 import { createReadStream } from "node:fs";

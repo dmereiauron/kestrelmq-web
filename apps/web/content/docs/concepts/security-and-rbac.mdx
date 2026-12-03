@@ -6,7 +6,7 @@ readTime: ~5 min read
 badge: Security & Governance
 ---
 
-KestrelMQ is architected for multi-tenant isolation from day one, combining domain-separated JWTs, `SHA-256` API keys, Redis sliding-window quotas, recursive PII scrubbing, and automated `delivery_attempts` retention cleanup.
+Every table in PostgreSQL partitions rows by `workspace_id`, and KestrelMQ resolves tenant scope exclusively from authenticated credentials — either the `SHA-256` hash of a `kmq_live_` API key or a verified `workspace_members` row on an operator JWT.
 
 ## Authentication Modes & Headers
 
@@ -78,8 +78,9 @@ Set `KESTRELMQ_WEBHOOK_SECRET` to the workspace signing secret and run the snipp
 
 ### Recursive Masking (`maskSensitiveData`)
 
-- **Credential keys (always masked):** Any object property or header matching `password`, `apiKey`, `credentials`, `token`, `secret`, `privateKey`, or `Authorization` (case-insensitive, ignoring `_` and `-`) is replaced with `"[REDACTED]"` before writing to `delivery_attempts` or returning from `GET /v1/deliveries/:id` and MCP `inspect_delivery`.
-- **PII keys (`maskPii: true`):** JSON response bodies stored in `delivery_attempts.response_body` (truncated at `16,384` chars) and unhandled exception logs also redact `email`, `emails`, `phone`, and `phones` keys to `"[REDACTED]"`.
+Before writing `delivery_attempts` rows or returning payloads from `GET /v1/deliveries/:id` and MCP `inspect_delivery`, `maskSensitiveData` scrubs any object key or header matching `password`, `apiKey`, `credentials`, `token`, `secret`, `privateKey`, or `Authorization` (case-insensitive, ignoring `_` and `-`) to `"[REDACTED]"`.
+
+Upstream JSON response bodies stored in `delivery_attempts.response_body` (truncated at `16,384` chars) and unhandled exception logs run with `maskPii: true`, which also redacts `email`, `emails`, `phone`, and `phones`.
 
 ### Automated Log Retention (`RetentionProcessor`)
 

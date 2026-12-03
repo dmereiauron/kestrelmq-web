@@ -16,9 +16,9 @@ faq:
     answer: KestrelMQ ships a built-in Streamable HTTP MCP server with 6 workspace-scoped tools and 4 secret-redacted resources (kestrelmq://schemas, kestrelmq://templates, kestrelmq://routing-rules and kestrelmq://integrations) plus triggeredBy audit attribution. From Claude Code or Cursor, an engineer can inspect failed deliveries, verify payloads against schemas and replay failed deliveries without leaving the editor.
 ---
 
-Webhook infrastructure rarely stays one problem. You start with outbound webhooks, then need inbound ingestion for third-party events, then Email and Telegram alerts, then visibility for the AI agents that now touch all of it. The usual result is **stack fragmentation**: one vendor per job, several dashboards, several bills, and a **$490 to $499/mo** pricing cliff waiting at each step.
+If you ship webhooks in production, you usually hit two walls within six months. First, outbound delivery turns out to be only half the job: you also need an inbound gateway to buffer Stripe or Shopify spikes during database migrations, plus an email or Telegram alert channel when jobs hit the dead-letter queue. Second, the hosted vendors that solve those pieces split them into separate products and jump from starter plans straight to **$490–$499/mo** once volume picks up.
 
-**KestrelMQ** is one MIT-licensed stack that covers all of it, with the same engine whether you self-host or use Cloud. The author maintains KestrelMQ, so the comparison below sticks to publicly documented facts about Svix and Hookdeck.
+**KestrelMQ** is a single MIT-licensed stack that handles inbound buffering, signed outbound webhooks, Mailgun email, Telegram alerts, and MCP inspection from one NestJS + PostgreSQL 18 + BullMQ codebase. Because this post is written by the KestrelMQ maintainer ([@dmereiauron](https://github.com/dmereiauron)), every detail about Svix and Hookdeck below comes straight from their public docs and pricing pages.
 
 ## Run the whole stack in three commands
 
@@ -43,21 +43,23 @@ Step 2 is one call in the official SDKs too: `kestrel.events.send(...)` with `np
 
 The [3-minute walkthrough](/docs/getting-started/onboarding) shows how to create the workspace, API key, integration and routing rule that step 2 uses.
 
-## What ships in the box
+## What ships in the MIT repo
 
-1. **Inbound, outbound and notifications in one codebase.** Inbound gateways (`POST /v1/inbound/:sourceSlug` with HMAC verification and pause/resume buffering), signed outbound webhooks, and Email and Telegram channels share one NestJS + PostgreSQL 18 + BullMQ stack, one dashboard and one API key model.
-2. **Reliability without extra infrastructure.** Every delivery is committed to PostgreSQL before it is queued, and an outbox sweeper re-enqueues anything Redis loses. You can [reproduce the recovery with five commands](/blog/at-least-once-webhook-delivery-postgres-bullmq). Retries run 10s, 1m, 5m, 30m, 2h with jitter, per-integration `maxConcurrency` (`1..50`) and `503` queue backpressure protect receivers and Redis, and the [built-in Echo Sandbox](/blog/test-webhook-retries-hmac-without-tunnels) (`/v1/sandbox/sink/:workspaceId`) lets you test `200`, `500`, `429` and `timeout` responses with zero external tunnels; exhausted deliveries land in `deliveries-dlq` and replay with `POST /v1/deliveries/:id/replay`.
-3. **Security on by default.** Outbound requests are SSRF-checked at save time and at delivery time and pinned to the validated IP ([see the test](/blog/preventing-ssrf-dns-rebinding-webhook-workers)). Signing secrets rotate with a grace window that signs with both secrets, so [rotation needs no coordinated deploy](/blog/hmac-webhook-signatures-secret-rotation), and the Delivery Inspector generates Node.js, Python and Go verification snippets for any attempt. Credentials are encrypted at rest with AES-256-GCM.
-4. **Full self-hosting parity.** The MIT Docker stack runs the same engine, Ajv schema validation (`DISABLED`, `WARN` or `STRICT`) and dashboard as Cloud. Nothing sits behind an enterprise-only tier.
-5. **Agent-native operations.** A built-in Streamable HTTP MCP server with 6 workspace-scoped tools (`send_event`, `list_deliveries`, `inspect_delivery`, `replay_delivery`, `get_analytics_summary`, `toggle_inbound_source`), 4 read-only contract and topology resources (`kestrelmq://schemas`, `kestrelmq://templates`, `kestrelmq://routing-rules`, `kestrelmq://integrations`), and `triggeredBy` audit attribution lets Claude Code or Cursor [debug and replay failed webhooks](/blog/managing-webhooks-claude-code-mcp) in the same session where it edits your handler.
-6. **Official TypeScript and Python SDKs.** [`@kestrelmq/sdk`](/docs/sdk/typescript-sdk) on npm and [`kestrelmq`](/docs/sdk/python-sdk) on PyPI (sync and async clients) send events and verify signatures, including during secret rotation.
-7. **Predictable pricing.** $0 self-hosted with no per-event fees, or $29/mo Pro for 500k deliveries, where failed retries don't count toward quota.
+Inbound gateways (`POST /v1/inbound/:sourceSlug` with raw-byte HMAC checks and `PAUSED` maintenance buffering), signed outbound HTTP webhooks, Mailgun email, and Telegram Bot alerts all run inside the same NestJS + PostgreSQL 18 + BullMQ deployment. You manage one dashboard, one `AES-256-GCM` credential vault, and one `kmq_live_` API key model instead of stitching together separate inbound and outbound tools.
 
-## What each tool is
+Every accepted event writes `PENDING` delivery rows to PostgreSQL before touching Redis, and a 60-second outbox sweeper re-enqueues anything Redis loses — you can [test that recovery in five commands](/blog/at-least-once-webhook-delivery-postgres-bullmq). Transient `429`/`5xx` failures back off along `10s → 1m → 5m → 30m → 2h` with `±10%` jitter before landing in `deliveries-dlq` for `POST /v1/deliveries/:id/replay`. Per-integration `maxConcurrency` (`1..50`) stops a slow customer endpoint from starving the worker pool, while `MAX_QUEUE_WAITING_JOBS` sheds extreme bursts with `503 Service Unavailable` + `Retry-After`.
 
-- **KestrelMQ**: a unified, MIT-licensed event and notification stack on NestJS, PostgreSQL 18 and BullMQ (Docker Compose: API plus worker), self-hosted or managed cloud, with a native MCP server.
-- **Svix**: webhook infrastructure with **Dispatch** for sending webhooks to your customers and **Ingest** for receiving them, as a managed cloud plus an open-source server (`svix-webhooks`, MIT). Its signature feature is an embeddable customer-facing webhook portal.
-- **Hookdeck**: two separate products. **Event Gateway** is a proprietary managed cloud for high-scale inbound ingestion, transformations and deduplication. **Outpost** is a separate open-source, self-hosted tool for outbound delivery.
+Network and key hygiene are on without configuration flags: outbound sockets validate every resolved `A`/`AAAA` record and pin the TCP connection to the checked IP ([walkthrough](/blog/preventing-ssrf-dns-rebinding-webhook-workers)), `POST /v1/workspaces/:id/rotate-secret` dual-signs `v1=<new>,v1=<old>` during a grace window for [zero-downtime rotation](/blog/hmac-webhook-signatures-secret-rotation), and the [built-in Echo Sandbox](/blog/test-webhook-retries-hmac-without-tunnels) (`/v1/sandbox/sink/:workspaceId`) lets you force `200`, `500`, `429`, and `timeout` responses without `ngrok` or `webhook.site`.
+
+For local debugging, `/mcp` exposes 6 Zod-validated tools (`send_event`, `list_deliveries`, `inspect_delivery`, `replay_delivery`, `get_analytics_summary`, `toggle_inbound_source`) and 4 secret-redacted resources (`kestrelmq://schemas`, `kestrelmq://templates`, `kestrelmq://routing-rules`, `kestrelmq://integrations`) with `triggeredBy: "mcp"` audit attribution so Claude Code or Cursor can [inspect and replay failed webhooks](/blog/managing-webhooks-claude-code-mcp) alongside your handler code. Official [`@kestrelmq/sdk`](/docs/sdk/typescript-sdk) (TypeScript) and [`kestrelmq`](/docs/sdk/python-sdk) (Python) packages handle ingestion and dual-secret signature verification.
+
+## Where the three tools differ
+
+**KestrelMQ** packages inbound webhook buffering, outbound webhook delivery, email/Telegram channels, and `/mcp` into a single MIT-licensed Docker Compose stack (`api` + `worker` + `dashboard`), also available on KestrelMQ Cloud ($0 Free, $39/mo monthly or $29/mo billed yearly for 500,000 deliveries).
+
+**Svix** splits outbound delivery (**Dispatch**) and inbound receiving (**Ingest**) into distinct products. Its core server (`svix-webhooks`) is MIT-licensed, and its standout feature on Cloud is a pre-built, embeddable customer portal where your end users manage their own endpoints — something KestrelMQ does not include.
+
+**Hookdeck** separates **Event Gateway** (a proprietary managed cloud built for high-volume inbound ingestion, transformations, and filtering) from **Outpost** (a separate open-source service focused on outbound webhook delivery).
 
 ## Comparison
 
@@ -77,16 +79,11 @@ The [3-minute walkthrough](/docs/getting-started/onboarding) shows how to create
 | Customer-facing portal | Not included | Yes | No |
 | Data location | Your infrastructure (self-hosted) or KestrelMQ Cloud | Yours if self-hosted, otherwise vendor | Event Gateway: vendor cloud; Outpost: yours |
 
-## Self-hosting without the paywall
+## Self-hosting without feature gates
 
-Self-hosting KestrelMQ is a first-class path, not a teaser.
+The self-hosted Docker Compose deployment runs the exact same container images, Ajv schema validator (`DISABLED`, `WARN`, `STRICT`), and Next.js dashboard as KestrelMQ Cloud. Payloads and `AES-256-GCM` ciphertexts stay on your own PostgreSQL and Redis volumes under your own `ENCRYPTION_MASTER_KEY`, with zero phone-home telemetry and zero per-event fees.
 
-- **Data control.** Payloads and credentials stay in your network, with credentials encrypted at rest using your own key.
-- **No per-event pricing.** Cost is infrastructure plus operations.
-- **No lock-in.** MIT license, standard PostgreSQL and Redis, and a plain REST API.
-- **Start on Cloud, move later.** The API is identical, so moving between Cloud and self-hosted is a base-URL change, not a rewrite.
-
-If you would rather not run infrastructure, KestrelMQ Cloud gives you the same product with someone else on call: $0 to start, $29/mo for Pro.
+Because both deployments expose identical `/v1/*` endpoints and `X-KestrelMQ-Signature` headers, you can start on KestrelMQ Cloud ($0 Free, or $39/mo monthly / $29/mo yearly for 500,000 delivered events, with failed retries never billed) and point `KESTRELMQ_BASE_URL` at your own VPC later without touching application code.
 
 ## Delivery guarantees
 

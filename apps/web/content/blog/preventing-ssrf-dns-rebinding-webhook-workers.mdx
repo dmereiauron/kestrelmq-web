@@ -122,11 +122,11 @@ The request keeps the original hostname, so **TLS SNI, certificate verification 
 
 ## Redirects, schemes, ports, response size
 
-- **Redirects are never followed.** A `3xx` is just a non-success response, so a public URL cannot bounce a delivery to `http://169.254.169.254/`.
-- **`http` and `https` are accepted**; every other scheme (`file:`, `gopher:`, `ftp:`) is rejected, and so is any URL with embedded `user:pass@` credentials.
-- **There is no port allow-list.** Internal services often live on odd ports (`6379`, `5432`, `9200`), but the address block-list already covers where they live. Add egress rules if you also want to restrict ports.
-- **Response capture is capped at 256 KiB** (262,144 bytes) and each attempt times out after 10 seconds, which also limits slow-loris style abuse.
-- Credentials and PII in stored attempts are masked.
+Pinning DNS only holds if the HTTP client cannot be tricked into opening a second connection. KestrelMQ never follows `3xx` redirects — a redirect is treated as a failed non-2xx attempt rather than chasing a `Location: http://169.254.169.254/` header onto your internal network. Only `http://` and `https://` URLs without embedded `user:pass@` credentials pass validation; `file:`, `gopher:`, and `ftp:` are rejected outright.
+
+We intentionally do not maintain a destination port allow-list: internal databases and caches sit on ports like `6379`, `5432`, and `9200`, which are already unreachable once private and loopback CIDRs are blocked, whereas real webhook receivers frequently listen on `:8443` or `:8080`. Pair workers with VPC egress rules if you want port-level filtering too.
+
+On the read path, response bodies are truncated at **256 KiB** (`262,144` bytes) under a hard 10-second socket timeout so a slow-loris responder cannot hold worker memory open, and sensitive keys are redacted before `delivery_attempts` touches PostgreSQL.
 
 ## Local development: the one flag
 

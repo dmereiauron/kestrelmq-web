@@ -5,7 +5,7 @@ import { BlogIndex } from "./blog-index";
 
 const TITLE = "KestrelMQ Engineering Blog";
 const DESCRIPTION =
-  "Deep technical articles on webhook delivery guarantees, retries, SSRF defense, MCP agents, and self-hosted event infrastructure.";
+  "Notes on PostgreSQL transactional outboxes, BullMQ retry schedules, DNS-pinned SSRF guards, zero-downtime HMAC rotation, and running KestrelMQ in production.";
 
 export const metadata: Metadata = {
   title: TITLE,
@@ -39,7 +39,7 @@ export default function BlogIndexPage() {
           ENGINEERING BLOG
         </span>
         <h1 className="font-sans text-[30px] font-semibold tracking-[-0.02em] text-text-primary lg:text-[40px]">
-          Building guaranteed webhook delivery
+          Engineering notes on webhook delivery
         </h1>
         <p className="max-w-[680px] font-sans text-[15px] leading-[1.7] text-text-secondary">
           {DESCRIPTION}

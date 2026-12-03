@@ -17,7 +17,7 @@ export const TRUST_PAGES: readonly TrustPageMeta[] = [
     label: "About",
     href: "/about",
     description:
-      "Open Core philosophy, MIT license, event routing, and native MCP architecture.",
+      "Why KestrelMQ exists, MIT open-core terms, and delivery architecture.",
   },
   {
     key: "security",

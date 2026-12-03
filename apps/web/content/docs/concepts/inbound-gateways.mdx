@@ -6,7 +6,7 @@ readTime: ~5 min read
 badge: Ingress Buffering
 ---
 
-Inbound Gateways place KestrelMQ in front of your internal webhook consumers. External providers send webhooks to `POST /v1/inbound/:sourceSlug`; KestrelMQ verifies upstream signatures against the raw request `Buffer`, persists an `INBOUND` event + delivery targeting `targetUrl`, absorbs deployment maintenance windows via `pause / resume`, and shapes downstream forwarding to `maxRatePerSec`.
+When your backend goes down for a database migration, Stripe, Shopify, and GitHub webhook retries pile up or trip endpoint circuit breakers. Pointing upstream providers at `POST /v1/inbound/:sourceSlug` puts KestrelMQ in front of your consumer: it checks the upstream HMAC over the raw request `Buffer`, commits an `INBOUND` event + delivery targeting `targetUrl`, holds traffic in `PAUSED` while you deploy, and drains buffered deliveries at `maxRatePerSec` when you resume.
 
 ## Signature Verification Strategies (`InboundProviderType`)
 
@@ -93,8 +93,7 @@ curl -s -X POST \
 
 </CodeGrid>
 
-1. **While paused (`isPaused: true`):** `POST /v1/inbound/:sourceSlug` continues verifying HMAC signatures, persists deliveries with `status: "PAUSED"` and `buffered: true`, and returns `200 OK` so Stripe/Shopify/GitHub never disable your webhook endpoint.
-2. **On resume (`POST /v1/inbound-sources/:id/resume`):** Transitions buffered `PAUSED` deliveries back to `PENDING`, returns `{ source, resumedDeliveriesCount }`, and drains them into `targetUrl` smoothly at `maxRatePerSec` (excess jobs yield via BullMQ `moveToDelayed` without failing attempts).
+While `isPaused` is `true`, `POST /v1/inbound/:sourceSlug` keeps verifying upstream HMAC signatures, writes deliveries with `status: "PAUSED"` and `buffered: true`, and returns `200 OK` so Stripe, Shopify, or GitHub never disable your endpoint. Calling `POST /v1/inbound-sources/:id/resume` flips buffered rows back to `PENDING`, returns `{ source, resumedDeliveriesCount }`, and drains them into `targetUrl` at `maxRatePerSec` (excess jobs defer via BullMQ `moveToDelayed` without burning attempts).
 
 <Callout type="mcp" title="Pause or resume from AI agents">
   Operators using Claude Code or Cursor can toggle pause/resume with an API key via the `toggle_inbound_source` MCP tool (`{ "sourceId": "<uuid>", "action": "pause" | "resume" }`).

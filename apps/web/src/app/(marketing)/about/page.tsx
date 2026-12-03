@@ -24,7 +24,7 @@ import { NPM_SDK_URL, PUBLIC_SITE_URL, PYPI_SDK_URL } from "@/lib/site-url";
 export const metadata: Metadata = {
   title: "About KestrelMQ — Open-Core Event & Webhook Infrastructure",
   description:
-    "Learn about KestrelMQ's Open Core philosophy, permissive MIT license, zero vendor lock-in design, guaranteed event-routing pipeline, and native MCP server.",
+    "Why KestrelMQ exists — MIT-licensed open-core webhook and event infrastructure on NestJS, PostgreSQL, and BullMQ, built in public by @dmereiauron.",
   alternates: {
     canonical: `${PUBLIC_SITE_URL}/about`,
   },
@@ -90,14 +90,14 @@ const PHILOSOPHY_PILLARS = [
   {
     icon: Scale,
     eyebrow: "MIT LICENSED CORE",
-    title: "Permissive Open Core, never crippled",
-    body: "The KestrelMQ event gateway, BullMQ delivery workers, AES-256-GCM vault, inbound HMAC gateway, @kestrelmq/sdk TypeScript and kestrelmq Python clients, and MCP server are released under the MIT License. Security primitives, schema validation, and dead-letter recovery belong in the open foundation — never behind an enterprise paywall.",
+    title: "No paywalled security or reliability features",
+    body: "The NestJS gateway, BullMQ workers, PostgreSQL outbox sweeper, AES-256-GCM vault, DNS-pinned SSRF guard, inbound HMAC gateway, @kestrelmq/sdk, kestrelmq Python package, and MCP server are all MIT-licensed. Security and reliability features belong in the open repo, not behind a sales call.",
   },
   {
     icon: LockOpen,
     eyebrow: "PORTABILITY",
-    title: "Zero vendor lock-in by contract",
-    body: "Managed Cloud and Self-Hosted deployments run the exact same REST endpoints (/v1/*), JSON Schema contracts, Handlebars templates, and X-KestrelMQ-Signature wire format backed by standard PostgreSQL and Redis. Switching between Cloud and your own cluster is a single baseUrl environment variable change.",
+    title: "Switch between Cloud and Docker by changing one URL",
+    body: "KestrelMQ Cloud and self-hosted Docker run the exact same /v1/* endpoints, Ajv JSON Schema validators, Handlebars templates, and X-KestrelMQ-Signature wire format on standard PostgreSQL and Redis. Moving either way is a KESTRELMQ_BASE_URL and API key swap — zero application rewrites.",
   },
 ] as const;
 
@@ -107,31 +107,31 @@ const ARCHITECTURE_LAYERS = [
     title: "Stateless HTTP Gateway (<10ms p99)",
     icon: Layers,
     detail:
-      "Authenticates workspace SHA-256 API keys, enforces Redis sliding-window quotas, acquires 24-hour Idempotency-Key locks, validates payloads against compiled Ajv JSON Schemas (STRICT, WARN, or DISABLED), commits the event and matched deliveries in one PostgreSQL transaction, and returns 202 Accepted with zero synchronous outbound I/O.",
+      "Hashes kmq_live_ API keys with SHA-256, checks Redis sliding-window rate limits and MAX_QUEUE_WAITING_JOBS backpressure (503 + Retry-After), locks Idempotency-Key for 24 hours, runs Ajv validation (STRICT, WARN, or DISABLED), and writes the event plus PENDING deliveries in one PostgreSQL transaction before returning 202 Accepted.",
     badges: ["POST /v1/events", "Ajv JSON Schema", "202 Accepted"],
   },
   {
     step: "02",
-    title: "Declarative Fan-Out & Inbound Buffering",
+    title: "Wildcard Fan-Out & Inbound Buffering",
     icon: GitBranch,
     detail:
-      "Wildcard event patterns (e.g. order.*) and JsonLogic filter predicates fan one domain event out across Webhook HTTP, Mailgun Email, and Telegram Bot adapters simultaneously. On the ingress side, signed Stripe, Shopify, GitHub, and custom HMAC gateways verify raw bytes and support pause/resume maintenance buffering at max_rate_per_sec.",
+      "Dot-prefix wildcards (order.*) and JsonLogic predicates fan one event out across HTTP webhooks, Mailgun email, and Telegram Bot targets. On ingress, Stripe, Shopify, GitHub, and custom HMAC gateways verify raw request bytes and let you pause forwarding during migrations, draining buffered events at max_rate_per_sec on resume.",
     badges: ["JsonLogic Rules", "Handlebars / BYOT", "HMAC Ingress"],
   },
   {
     step: "03",
-    title: "Isolated BullMQ Workers & DLQ Recovery",
+    title: "BullMQ Workers, Outbox Sweeper & DLQ",
     icon: Server,
     detail:
-      "Horizontally scalable worker processes consume from the deliveries queue, unseal AES-256-GCM credentials strictly in memory, sign outbound webhooks with HMAC-SHA256, enforce DNS-pinned SSRF guards and 10s timeouts, retry transient 429/5xx failures with jittered backoff, and route exhausted jobs to deliveries-dlq for one-click or SDK replay.",
-    badges: ["BullMQ Workers", "Jittered Backoff", "deliveries-dlq"],
+      "Worker processes unseal AES-256-GCM credentials in memory, sign payloads with HMAC-SHA256 (emitting v1=<new>,v1=<old> during secret rotation), pin sockets to validated IPs with a 10s timeout, and retry 429/5xx along 10s → 1m → 5m → 30m → 2h (±10% jitter). A 60s outbox sweeper re-enqueues any PENDING row older than 30s if Redis loses jobs.",
+    badges: ["BullMQ Workers", "Outbox Sweeper", "deliveries-dlq"],
   },
   {
     step: "04",
-    title: "Native Streamable HTTP MCP Server",
+    title: "Streamable HTTP MCP Server (/mcp)",
     icon: Bot,
     detail:
-      "Mounted natively at /mcp behind the same workspace API key guard and rate limiter, KestrelMQ exposes 6 strict Zod-validated tools (send_event, list_deliveries, inspect_delivery, replay_delivery, get_analytics_summary, toggle_inbound_source) and 4 read-only resources (kestrelmq://schemas, kestrelmq://templates, kestrelmq://routing-rules, kestrelmq://integrations) to Claude Code, Cursor, and SRE agents.",
+      "Mounted directly at /mcp behind the same workspace API key guard and rate limiter. Exposes 6 Zod-validated tools (send_event, list_deliveries, inspect_delivery, replay_delivery, get_analytics_summary, toggle_inbound_source) and 4 secret-redacted resources (kestrelmq://schemas, kestrelmq://templates, kestrelmq://routing-rules, kestrelmq://integrations) with triggeredBy: \"mcp\" audit attribution.",
     badges: ["POST /mcp", "6 Agent Tools", "kestrelmq://schemas"],
   },
 ] as const;
@@ -155,14 +155,25 @@ export default function AboutPage() {
             ABOUT KESTRELMQ
           </span>
           <h1 className="font-sans text-[30px] leading-[1.15] font-bold tracking-[-0.03em] text-text-primary sm:text-[40px]">
-            Open-core event routing built like durable infrastructure.
+            Webhook infrastructure built in public under MIT.
           </h1>
           <p className="font-sans text-[14.5px] leading-[1.65] text-text-secondary sm:text-[16px]">
-            KestrelMQ is a multi-tenant notification orchestration and
-            guaranteed webhook delivery control plane. Emit one structured
-            domain event from your application — KestrelMQ handles schema
-            contracts, fan-out routing, cryptographic signing, exponential
-            retries, dead-letter recovery, and AI agent observability.
+            KestrelMQ is built in public by{" "}
+            <a
+              href="https://github.com/dmereiauron"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="font-mono text-[13.5px] text-accent-primary underline-offset-4 hover:underline"
+            >
+              @dmereiauron
+            </a>
+            . Your application posts one structured event to{" "}
+            <code className="rounded-[4px] border border-border bg-bg-elevated px-1.5 py-0.5 font-mono text-[13px] text-text-primary">
+              /v1/events
+            </code>
+            ; KestrelMQ commits it to a PostgreSQL transactional outbox,
+            validates the payload, and fans deliveries out through BullMQ
+            workers to signed HTTP webhooks, Mailgun, and Telegram.
           </p>
 
           <div className="flex flex-wrap items-center gap-2 pt-0.5">
@@ -174,7 +185,7 @@ export default function AboutPage() {
               MIT License
             </span>
             <span className="inline-flex items-center rounded-[6px] border border-border bg-bg-elevated px-2.5 py-1 font-mono text-[10.5px] text-text-secondary">
-              Open Core · Zero Telemetry
+              @dmereiauron · Zero Telemetry
             </span>
             <span className="inline-flex items-center rounded-[6px] border border-border bg-bg-elevated px-2.5 py-1 font-mono text-[10.5px] text-text-secondary">
               PostgreSQL · Redis · BullMQ
@@ -305,26 +316,62 @@ export default function AboutPage() {
         <div className="h-px w-full bg-border" />
 
         {/* Why KestrelMQ Exists */}
-        <section className="flex flex-col gap-3">
+        <section className="flex flex-col gap-3.5">
           <h2 className="font-sans text-[18px] font-semibold tracking-[-0.015em] text-text-primary sm:text-[21px]">
-            Why we built KestrelMQ
+            Why KestrelMQ exists
           </h2>
           <p className="font-sans text-[14px] leading-[1.7] text-text-secondary sm:text-[14.5px]">
-            Engineering teams repeatedly rebuild the same fragile notification
-            plumbing inside product monoliths: synchronous HTTP calls that spike
-            tail latency, ad-hoc retry loops without jitter, unencrypted API
-            tokens scattered across environment variables, and zero visibility
-            when a customer&apos;s webhook endpoint goes down during a deploy.
-            Existing SaaS alternatives solve delivery only by locking routing
-            logic, templates, and audit logs inside proprietary clouds priced by
-            seat or retry volume.
+            Every backend eventually hits the same fork in the road with
+            webhooks. Hosted webhook gateways get you moving fast, then jump
+            from a starter tier straight to $490+/mo or lock your routing
+            logic, templates, and delivery history inside a proprietary black
+            box. So most engineers wire up a weekend BullMQ worker and call it
+            done.
           </p>
           <p className="font-sans text-[14px] leading-[1.7] text-text-secondary sm:text-[14.5px]">
-            KestrelMQ treats event delivery as auditable, portable systems
-            infrastructure. Whether you run a single Docker Compose stack on
-            your own VPC or use Managed Cloud for zero-maintenance operations,
-            every event follows deterministic schema contracts, cryptographic
-            signing, and full attempt-level traceability.
+            That weekend worker handles the happy path, and then production
+            exposes every edge case you skipped. Process crashes between the
+            PostgreSQL commit and the Redis enqueue silently drop accepted
+            events. Rotating a leaked{" "}
+            <code className="rounded-[4px] border border-border bg-bg-elevated px-1.5 py-0.5 font-mono text-xs text-text-primary">
+              whsec_
+            </code>{" "}
+            secret breaks receivers mid-rollout unless you dual-sign{" "}
+            <code className="rounded-[4px] border border-border bg-bg-elevated px-1.5 py-0.5 font-mono text-xs text-text-primary">
+              v1=&lt;new&gt;,v1=&lt;old&gt;
+            </code>{" "}
+            during a grace window. String-checking user-supplied URLs misses
+            short-TTL DNS rebinding to{" "}
+            <code className="rounded-[4px] border border-border bg-bg-elevated px-1.5 py-0.5 font-mono text-xs text-text-primary">
+              169.254.169.254
+            </code>{" "}
+            unless you validate every resolved record and pin the socket IP. One
+            stalled customer endpoint starves the whole queue without
+            per-integration{" "}
+            <code className="rounded-[4px] border border-border bg-bg-elevated px-1.5 py-0.5 font-mono text-xs text-text-primary">
+              maxConcurrency
+            </code>{" "}
+            caps.
+          </p>
+          <p className="font-sans text-[14px] leading-[1.7] text-text-secondary sm:text-[14.5px]">
+            KestrelMQ was built so developers don&apos;t have to choose between
+            enterprise SaaS pricing and rewriting those safeguards from scratch.
+            The full engine is MIT-licensed open-core software maintained in
+            public at{" "}
+            <a
+              href={siteConfig.coreRepoUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="font-mono text-xs text-accent-primary underline-offset-4 hover:underline"
+            >
+              github.com/dmereiauron/kestrelmq
+            </a>
+            . Boot it on your own Docker host in five minutes with{" "}
+            <code className="rounded-[4px] border border-border bg-bg-elevated px-1.5 py-0.5 font-mono text-xs text-text-primary">
+              ./scripts/selfhost-up.sh
+            </code>
+            , or run on KestrelMQ Cloud ($0 Free, $39/mo or $29/mo yearly on
+            Pro) when you want managed backups, TLS, and upgrades.
           </p>
         </section>
 
@@ -363,12 +410,12 @@ export default function AboutPage() {
               SYSTEM DESIGN
             </span>
             <h2 className="font-sans text-[18px] font-semibold tracking-[-0.015em] text-text-primary sm:text-[21px]">
-              Core event-routing &amp; MCP architecture
+              How the pieces fit together
             </h2>
             <p className="font-sans text-[14px] leading-[1.7] text-text-secondary sm:text-[14.5px]">
-              KestrelMQ separates high-throughput HTTP ingestion from outbound
-              provider execution and exposes the entire workspace control plane
-              to both human operators and Model Context Protocol (MCP) agents.
+              Ingestion and outbound network I/O run in separate Node.js
+              processes, and the same workspace API key model backs both REST
+              calls and Model Context Protocol (MCP) sessions.
             </p>
           </div>
 
@@ -424,15 +471,14 @@ export default function AboutPage() {
             </div>
           </div>
           <p className="font-sans text-[13.5px] leading-[1.65] text-text-secondary sm:text-[14px]">
-            Self-hosted instances contain zero phone-home telemetry and give you
-            complete custody of your PostgreSQL, Redis, and{" "}
+            Self-hosted instances include zero phone-home telemetry: you keep
+            full custody of PostgreSQL, Redis, and your{" "}
             <code className="rounded-[4px] border border-border bg-bg-elevated px-1.5 py-0.5 font-mono text-xs text-text-primary">
               ENCRYPTION_MASTER_KEY
-            </code>{" "}
-            secrets. Managed Cloud runs the identical container images with
-            automated backups, managed TLS, sliding-window rate protection, and
-            zero-config onboarding — where failed delivery retries never count
-            against your monthly quota.
+            </code>
+            . KestrelMQ Cloud runs the exact same container images with managed
+            backups, TLS, and sliding-window rate limits, and failed retry
+            attempts never count toward your monthly delivery quota.
           </p>
           <div className="flex flex-wrap items-center gap-3 pt-1">
             <Button

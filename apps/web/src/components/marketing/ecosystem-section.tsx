@@ -63,7 +63,7 @@ export function EcosystemSection() {
             SDKs &amp; SELF-HOSTING
           </span>
           <h2 className="font-sans text-[24px] leading-[1.2] font-bold tracking-[-0.025em] text-text-primary sm:text-[30px]">
-            Official TypeScript and Python SDKs. Your own stack in five minutes.
+            TypeScript and Python SDKs. Full Docker stack in five minutes.
           </h2>
         </div>
 
@@ -174,20 +174,21 @@ export function EcosystemSection() {
             </span>
           </div>
           <p className="font-sans text-[13px] leading-[1.6] text-text-secondary">
-            Test retries, dead-letter routing and HMAC-SHA256 signatures in 10
-            seconds without <code className="font-mono text-[12px]">webhook.site</code>{" "}
-            or local tunnels. Point any route at{" "}
+            Point any route at{" "}
             <code className="font-mono text-[12px]">
               /v1/sandbox/sink/:workspaceId
             </code>{" "}
-            to simulate <code className="font-mono text-[12px]">200</code>,{" "}
+            to force <code className="font-mono text-[12px]">200</code>,{" "}
             <code className="font-mono text-[12px]">500</code>,{" "}
-            <code className="font-mono text-[12px]">429</code> or{" "}
-            <code className="font-mono text-[12px]">timeout</code> responses with{" "}
-            <code className="font-mono text-[12px]">signatureValid</code>{" "}
-            diagnostics, copy pre-filled Node.js, Python and Go snippets from
-            the Delivery Inspector, and let AI agents discover your routing
-            graph safely via secret-redacted MCP Topology Resources (
+            <code className="font-mono text-[12px]">429</code>, or 12-second{" "}
+            <code className="font-mono text-[12px]">timeout</code> responses
+            without <code className="font-mono text-[12px]">webhook.site</code>{" "}
+            or local tunnels. Each call checks the{" "}
+            <code className="font-mono text-[12px]">HMAC-SHA256</code> header
+            and returns <code className="font-mono text-[12px]">signatureValid</code>,
+            while the Delivery Inspector generates Node.js, Python, and Go
+            verifiers from the recorded attempt. Coding agents can also read
+            your routing graph via secret-redacted MCP resources (
             <code className="font-mono text-[12px]">kestrelmq://routing-rules</code>
             ,{" "}
             <code className="font-mono text-[12px]">kestrelmq://integrations</code>

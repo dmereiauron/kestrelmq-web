@@ -18,7 +18,7 @@ faq:
     answer: Use a dedicated API key and prefer a staging workspace. Secrets are masked in tool output, and every call is scoped to the key's workspace. Treat replay_delivery and toggle_inbound_source as the actions worth reviewing before approving.
 ---
 
-Debugging a failed webhook usually means five tabs: dashboard, logs, `curl`, your handler, back to the dashboard. KestrelMQ ships a **Model Context Protocol (MCP) server** inside its API gateway, so Claude Code can read the failed delivery, read your handler and replay the fix in the same session.
+When an outbound webhook fails with `422 Unprocessable Entity`, tracking down the mismatch usually bounces you across the delivery dashboard, application logs, `curl`, and your handler file. KestrelMQ mounts a stateless Streamable HTTP **Model Context Protocol (MCP)** endpoint directly at `/mcp`, so Claude Code or Cursor can read the workspace's JSON Schema contract, inspect the failed `delivery_attempts` response body, patch your handler, and replay the dead-lettered delivery from the editor.
 
 ## Connect in one command
 
@@ -170,10 +170,9 @@ A fatal `422` (any `4xx` except `429` is not retried) plus your handler's code i
 
 ## Security model
 
-- The workspace comes from the API key hash, never from tool arguments, and another workspace's IDs return `not found`.
-- Secrets and PII in delivery records are masked before they reach the model.
-- Tools only enqueue work. The worker, not the MCP server, performs every outbound call.
-- Use a separate key for agents so you can revoke it independently, and review `replay_delivery` and `toggle_inbound_source` calls before approving them on production.
+Giving an LLM tool access to event infrastructure requires tight tenant and secret boundaries. None of the six `/mcp` tools accept a `workspaceId` parameter: `ApiKeyGuard` derives the workspace from the `SHA-256` hash of your `kmq_live_` key, so prompt-injected IDs from another tenant simply return `404 Not Found`. Before `inspect_delivery` returns attempt snapshots — or `kestrelmq://integrations` and `kestrelmq://routing-rules` return topology — KestrelMQ strips credentials, signing secrets, and full webhook target paths.
+
+MCP calls never open outbound network sockets themselves; they only enqueue work for isolated BullMQ workers and tag resulting rows with `triggeredBy: "mcp"`. Mint a dedicated `kmq_live_` key for your editor so you can revoke it independently, and require human confirmation in your client before running `replay_delivery` or `toggle_inbound_source` against a production workspace.
 
 ## Next step
 
