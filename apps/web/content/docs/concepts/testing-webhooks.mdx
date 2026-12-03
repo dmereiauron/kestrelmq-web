@@ -32,14 +32,14 @@ In the dashboard, open **Routing Rules** and click **Create Sandbox Endpoint** i
   "name": "Echo Sandbox (500)",
   "channel": "WEBHOOK",
   "provider": "CUSTOM_WEBHOOK",
-  "credentials": { "url": "http://localhost:3000/v1/sandbox/sink/<workspaceId>?simulate=500" }
+  "credentials": { "url": "http://localhost:8080/v1/sandbox/sink/<workspaceId>?simulate=500" }
 }
 ```
 
 Add a [routing rule](/docs/concepts/routing-rules) for the integration and send an event.
 
-<Callout type="warn" title="Self-hosted: set PUBLIC_API_URL">
-  The SSRF guard lets a workspace reach its own sink only on the origin in `PUBLIC_API_URL`. The **worker** process must be able to connect to that origin. Inside Docker, `localhost` is the worker's own container, not the API.
+<Callout type="warn" title="Self-hosted: the sink URL must match PUBLIC_API_URL">
+  A workspace can reach its own sink only on the origin in `PUBLIC_API_URL` (`http://localhost:8080` by default in `docker-compose.selfhost.yml`). If the worker cannot connect to that origin, set `SANDBOX_INTERNAL_URL` to one it can. The Compose file already sets it to `http://core-api:8080`.
 </Callout>
 
 ## Inspect requests and signatures
