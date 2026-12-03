@@ -18,6 +18,7 @@ import { Button } from "@kestrelmq/ui/components/ui/button";
 import { StatusBadge, type DeliveryStatus } from "@kestrelmq/ui/components/kestrel";
 import { DASHBOARD_URL } from "@kestrelmq/ui/config/site";
 import { cn } from "@kestrelmq/ui/lib/utils";
+import { CloudBetaNotice } from "@/components/marketing/cloud-beta-notice";
 import { NPM_SDK_URL, PYPI_SDK_URL } from "@/lib/site-url";
 
 type CodeLanguage = "typescript" | "python" | "curl";
@@ -470,6 +471,8 @@ export function HeroSection() {
               );
             })}
           </div>
+
+          <CloudBetaNotice />
 
           {/* Operational Trust Row */}
           <div className="flex flex-wrap items-center gap-2 pt-1">

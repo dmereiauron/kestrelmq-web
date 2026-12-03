@@ -1,7 +1,9 @@
 import * as React from "react";
 import { CircleAlert } from "lucide-react";
+import { SELFHOST_SCRIPT } from "@kestrelmq/ui/config/site";
 import { cn } from "@kestrelmq/ui/lib/utils";
 import type { NormalizedProblemError } from "@kestrelmq/api-client";
+import { SHOW_CLOUD_BETA } from "./cloud-beta-card";
 
 export type AuthFormMode = "login" | "register";
 
@@ -35,6 +37,14 @@ export function formatAuthErrorMessage(
   error: NormalizedProblemError,
   mode: AuthFormMode
 ): string {
+  // During the rollout an unreachable or gateway-erroring Cloud API is expected.
+  if (
+    SHOW_CLOUD_BETA &&
+    (error.isNetworkError || [502, 503, 504].includes(error.problem.status))
+  ) {
+    return `Managed Cloud API is currently offline for infrastructure provisioning. You can run KestrelMQ Self-Hosted right now using ${SELFHOST_SCRIPT}.`;
+  }
+
   if (error.isNetworkError) {
     if (error.problem.status === 504) {
       return "Request timed out. Please try again.";

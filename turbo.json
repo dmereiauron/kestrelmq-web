@@ -6,6 +6,8 @@
       "env": [
         "NEXT_PUBLIC_KESTREL_API_URL",
         "NEXT_PUBLIC_API_URL",
+        "NEXT_PUBLIC_CLOUD_STATUS",
+        "NEXT_PUBLIC_DEPLOYMENT_MODE",
         "NEXT_PUBLIC_DASHBOARD_URL",
         "NEXT_PUBLIC_WEB_URL"
       ],

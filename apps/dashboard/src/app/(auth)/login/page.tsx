@@ -20,11 +20,13 @@ import {
   KESTREL_API_URL,
   normalizeProblemError,
 } from "@kestrelmq/api-client";
+import { isCloudMode } from "@/config/deployment";
 import { useAuth } from "@/lib/auth-context";
 import {
   AuthErrorAlert,
   formatAuthErrorMessage,
 } from "../auth-error-alert";
+import { CloudBetaCard } from "../cloud-beta-card";
 
 const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
@@ -163,7 +165,9 @@ export default function LoginPage() {
             Sign in to KestrelMQ
           </h2>
           <p className="font-sans text-[12.5px] text-text-muted">
-            Self-hosted control plane · Production workspace
+            {isCloudMode
+              ? "KestrelMQ Cloud account"
+              : "Self-hosted control plane · Production workspace"}
           </p>
         </div>
       </div>
@@ -199,6 +203,8 @@ export default function LoginPage() {
         onSubmit={handleSubmit}
         className="flex flex-col gap-3.5 px-6 pt-[18px] pb-[22px]"
       >
+        <CloudBetaCard />
+
         {errorMessage && <AuthErrorAlert message={errorMessage} />}
 
         {/* Email Field */}

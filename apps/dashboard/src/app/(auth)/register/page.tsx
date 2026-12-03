@@ -27,6 +27,7 @@ import {
   AuthErrorAlert,
   formatAuthErrorMessage,
 } from "../auth-error-alert";
+import { CloudBetaCard } from "../cloud-beta-card";
 
 const TurnstileField = dynamic(
   () => import("@/components/auth/turnstile-field"),
@@ -236,6 +237,8 @@ export default function RegisterPage() {
         onSubmit={handleSubmit}
         className="flex flex-col gap-3.5 px-6 pt-[18px] pb-[22px]"
       >
+        <CloudBetaCard />
+
         {errorMessage && <AuthErrorAlert message={errorMessage} />}
 
         {/* Full Name Field (self-hosted only) */}
