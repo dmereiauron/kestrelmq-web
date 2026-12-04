@@ -320,6 +320,8 @@ export interface RoutingRuleItem {
   templateId: string | null;
   templateName?: string | null;
   targetOverride: string | null;
+  condition?: Record<string, unknown> | null;
+  payloadTransform?: string | null;
   isActive: boolean;
   createdAt: string;
   updatedAt?: string;
@@ -330,6 +332,8 @@ export interface CreateRoutingRuleInput {
   integrationId: string;
   templateId?: string | null;
   targetOverride?: string | null;
+  condition?: Record<string, unknown> | null;
+  payloadTransform?: string | null;
   isActive?: boolean;
 }
 
@@ -338,6 +342,8 @@ export interface UpdateRoutingRuleInput {
   integrationId?: string;
   templateId?: string | null;
   targetOverride?: string | null;
+  condition?: Record<string, unknown> | null;
+  payloadTransform?: string | null;
   isActive?: boolean;
 }
 
@@ -3571,6 +3577,15 @@ export async function createWorkspaceRule(
       ? demoState.templates.find((t) => t.id === input.templateId)
       : null;
 
+    const normalizedCondition =
+      input.condition &&
+      typeof input.condition === "object" &&
+      !Array.isArray(input.condition) &&
+      Object.keys(input.condition).length > 0
+        ? input.condition
+        : null;
+    const normalizedTransform = input.payloadTransform?.trim() || null;
+
     const created: RoutingRuleItem = {
       id: `rule_${makeUuid().slice(0, 8)}`,
       workspaceId,
@@ -3581,6 +3596,8 @@ export async function createWorkspaceRule(
       templateId: input.templateId || null,
       templateName: tpl?.name ?? null,
       targetOverride: input.targetOverride?.trim() || null,
+      condition: normalizedCondition,
+      payloadTransform: normalizedTransform,
       isActive: input.isActive ?? true,
       createdAt: now,
       updatedAt: now,
@@ -3602,6 +3619,10 @@ export async function createWorkspaceRule(
       ...(input.targetOverride?.trim()
         ? { targetOverride: input.targetOverride.trim() }
         : {}),
+      ...(input.condition !== undefined ? { condition: input.condition } : {}),
+      ...(input.payloadTransform !== undefined
+        ? { payloadTransform: input.payloadTransform?.trim() || null }
+        : {}),
       isActive: input.isActive ?? true,
     },
   });
@@ -3618,17 +3639,51 @@ export async function updateWorkspaceRule(
     if (idx < 0) {
       throw new Error(`Rule ${ruleId} not found`);
     }
+    const current = demoState.rules[idx];
+    const nextIntegrationId = input.integrationId ?? current.integrationId;
+    const nextIntegration = demoState.integrations.find(
+      (i) => i.id === nextIntegrationId
+    );
+    const nextTemplateId =
+      input.templateId !== undefined ? input.templateId : current.templateId;
+    const nextTemplate = nextTemplateId
+      ? demoState.templates.find((t) => t.id === nextTemplateId)
+      : null;
+
     const updated: RoutingRuleItem = {
-      ...demoState.rules[idx],
-      ...(input.eventName !== undefined ? { eventName: input.eventName } : {}),
+      ...current,
+      ...(input.eventName !== undefined
+        ? { eventName: input.eventName.trim() }
+        : {}),
       ...(input.integrationId !== undefined
-        ? { integrationId: input.integrationId }
+        ? {
+            integrationId: input.integrationId,
+            integrationName: nextIntegration?.name,
+            channel: nextIntegration?.channel,
+          }
         : {}),
       ...(input.templateId !== undefined
-        ? { templateId: input.templateId }
+        ? {
+            templateId: input.templateId,
+            templateName: nextTemplate?.name ?? null,
+          }
         : {}),
       ...(input.targetOverride !== undefined
-        ? { targetOverride: input.targetOverride }
+        ? { targetOverride: input.targetOverride?.trim() || null }
+        : {}),
+      ...(input.condition !== undefined
+        ? {
+            condition:
+              input.condition &&
+              typeof input.condition === "object" &&
+              !Array.isArray(input.condition) &&
+              Object.keys(input.condition).length > 0
+                ? input.condition
+                : null,
+          }
+        : {}),
+      ...(input.payloadTransform !== undefined
+        ? { payloadTransform: input.payloadTransform?.trim() || null }
         : {}),
       ...(input.isActive !== undefined ? { isActive: input.isActive } : {}),
       updatedAt: new Date().toISOString(),
@@ -3637,11 +3692,29 @@ export async function updateWorkspaceRule(
     return updated;
   }
 
+  const patchBody: UpdateRoutingRuleInput = {
+    ...(input.eventName !== undefined
+      ? { eventName: input.eventName.trim() }
+      : {}),
+    ...(input.integrationId !== undefined
+      ? { integrationId: input.integrationId }
+      : {}),
+    ...(input.templateId !== undefined ? { templateId: input.templateId } : {}),
+    ...(input.targetOverride !== undefined
+      ? { targetOverride: input.targetOverride?.trim() || null }
+      : {}),
+    ...(input.condition !== undefined ? { condition: input.condition } : {}),
+    ...(input.payloadTransform !== undefined
+      ? { payloadTransform: input.payloadTransform?.trim() || null }
+      : {}),
+    ...(input.isActive !== undefined ? { isActive: input.isActive } : {}),
+  };
+
   return restRequest<RoutingRuleItem>({
     method: "PATCH",
     path: `/rules/${encodeURIComponent(ruleId)}`,
     workspaceId,
-    body: input,
+    body: patchBody,
   });
 }
 
