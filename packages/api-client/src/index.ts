@@ -1780,7 +1780,7 @@ const INITIAL_DEMO_DELIVERIES: DeliveryDetailResponse[] = [
   {
     id: "9bafef5c-41d2-4e07-b8a1-7c2d9e3f1a44",
     workspaceId: "7c9e6679-7425-40de-944b-e07fc1f90ae7",
-    eventId: "evt_01937a80-41d2-7000-8000-000000000001",
+    eventId: "01937a80-41d2-7000-8000-000000000001",
     routingRuleId: "rule_3fa85f64-5717-4562-b3fc-2c963f66afa6",
     integrationId: "int_webhook_orders",
     status: "RETRYING",
@@ -1791,7 +1791,7 @@ const INITIAL_DEMO_DELIVERIES: DeliveryDetailResponse[] = [
     createdAt: "2026-11-28T23:20:10.000Z",
     updatedAt: "2026-11-28T23:21:11.284Z",
     event: {
-      id: "evt_01937a80-41d2-7000-8000-000000000001",
+      id: "01937a80-41d2-7000-8000-000000000001",
       eventName: "order.paid",
       direction: "OUTBOUND",
       recipient: { webhookUrl: "https://api.acme.com/hooks/kestrel" },
@@ -1891,7 +1891,7 @@ const INITIAL_DEMO_DELIVERIES: DeliveryDetailResponse[] = [
   {
     id: "c17d93ea-55b0-42a9-91f0-2e8b4d7c9102",
     workspaceId: "7c9e6679-7425-40de-944b-e07fc1f90ae7",
-    eventId: "evt_01937a80-55b0-7000-8000-000000000002",
+    eventId: "01937a80-55b0-7000-8000-000000000002",
     routingRuleId: "rule_3fa85f64-5717-4562-b3fc-2c963f66afa6",
     integrationId: "int_webhook_orders",
     status: "DELIVERED",
@@ -1902,7 +1902,7 @@ const INITIAL_DEMO_DELIVERIES: DeliveryDetailResponse[] = [
     createdAt: "2026-11-28T23:18:04.000Z",
     updatedAt: "2026-11-28T23:18:04.010Z",
     event: {
-      id: "evt_01937a80-55b0-7000-8000-000000000002",
+      id: "01937a80-55b0-7000-8000-000000000002",
       eventName: "order.paid",
       direction: "OUTBOUND",
       recipient: { webhookUrl: "https://api.acme.com/hooks/kestrel" },
@@ -1943,7 +1943,7 @@ const INITIAL_DEMO_DELIVERIES: DeliveryDetailResponse[] = [
   {
     id: "5e2b7d93-01af-4b88-8c23-6f4a1e9d0b33",
     workspaceId: "7c9e6679-7425-40de-944b-e07fc1f90ae7",
-    eventId: "evt_01937a80-01af-7000-8000-000000000003",
+    eventId: "01937a80-01af-7000-8000-000000000003",
     routingRuleId: "rule_c921a87e-11f2-44d9-b012-55a8f31c90e2",
     integrationId: "int_mailgun_eu",
     status: "DELIVERED",
@@ -1954,7 +1954,7 @@ const INITIAL_DEMO_DELIVERIES: DeliveryDetailResponse[] = [
     createdAt: "2026-11-28T23:12:19.000Z",
     updatedAt: "2026-11-28T23:12:19.214Z",
     event: {
-      id: "evt_01937a80-01af-7000-8000-000000000003",
+      id: "01937a80-01af-7000-8000-000000000003",
       eventName: "user.invited",
       direction: "OUTBOUND",
       recipient: { email: "[REDACTED]" },
@@ -2002,7 +2002,7 @@ const INITIAL_DEMO_DELIVERIES: DeliveryDetailResponse[] = [
   {
     id: "a0d9e41b-72cc-4f19-9e04-1b8d3c5a7e91",
     workspaceId: "7c9e6679-7425-40de-944b-e07fc1f90ae7",
-    eventId: "evt_01937a80-72cc-7000-8000-000000000004",
+    eventId: "01937a80-72cc-7000-8000-000000000004",
     routingRuleId: "rule_d710b92a-43e1-48c7-9921-10c9e47f81a3",
     integrationId: "int_telegram_ops",
     status: "FAILED",
@@ -2013,7 +2013,7 @@ const INITIAL_DEMO_DELIVERIES: DeliveryDetailResponse[] = [
     createdAt: "2026-11-28T22:15:00.000Z",
     updatedAt: "2026-11-28T22:15:10.004Z",
     event: {
-      id: "evt_01937a80-72cc-7000-8000-000000000004",
+      id: "01937a80-72cc-7000-8000-000000000004",
       eventName: "invoice.failed",
       direction: "OUTBOUND",
       recipient: { telegramChatId: "884512003" },
@@ -2102,7 +2102,7 @@ const INITIAL_DEMO_DELIVERIES: DeliveryDetailResponse[] = [
   {
     id: "3c71aa20-9f18-47d2-8a61-5e0c2b9f4d18",
     workspaceId: "7c9e6679-7425-40de-944b-e07fc1f90ae7",
-    eventId: "evt_01937a80-9f18-7000-8000-000000000005",
+    eventId: "01937a80-9f18-7000-8000-000000000005",
     routingRuleId: "rule_e840c11f-99a0-41b2-8410-99b7d21a60c4",
     integrationId: "int_webhook_audit",
     status: "SCHEDULED",
@@ -2113,7 +2113,7 @@ const INITIAL_DEMO_DELIVERIES: DeliveryDetailResponse[] = [
     createdAt: "2026-11-28T22:10:00.000Z",
     updatedAt: "2026-11-28T22:10:00.000Z",
     event: {
-      id: "evt_01937a80-9f18-7000-8000-000000000005",
+      id: "01937a80-9f18-7000-8000-000000000005",
       eventName: "order.refunded",
       direction: "OUTBOUND",
       recipient: { webhookUrl: "https://hooks.acme.dev/mq" },
@@ -2142,7 +2142,7 @@ const INITIAL_DEMO_DELIVERIES: DeliveryDetailResponse[] = [
   {
     id: "8b4fc2d1-6e73-419c-92b4-110fa8e72d10",
     workspaceId: "7c9e6679-7425-40de-944b-e07fc1f90ae7",
-    eventId: "evt_01937a80-6e73-7000-8000-000000000006",
+    eventId: "01937a80-6e73-7000-8000-000000000006",
     routingRuleId: null,
     integrationId: "int_webhook_orders",
     status: "PAUSED",
@@ -2153,7 +2153,7 @@ const INITIAL_DEMO_DELIVERIES: DeliveryDetailResponse[] = [
     createdAt: "2026-11-28T22:02:14.000Z",
     updatedAt: "2026-11-28T22:02:14.000Z",
     event: {
-      id: "evt_01937a80-6e73-7000-8000-000000000006",
+      id: "01937a80-6e73-7000-8000-000000000006",
       eventName: "shopify.orders.paid",
       direction: "INBOUND",
       recipient: { webhookUrl: "https://erp.acme.internal/webhooks/shopify" },
@@ -2181,7 +2181,7 @@ const INITIAL_DEMO_DELIVERIES: DeliveryDetailResponse[] = [
   {
     id: "d9a01c77-40be-4c11-a210-89f0e21b4c09",
     workspaceId: "7c9e6679-7425-40de-944b-e07fc1f90ae7",
-    eventId: "evt_01937a80-40be-7000-8000-000000000007",
+    eventId: "01937a80-40be-7000-8000-000000000007",
     routingRuleId: "rule_3fa85f64-5717-4562-b3fc-2c963f66afa6",
     integrationId: "int_webhook_orders",
     status: "CANCELED",
@@ -2192,7 +2192,7 @@ const INITIAL_DEMO_DELIVERIES: DeliveryDetailResponse[] = [
     createdAt: "2026-11-28T21:48:00.000Z",
     updatedAt: "2026-11-28T21:49:12.000Z",
     event: {
-      id: "evt_01937a80-40be-7000-8000-000000000007",
+      id: "01937a80-40be-7000-8000-000000000007",
       eventName: "order.paid",
       direction: "OUTBOUND",
       recipient: { webhookUrl: "https://api.acme.com/hooks/kestrel" },
@@ -2221,7 +2221,7 @@ const INITIAL_DEMO_DELIVERIES: DeliveryDetailResponse[] = [
   {
     id: "41f0b8c6-aa21-48d0-931a-77e4c102f8b2",
     workspaceId: "7c9e6679-7425-40de-944b-e07fc1f90ae7",
-    eventId: "evt_01937a80-aa21-7000-8000-000000000008",
+    eventId: "01937a80-aa21-7000-8000-000000000008",
     routingRuleId: null,
     integrationId: "int_webhook_audit",
     status: "DELIVERED",
@@ -2232,7 +2232,7 @@ const INITIAL_DEMO_DELIVERIES: DeliveryDetailResponse[] = [
     createdAt: "2026-11-28T21:30:10.000Z",
     updatedAt: "2026-11-28T21:30:10.046Z",
     event: {
-      id: "evt_01937a80-aa21-7000-8000-000000000008",
+      id: "01937a80-aa21-7000-8000-000000000008",
       eventName: "github.push",
       direction: "INBOUND",
       recipient: { webhookUrl: "https://internal.acme.svc/hooks/github" },
@@ -2274,7 +2274,7 @@ const INITIAL_DEMO_DELIVERIES: DeliveryDetailResponse[] = [
   {
     id: "77e12a90-19c4-4f02-8812-0c3b91a4d501",
     workspaceId: "7c9e6679-7425-40de-944b-e07fc1f90ae7",
-    eventId: "evt_01937a80-19c4-7000-8000-000000000009",
+    eventId: "01937a80-19c4-7000-8000-000000000009",
     routingRuleId: "rule_8f14e45f-ceea-467a-9a38-7b2c1d9e04f1",
     integrationId: "int_mailgun_eu",
     status: "PENDING",
@@ -2285,7 +2285,7 @@ const INITIAL_DEMO_DELIVERIES: DeliveryDetailResponse[] = [
     createdAt: "2026-11-28T21:15:00.000Z",
     updatedAt: "2026-11-28T21:15:00.000Z",
     event: {
-      id: "evt_01937a80-19c4-7000-8000-000000000009",
+      id: "01937a80-19c4-7000-8000-000000000009",
       eventName: "order.paid",
       direction: "OUTBOUND",
       recipient: { email: "[REDACTED]" },
@@ -2418,6 +2418,7 @@ interface DemoStoreState {
   apiKeys: ApiKeyItem[];
   members: WorkspaceMemberItem[];
   idempotencyCache: Map<string, SendEventResponse>;
+  eventIdempotencyKeys: Map<string, string | null>;
   extraEventsCount: number;
 }
 
@@ -2431,6 +2432,7 @@ const demoState: DemoStoreState = {
   apiKeys: [...INITIAL_DEMO_API_KEYS],
   members: [...INITIAL_DEMO_MEMBERS],
   idempotencyCache: new Map<string, SendEventResponse>(),
+  eventIdempotencyKeys: new Map(INITIAL_DEMO_DELIVERIES.map((d, i) => [d.eventId, `demo-event-${i + 1}`])),
   extraEventsCount: 0,
 };
 
@@ -2548,6 +2550,7 @@ function createDemoFetch(workspaceId: string): typeof globalThis.fetch {
             ];
 
       const eventId = makeUuid();
+      demoState.eventIdempotencyKeys.set(eventId, idemKey);
       const createdSummaries: IngestedDeliverySummary[] = [];
 
       for (const rule of effectiveRules) {
@@ -2682,6 +2685,11 @@ function createDemoFetch(workspaceId: string): typeof globalThis.fetch {
 
     // GET /v1/deliveries (with keyset cursor, status, eventName, integrationId)
     if (method === "GET" && path === "/deliveries") {
+      const terms = parsedUrl.searchParams.getAll("q");
+      const q = terms[0]?.trim();
+      if (terms.length > 1 || (q !== undefined && (q.length === 0 || q.length > 255))) {
+        return jsonResponse({ type: "about:blank", title: "Bad Request", status: 400, detail: "q must be a single term of 1–255 characters", instance: "/v1/deliveries" }, 400);
+      }
       const statusFilter = parsedUrl.searchParams.get("status");
       const eventNameFilter = parsedUrl.searchParams
         .get("eventName")
@@ -2694,12 +2702,25 @@ function createDemoFetch(workspaceId: string): typeof globalThis.fetch {
       );
 
       const filtered = demoState.deliveries.filter((d) => {
+        if (q !== undefined) {
+          const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(q);
+          const payload = d.event.payload;
+          const matches = d.event.eventName.toLowerCase().includes(q.toLowerCase()) ||
+            demoState.eventIdempotencyKeys.get(d.eventId) === q ||
+            (uuid && (d.id.toLowerCase() === q.toLowerCase() || d.eventId.toLowerCase() === q.toLowerCase())) ||
+            d.status.toLowerCase() === q.toLowerCase() ||
+            (typeof payload === "object" && payload !== null && !Array.isArray(payload) && Object.hasOwn(payload, q));
+          if (!matches) return false;
+        }
+
         if (statusFilter && d.status !== statusFilter) return false;
         if (integrationIdFilter && d.integrationId !== integrationIdFilter) {
           return false;
         }
+        if (q !== undefined && parsedUrl.searchParams.has("eventName") &&
+          d.event.eventName !== parsedUrl.searchParams.get("eventName")?.trim()) return false;
         if (
-          eventNameFilter &&
+          q === undefined && eventNameFilter &&
           !d.event.eventName.toLowerCase().includes(eventNameFilter) &&
           !d.id.toLowerCase().includes(eventNameFilter)
         ) {
@@ -2707,6 +2728,8 @@ function createDemoFetch(workspaceId: string): typeof globalThis.fetch {
         }
         return true;
       });
+
+      if (q !== undefined) filtered.sort((a, b) => b.createdAt.localeCompare(a.createdAt) || b.id.localeCompare(a.id));
 
       let startIndex = 0;
       if (cursorParam) {

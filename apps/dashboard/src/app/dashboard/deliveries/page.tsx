@@ -2,6 +2,8 @@
 
 import * as React from "react";
 import Link from "next/link";
+import { useRouter, useSearchParams } from "next/navigation";
+import { deliveryIdFromParams, deliveryUrl } from "@/lib/delivery-url";
 import { useQueryClient } from "@tanstack/react-query";
 import {
   Activity,
@@ -239,11 +241,25 @@ export default function DeliveriesPage() {
   >([undefined]);
   const currentCursor = cursorHistory[cursorHistory.length - 1];
 
-  // Slide-out / bottom-sheet DeliveryInspector state
-  const [inspectedDeliveryId, setInspectedDeliveryId] = React.useState<
-    string | null
-  >(null);
-  const [inspectorOpen, setInspectorOpen] = React.useState(false);
+  const router = useRouter();
+  const searchParams = useSearchParams();
+  const { workspaceId } = useKestrelScope();
+  const scope = `${workspaceId}:${isDemoMode}`;
+  const [inspectorScope, setInspectorScope] = React.useState(scope);
+  const [blockedId, setBlockedId] = React.useState<string | null>(null);
+  const urlId = deliveryIdFromParams(new URLSearchParams(searchParams.toString()));
+  if (inspectorScope !== scope) {
+    setInspectorScope(scope);
+    setBlockedId(urlId);
+  }
+  if (blockedId && urlId !== blockedId) setBlockedId(null);
+  const inspectedDeliveryId = inspectorScope === scope && urlId !== blockedId ? urlId : null;
+  const inspectorOpen = inspectedDeliveryId !== null;
+  React.useEffect(() => {
+    if (blockedId && urlId === blockedId) {
+      router.replace(deliveryUrl(new URLSearchParams(searchParams.toString()), null), { scroll: false });
+    }
+  }, [blockedId, urlId, router, searchParams]);
 
   const filters: DeliveryListFilters = {
     limit: PAGE_LIMIT,
@@ -254,7 +270,6 @@ export default function DeliveriesPage() {
   };
 
   const queryClient = useQueryClient();
-  const { workspaceId } = useKestrelScope();
   const integrationsQuery = useIntegrationsQuery();
   const rulesQuery = useRulesQuery();
   const summaryQuery = useAnalyticsSummary(windowRange);
@@ -339,8 +354,8 @@ export default function DeliveriesPage() {
   }
 
   function handleInspect(id: string) {
-    setInspectedDeliveryId(id);
-    setInspectorOpen(true);
+    setBlockedId(null);
+    router.push(deliveryUrl(new URLSearchParams(searchParams.toString()), id), { scroll: false });
   }
 
   function handleReplay(id: string) {
@@ -887,7 +902,10 @@ export default function DeliveriesPage() {
       <DeliveryInspector
         deliveryId={inspectedDeliveryId}
         open={inspectorOpen}
-        onOpenChange={setInspectorOpen}
+        key={`${scope}:${inspectedDeliveryId}`}
+        onOpenChange={(open) => {
+          if (!open) router.push(deliveryUrl(new URLSearchParams(searchParams.toString()), null), { scroll: false });
+        }}
       />
     </div>
   );

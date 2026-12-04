@@ -3,6 +3,7 @@ import type { AnalyticsWindow, DeliveryStatus } from "@kestrelmq/api-client";
 export type WorkspaceKeyId = string | null | undefined;
 
 export interface DeliveryListFilters {
+  q?: string;
   limit: number;
   cursor?: string;
   status?: DeliveryStatus;

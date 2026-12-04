@@ -10,7 +10,7 @@
     ".": "./src/index.ts"
   },
   "dependencies": {
-    "@kestrelmq/sdk": "^0.2.0"
+    "@kestrelmq/sdk": "^0.3.0"
   },
   "devDependencies": {
     "@kestrelmq/config": "*",

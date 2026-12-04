@@ -34,6 +34,7 @@ import { WorkspaceSuspendedBanner } from "@/components/dashboard/workspace-suspe
 import { isCloudMode } from "@/config/deployment";
 import { RouteEnter } from "@/components/dashboard/route-enter";
 import { RouteProgress } from "@/components/dashboard/route-progress";
+import { GlobalSearchDialog } from "@/components/dashboard/global-search-dialog";
 import { SendTestEventDialog } from "@/components/dashboard/send-test-event-dialog";
 import { useAuth } from "@/lib/auth-context";
 
@@ -246,6 +247,7 @@ function DashboardTopBar({
           </button>
         </span>
 
+        <button type="button" onClick={() => window.dispatchEvent(new Event("kmq:open-search"))} className="rounded-lg border border-[#242429] px-3 py-1.5 text-sm">Search</button>
         <UserProfileMenu />
       </header>
 
@@ -262,6 +264,7 @@ function DashboardTopBar({
         </div>
 
         <div className="flex items-center gap-3">
+          <button type="button" onClick={() => window.dispatchEvent(new Event("kmq:open-search"))} className="rounded-lg border border-[#242429] px-3 py-1.5 text-sm">Search <kbd className="ml-2 text-text-muted">⌘/Ctrl K</kbd></button>
           {/* Quick Mode Pill */}
           {(!isCloudMode || isDemoMode) && (
             <button
@@ -401,6 +404,7 @@ function DashboardShellInner({ children }: { children: React.ReactNode }) {
         <MobileTabBar onOpenSendTestEvent={handleOpenSendTestEvent} />
       </Suspense>
 
+      <GlobalSearchDialog />
       <SendTestEventDialog
         open={sendEventOpen}
         onOpenChange={setSendEventOpen}

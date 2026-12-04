@@ -22,6 +22,7 @@ export const deliveriesListOptions = (
     queryKey: kestrelKeys.deliveries.list(s.workspaceId, s.isDemo, filters),
     queryFn: () =>
       s.kestrel.deliveries.list({
+        ...(filters.q !== undefined ? { q: filters.q } : {}),
         limit: filters.limit,
         cursor: filters.cursor,
         ...(filters.status ? { status: filters.status } : {}),
@@ -31,7 +32,7 @@ export const deliveriesListOptions = (
           : {}),
       }),
     enabled: s.enabled,
-    placeholderData: keepPreviousData,
+    placeholderData: filters.q !== undefined ? undefined : keepPreviousData,
     ...polling,
   });
 
