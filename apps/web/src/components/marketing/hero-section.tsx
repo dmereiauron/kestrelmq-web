@@ -71,7 +71,7 @@ const EXAMPLE_EVENT: EventPreset = {
   },
   idempotencyKey: "order-paid-ord_9001",
   signature: "v1=9c4e2b8f01d7a63e54c2b8910fe34a19",
-  target: "https://api.acme-billing.example/webhooks/kestrel",
+  target: "/v1/sandbox/sink/{workspaceId}",
   ingestMs: "9 ms",
   deliverMs: "23.4 ms",
 };
@@ -351,7 +351,7 @@ export function HeroSection() {
             <ol className="flex-1 divide-y divide-border p-5 text-xs text-text-secondary">
               <li className="py-4"><span className="text-accent-primary">202 Accepted</span><p className="mt-2">Event persisted · matched delivery queued</p><span className="font-mono">{preset.ingestMs}</span></li>
               <li className={`py-4 ${!reduce && traceStage < 2 ? "opacity-40" : ""}`}><span className="text-text-primary">Worker signs and dispatches</span><p className="mt-2 break-all font-mono">X-KestrelMQ-Signature: {preset.signature}…</p></li>
-              <li className={`py-4 ${!traceComplete ? "opacity-40" : ""}`}><span className="text-text-primary">{preset.target}</span><div className="mt-2 flex items-center gap-3">
+              <li className={`py-4 ${!traceComplete ? "opacity-40" : ""}`}><span className="mb-1 block text-[11px] text-text-muted">Sample receiver · Built-in Echo Sandbox</span><span className="break-all font-mono text-text-primary">{preset.target}</span><div className="mt-2 flex items-center gap-3">
                   <StatusBadge status={traceComplete ? "DELIVERED" : "PENDING"} size="sm" />
                   <span>{traceComplete ? preset.deliverMs : "…"}</span>
                 </div></li>

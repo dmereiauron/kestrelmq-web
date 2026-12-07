@@ -33,7 +33,7 @@ When you call `POST /v1/integrations`, KestrelMQ validates `credentials` against
   "channel": "WEBHOOK",
   "provider": "CUSTOM_WEBHOOK",
   "credentials": {
-    "url": "https://hooks.acme.io/kestrelmq",
+    "url": "https://hooks.example.com/kestrelmq",
     "headers": {
       "X-Environment": "production"
     },
@@ -59,8 +59,8 @@ When you call `POST /v1/integrations`, KestrelMQ validates `credentials` against
   "provider": "MAILGUN",
   "credentials": {
     "apiKey": "key-8f91c204e7a6b31d59c0e4f2a8b7d613",
-    "domain": "mg.acme.io",
-    "from": "Acme Billing <billing@mg.acme.io>",
+    "domain": "mg.example.com",
+    "from": "Billing <billing@mg.example.com>",
     "region": "EU"
   },
   "isActive": true
@@ -118,7 +118,7 @@ curl -s -X POST http://localhost:8080/v1/integrations/${INTEGRATION_ID}/test \
   -H "X-Workspace-Id: ${WORKSPACE_ID}" \
   -H "Content-Type: application/json" \
   -d '{
-    "target": "ops@acme.io"
+    "target": "ops@example.com"
   }'
 ```
 

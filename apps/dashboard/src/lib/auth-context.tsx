@@ -125,7 +125,7 @@ function DemoQueryObserver({
       enterDemoMode();
       toast.success("Demo Mode active", {
         id: "kmq-demo-mode-toast",
-        description: "Exploring Acme Commerce with stateful mock data.",
+        description: "Exploring Demo Store with stateful mock data.",
       });
       return;
     }

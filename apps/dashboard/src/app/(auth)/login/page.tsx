@@ -125,7 +125,7 @@ export default function LoginPage() {
   function handleContinueInDemo() {
     enableDemoMode("manual");
     toast.success("Demo Mode active", {
-      description: "Exploring Acme Commerce with stateful mock data.",
+      description: "Exploring Demo Store with stateful mock data.",
     });
     router.push("/dashboard/deliveries");
   }
@@ -218,7 +218,7 @@ export default function LoginPage() {
               name="email"
               type="email"
               autoComplete="email"
-              placeholder="ops@acme.example"
+              placeholder="ops@example.com"
               value={email}
               onChange={(e) => {
                 setEmail(e.target.value);

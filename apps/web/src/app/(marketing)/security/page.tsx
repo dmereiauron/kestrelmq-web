@@ -50,7 +50,7 @@ const MASKED_AUDIT_SAMPLE = {
   },
   payload: {
     orderId: "ord_9001",
-    customerEmail: "ops@acme.io",
+    customerEmail: "ops@example.com",
     privateKey: "[REDACTED]",
     clientSecret: "[REDACTED]",
   },

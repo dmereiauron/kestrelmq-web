@@ -34,7 +34,7 @@ Registration returns `201` with operator session tokens and a user profile. For 
 WORKSPACE=$(curl --fail-with-body -sS "$KESTRELMQ_BASE_URL/v1/workspaces" \
   -H "Authorization: Bearer $ACCESS_TOKEN" \
   -H 'Content-Type: application/json' \
-  -d '{"name":"Acme Commerce","slug":"acme-commerce"}')
+  -d '{"name":"Demo Store","slug":"demo-store"}')
 export WORKSPACE_ID=$(printf '%s' "$WORKSPACE" | jq -er '.id')
 unset WORKSPACE
 ```

@@ -42,7 +42,7 @@ const receipt = await kestrel.events.send({
     currency: "USD",
   },
   recipient: {
-    email: "ava@acme.io",
+    email: "ava@example.com",
   },
   deliverAt: new Date(Date.now() + 60_000), // optional delayed execution
   idempotencyKey: "order-paid-ord_9001",
@@ -71,8 +71,8 @@ import { createReadStream } from "node:fs";
 
 const csvContent = [
   "event_name,payload,recipient,idempotency_key,deliver_at",
-  'invoice.generated,"{""invoiceId"":""inv_1001"",""total"":29}","{""email"":""ops@acme.io""}",inv-1001,',
-  'invoice.generated,"{""invoiceId"":""inv_1002"",""total"":299}","{""email"":""cto@acme.io""}",inv-1002,2027-01-15T09:00:00Z',
+  'invoice.generated,"{""invoiceId"":""inv_1001"",""total"":29}","{""email"":""ops@example.com""}",inv-1001,',
+  'invoice.generated,"{""invoiceId"":""inv_1002"",""total"":299}","{""email"":""cto@example.com""}",inv-1002,2027-01-15T09:00:00Z',
 ].join("\n");
 
 // Accepts string, Buffer, Blob, ReadableStream, or fs.createReadStream(...)

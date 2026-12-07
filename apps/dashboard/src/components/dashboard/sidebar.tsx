@@ -353,7 +353,7 @@ export function WorkspaceSwitcher({
                   id="new-ws-name"
                   type="text"
                   required
-                  placeholder="Acme Payments EU"
+                  placeholder="Payments EU"
                   value={wsName}
                   onChange={(e) => {
                     const val = e.target.value;
@@ -376,7 +376,7 @@ export function WorkspaceSwitcher({
                 <input
                   id="new-ws-slug"
                   type="text"
-                  placeholder="acme-payments-eu"
+                  placeholder="payments-eu"
                   value={wsSlug}
                   onChange={(e) => {
                     setSlugTouched(true);
@@ -459,7 +459,7 @@ export function UserProfileMenu() {
               {user?.fullName ?? "Operator"}
             </span>
             <span className="truncate font-mono text-[9.5px] text-text-muted">
-              {user?.email ?? (isDemoMode ? "ops@acme.example" : "")}
+              {user?.email ?? (isDemoMode ? "ops@example.com" : "")}
             </span>
           </div>
         </div>

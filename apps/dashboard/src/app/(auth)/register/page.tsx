@@ -159,7 +159,7 @@ export default function RegisterPage() {
   function handleContinueInDemo() {
     enableDemoMode("manual");
     toast.success("Demo Mode active", {
-      description: "Exploring Acme Commerce with stateful mock data.",
+      description: "Exploring Demo Store with stateful mock data.",
     });
     router.push("/dashboard/deliveries");
   }

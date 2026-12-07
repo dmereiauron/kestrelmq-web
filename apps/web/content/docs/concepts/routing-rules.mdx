@@ -48,7 +48,7 @@ For each matched rule, `RulesService.resolveRecipientTarget` resolves the destin
 
 1. **`routingRule.targetOverride`:**
    - If prefixed with `payload.` or `recipient.` (e.g. `payload.customer.email` or `recipient.webhookUrl`), KestrelMQ extracts the nested property dynamically via `getByPath`.
-   - Otherwise, treats `targetOverride` as a static literal (e.g. `https://erp.acme.internal/hooks/orders` or `-100198273645`).
+   - Otherwise, treats `targetOverride` as a static literal (e.g. `https://erp.example.com/hooks/orders` or `-100198273645`).
 2. **Explicit `event.recipient` envelope:**
    - `EMAIL`: `recipient.email`
    - `TELEGRAM`: `recipient.telegramChatId`

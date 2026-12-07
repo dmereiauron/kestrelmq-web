@@ -595,7 +595,7 @@ export default function RoutingRulesAndIntegrationsPage() {
     setTestDialogInt(intg);
     testIntegration.reset();
     setTestTarget(
-      intg.provider === "MAILGUN" ? user?.email || "ops@acme.io" : ""
+      intg.provider === "MAILGUN" ? user?.email || "ops@example.com" : ""
     );
   }
 
@@ -1583,7 +1583,7 @@ export default function RoutingRulesAndIntegrationsPage() {
                 <input
                   id="rule-target-override"
                   type="text"
-                  placeholder="payload.customer.email or https://hooks.acme.io/orders"
+                  placeholder="payload.customer.email or https://hooks.example.com/orders"
                   value={ruleTargetOverride}
                   onChange={(e) => setRuleTargetOverride(e.target.value)}
                   className="h-[40px] rounded-[8px] border border-[#242429] bg-[#18181B] px-3 font-mono text-[12px] text-text-primary placeholder:text-text-muted focus:border-accent-primary focus:outline-none"
@@ -1895,7 +1895,7 @@ export default function RoutingRulesAndIntegrationsPage() {
                       id="wh-url"
                       type="url"
                       required
-                      placeholder="https://hooks.acme.io/kestrelmq"
+                      placeholder="https://hooks.example.com/kestrelmq"
                       value={whUrl}
                       onChange={(e) => setWhUrl(e.target.value)}
                       className="h-[40px] rounded-[8px] border border-[#242429] bg-[#18181B] px-3 font-mono text-xs text-text-primary focus:border-accent-primary focus:outline-none"
@@ -2007,7 +2007,7 @@ export default function RoutingRulesAndIntegrationsPage() {
                         id="mg-domain"
                         type="text"
                         required
-                        placeholder="mg.acme.io"
+                        placeholder="mg.example.com"
                         value={mgDomain}
                         onChange={(e) => setMgDomain(e.target.value)}
                         className="h-[40px] rounded-[8px] border border-[#242429] bg-[#18181B] px-3 font-mono text-xs text-text-primary focus:border-accent-primary focus:outline-none"
@@ -2046,7 +2046,7 @@ export default function RoutingRulesAndIntegrationsPage() {
                       id="mg-from"
                       type="text"
                       required
-                      placeholder="Acme Billing <billing@mg.acme.io>"
+                      placeholder="Billing <billing@mg.example.com>"
                       value={mgFrom}
                       onChange={(e) => setMgFrom(e.target.value)}
                       className="h-[40px] rounded-[8px] border border-[#242429] bg-[#18181B] px-3 font-mono text-xs text-text-primary focus:border-accent-primary focus:outline-none"
@@ -2217,10 +2217,10 @@ export default function RoutingRulesAndIntegrationsPage() {
                   required={testDialogInt?.provider === "MAILGUN"}
                   placeholder={
                     testDialogInt?.provider === "MAILGUN"
-                      ? "ops@acme.io"
+                      ? "ops@example.com"
                       : testDialogInt?.provider === "TELEGRAM_BOT"
                         ? "-1001982736450 (or leave blank for default)"
-                        : "https://hooks.acme.io/ping (or leave blank)"
+                        : "https://hooks.example.com/ping (or leave blank)"
                   }
                   value={testTarget}
                   onChange={(e) => setTestTarget(e.target.value)}

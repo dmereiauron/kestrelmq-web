@@ -633,7 +633,7 @@ export default function WorkspaceSettingsPage() {
                   id="invite-email"
                   type="email"
                   required
-                  placeholder="sre@acme.io"
+                  placeholder="sre@example.com"
                   value={inviteEmail}
                   onChange={(e) => setInviteEmail(e.target.value)}
                   className="h-[40px] rounded-[8px] border border-[#242429] bg-[#18181B] px-3 font-sans text-[13px] text-text-primary focus:border-accent-primary focus:outline-none"

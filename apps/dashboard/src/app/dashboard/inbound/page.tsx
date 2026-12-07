@@ -864,7 +864,7 @@ export default function InboundAndKeysPage() {
                     id="src-target"
                     type="url"
                     required
-                    placeholder="https://api.acme.io/internal/webhooks/stripe"
+                    placeholder="https://api.example.com/internal/webhooks/stripe"
                     value={srcTargetUrl}
                     onChange={(e) => setSrcTargetUrl(e.target.value)}
                     className="h-[40px] rounded-[8px] border border-[#242429] bg-[#18181B] px-3 font-mono text-xs text-text-primary focus:border-accent-primary focus:outline-none"

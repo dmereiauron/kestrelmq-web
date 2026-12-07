@@ -49,7 +49,7 @@ const NEW_SAMPLE_TEMPLATE = JSON.stringify(
     currency: "USD",
     customer: {
       name: "Grace Hopper",
-      email: "grace@acme.io",
+      email: "grace@example.com",
     },
   },
   null,

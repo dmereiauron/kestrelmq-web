@@ -42,11 +42,11 @@ function FirstWorkspaceOnboardingCard() {
   const { user, createNewWorkspace } = useAuth();
   const [name, setName] = React.useState(() => {
     const first = user?.fullName?.trim().split(/\s+/)[0];
-    return first ? `${first} Production` : "Acme Production";
+    return first ? `${first} Production` : "My Production";
   });
   const [slug, setSlug] = React.useState(() => {
     const first = user?.fullName?.trim().split(/\s+/)[0];
-    return slugifyWorkspaceName(first ? `${first} Production` : "Acme Production");
+    return slugifyWorkspaceName(first ? `${first} Production` : "My Production");
   });
   const [slugTouched, setSlugTouched] = React.useState(false);
   const [isCreating, setIsCreating] = React.useState(false);
@@ -131,7 +131,7 @@ function FirstWorkspaceOnboardingCard() {
                   setSlug(slugifyWorkspaceName(next));
                 }
               }}
-              placeholder="Acme Commerce"
+              placeholder="Demo Store"
               className="h-[40px] w-full rounded-[8px] border border-[#242429] bg-[#18181B] px-3.5 font-sans text-[13px] text-text-primary placeholder:text-text-muted focus:border-accent-primary focus:outline-none"
             />
           </div>
@@ -154,7 +154,7 @@ function FirstWorkspaceOnboardingCard() {
                 setSlugTouched(true);
                 setSlug(slugifyWorkspaceName(e.target.value));
               }}
-              placeholder="acme-commerce"
+              placeholder="demo-store"
               className="h-[40px] w-full rounded-[8px] border border-[#242429] bg-[#18181B] px-3.5 font-mono text-[12px] text-text-primary placeholder:text-text-muted focus:border-accent-primary focus:outline-none"
             />
           </div>

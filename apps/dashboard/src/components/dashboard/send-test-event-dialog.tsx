@@ -99,7 +99,7 @@ const DEFAULT_PAYLOAD = JSON.stringify(
     amount: 149.99,
     currency: "USD",
     customer: {
-      email: "ava@acme.io",
+      email: "ava@example.com",
     },
   },
   null,
@@ -718,7 +718,7 @@ export function SendTestEventDialog({
                       <input
                         id="ste-recipient-email"
                         type="email"
-                        placeholder="ava@acme.io"
+                        placeholder="ava@example.com"
                         value={recipientEmail}
                         onChange={(e) => setRecipientEmail(e.target.value)}
                         className="h-8 rounded-[7px] border border-[#242429] bg-[#101012] px-2.5 font-mono text-[11.5px] text-text-primary placeholder:text-text-muted focus:border-accent-primary focus:outline-none"
@@ -750,7 +750,7 @@ export function SendTestEventDialog({
                       <input
                         id="ste-recipient-webhook"
                         type="url"
-                        placeholder="https://hooks.acme.io/mq"
+                        placeholder="https://hooks.example.com/mq"
                         value={webhookUrl}
                         onChange={(e) => setWebhookUrl(e.target.value)}
                         className="h-8 rounded-[7px] border border-[#242429] bg-[#101012] px-2.5 font-mono text-[11.5px] text-text-primary placeholder:text-text-muted focus:border-accent-primary focus:outline-none"
