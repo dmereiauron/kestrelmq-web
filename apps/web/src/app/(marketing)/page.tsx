@@ -1,14 +1,17 @@
 import type { Metadata } from "next";
-import Link from "next/link";
+import { ArrowDownLeft, Webhook } from "lucide-react";
 import { EcosystemSection } from "@/components/marketing/ecosystem-section";
 import { HeroSection } from "@/components/marketing/hero-section";
 import { EventDeliveryFlow } from "@/components/marketing/event-delivery-flow";
-import { RetrySandbox } from "@/components/marketing/retry-sandbox";
+import { LandingReveal } from "@/components/marketing/landing-reveal";
+import { MarketingAction } from "@/components/marketing/marketing-action";
+import { SectionHeading } from "@/components/marketing/section-heading";
+import { LANDING_FAQS } from "@/lib/marketing-content";
 import { ComparisonSection } from "@/components/marketing/comparison-section";
 import { FaqSection } from "@/components/marketing/faq-section";
 import { McpSection } from "@/components/marketing/mcp-section";
 import { PricingSection } from "@/components/marketing/pricing-section";
-import { siteConfig } from "@kestrelmq/ui/config/site";
+import { SELFHOST_DOCS_PATH, siteConfig } from "@kestrelmq/ui/config/site";
 import { NPM_SDK_URL, PUBLIC_SITE_URL, PYPI_SDK_URL, PYTHON_SDK_SOURCE_URL, TS_SDK_SOURCE_URL } from "@/lib/site-url";
 
 export const metadata: Metadata = {
@@ -77,71 +80,11 @@ const LANDING_JSON_LD = {
     "@type": "FAQPage",
     "@id": `${PUBLIC_SITE_URL}/#faq`,
 
-    mainEntity: [{
+    mainEntity: LANDING_FAQS.map(({ question, answer }) => ({
       "@type": "Question",
-      name: "Do failed retries count against my monthly quota?",
-
-      acceptedAnswer: {
-        "@type": "Answer",
-        text: "No. Only successfully completed deliveries count toward your monthly allowance (10,000 on Free, 500,000 on Pro). Retries, 429/5xx responses and deliveries that end in the dead-letter queue are never billed.",
-      },
-    }, {
-      "@type": "Question",
-      name: "What does at-least-once delivery mean, and how does Idempotency-Key fit in?",
-
-      acceptedAnswer: {
-        "@type": "Answer",
-        text: "Accepted events are persisted in the transactional outbox; matched routes receive at-least-once retry delivery, while failed attempts remain inspectable and replayable. Receivers should remain idempotent. An event with no matching routes creates no deliveries. Send an Idempotency-Key on ingest so a repeated key within 24 hours returns the original event, and on the receiving side verify X-KestrelMQ-Signature and deduplicate on X-KestrelMQ-Delivery-Id.",
-      },
-    }, {
-      "@type": "Question",
-      name: "Can I move from Cloud to Self-Hosted later (or the other way)?",
-
-      acceptedAnswer: {
-        "@type": "Answer",
-        text: "Application event emission uses the same API contract after updating the SDK base URL and API key. Routes, integrations, secrets, templates, and history need a separate migration. Self-hosting is MIT licensed with no quotas or license fees via ./scripts/selfhost-up.sh.",
-      },
-    }, {
-      "@type": "Question",
-      name: "Which languages have official SDKs?",
-
-      acceptedAnswer: {
-        "@type": "Answer",
-        text: "TypeScript (npm install @kestrelmq/sdk) and Python (pip install kestrelmq, Python 3.10+, sync and async clients). Both send events and verify webhook signatures, including during secret rotation, and the Delivery Inspector generates ready-to-run Node.js, Python, and Go HMAC verification snippets for any attempt.",
-      },
-    }, {
-      "@type": "Question",
-      name: "How can I test retries, DLQ and HMAC signatures without ngrok or webhook.site?",
-
-      acceptedAnswer: {
-        "@type": "Answer",
-        text: "Use KestrelMQ's built-in Echo Sandbox at /v1/sandbox/sink/:workspaceId (with /200, /500, /429, or /timeout modes). It records incoming requests inside your workspace, returns diagnostic JSON (receivedAt, method, headers, body, signatureValid), and lets you verify retries and deliveries-dlq with zero external tunnels.",
-      },
-    }, {
-      "@type": "Question",
-      name: "How do Claude Code and Cursor inspect my routing topology via MCP without exposing secrets?",
-
-      acceptedAnswer: {
-        "@type": "Answer",
-        text: "Point your editor at /mcp with a workspace kmq_live_ API key. Alongside 6 strict Zod-validated tools, KestrelMQ exposes 4 read-only resources: kestrelmq://schemas, kestrelmq://templates, kestrelmq://routing-rules (URLs reduced to their origin), and kestrelmq://integrations (channel, provider, maxConcurrency, and pause state — credentials and signing secrets are never included). Every event and replay also records triggeredBy (api, dashboard, or mcp).",
-      },
-    }, {
-      "@type": "Question",
-      name: "How do billing, cancellation and refunds work?",
-
-      acceptedAnswer: {
-        "@type": "Answer",
-        text: "Pro is $39 / month, or $29 / month billed yearly, processed via Polar. Cancel any time and keep Pro until the end of the paid period, with a 14-day full refund policy for new Pro subscriptions.",
-      },
-    }, {
-      "@type": "Question",
-      name: "What happens if I go over my plan?",
-
-      acceptedAnswer: {
-        "@type": "Answer",
-        text: "Free workspaces are capped at 10,000 deliveries / month. Pro includes 500,000 and adds $8 per extra 100k. Requests above the configured rate limit receive 429 with a Retry-After header.",
-      },
-    }],
+      name: question,
+      acceptedAnswer: { "@type": "Answer", text: answer },
+    })),
   }],
 };
 
@@ -154,49 +97,48 @@ export default function LandingPage() {
           __html: JSON.stringify(LANDING_JSON_LD).replace(/</g, "\\u003c"),
         }} />
       <HeroSection />
-      <EcosystemSection />
-      <EventDeliveryFlow />
-      <RetrySandbox />
-      <McpSection />
-      <section
-        id="connectors"
-        aria-labelledby="connectors-title"
-        className="scroll-mt-20 border-b border-border py-14 md:py-20">
-        <div className="mx-auto flex max-w-[1440px] flex-col gap-7 px-5 sm:px-8 lg:px-12">
-          <div>
-            <p className="mb-3 font-mono text-xs uppercase tracking-wider text-accent-primary">Connectors</p>
-            <h2 id="connectors-title" className="text-3xl font-semibold tracking-tight">One delivery engine. Clear channel boundaries.</h2>
+      <LandingReveal>
+        <EcosystemSection />
+        <EventDeliveryFlow />
+        <section id="connectors" aria-label="Connectors" className="scroll-mt-20 border-b border-border py-16 md:py-20">
+          <div className="mx-auto max-w-[1440px] space-y-9 px-5 sm:px-8 lg:px-12">
+            <SectionHeading eyebrow="Connectors" title="Events in. Notifications out." description="Send to your receivers, or buffer webhooks arriving from the services you already use." />
+            <div className="grid gap-5 md:grid-cols-2">
+              <article className="rounded-xl border border-border bg-bg-card p-6 sm:p-8">
+                <Webhook aria-hidden="true" className="mb-5 size-5 text-accent-primary" />
+                <h3 className="text-lg font-medium">Outbound delivery</h3>
+                <p className="mt-3 max-w-lg text-sm leading-7 text-text-secondary">Signed webhooks, Mailgun email and Telegram messages. One worker pipeline for dispatch, retries and attempt history.</p>
+                <p className="mt-5 font-mono text-[11px] text-text-muted">HTTP webhooks / Mailgun / Telegram</p>
+                <MarketingAction href="/docs/concepts/integrations" className="mt-5">Connect a receiver</MarketingAction>
+              </article>
+              <article className="rounded-xl border border-border bg-bg-card p-6 sm:p-8">
+                <ArrowDownLeft aria-hidden="true" className="mb-5 size-5 text-accent-primary" />
+                <h3 className="text-lg font-medium">Inbound gateways</h3>
+                <p className="mt-3 max-w-lg text-sm leading-7 text-text-secondary">Verify incoming webhooks and buffer accepted traffic while your application deploys. Resume forwarding at a controlled rate.</p>
+                <p className="mt-5 font-mono text-[11px] text-text-muted">Stripe / Shopify / GitHub / Custom HMAC</p>
+                <MarketingAction href="/docs/concepts/inbound-gateways" className="mt-5">Set up an inbound source</MarketingAction>
+              </article>
+            </div>
+            <div className="flex flex-wrap items-center justify-between gap-3 text-sm text-text-muted">
+              <p>Need another channel? Add a provider to the worker.</p>
+              <MarketingAction href="/docs/concepts/integrations#implementing-an-adapter">Adapter reference</MarketingAction>
+            </div>
           </div>
-          <div className="grid gap-4 md:grid-cols-2">
-            <article className="rounded-xl border border-border bg-bg-card p-6">
-              <h3 className="mb-3 font-semibold">Outbound delivery</h3>
-              <p className="text-sm leading-relaxed text-text-secondary">Signed HTTP webhooks, Mailgun email, and Telegram Bot messages share worker dispatch, configurable concurrency, retries and attempt inspection.</p>
-              <Link
-                className="mt-4 inline-block text-sm text-accent-primary underline"
-                href="/docs/concepts/integrations">Configure integrations</Link>
-            </article>
-            <article className="rounded-xl border border-border bg-bg-card p-6">
-              <h3 className="mb-3 font-semibold">Inbound gateways</h3>
-              <p className="text-sm leading-relaxed text-text-secondary">Verify Stripe, Shopify, GitHub or custom HMAC requests, buffer accepted traffic during deploys, and resume at a controlled forwarding rate.</p>
-              <Link
-                className="mt-4 inline-block text-sm text-accent-primary underline"
-                href="/docs/concepts/inbound-gateways">Configure inbound sources</Link>
-            </article>
+        </section>
+        <McpSection />
+        <ComparisonSection />
+        <PricingSection />
+        <FaqSection />
+        <section aria-label="Get started" className="border-b border-border py-16 md:py-24">
+          <div className="mx-auto flex max-w-[1440px] flex-col items-start gap-7 px-5 sm:px-8 lg:flex-row lg:items-center lg:justify-between lg:px-12">
+            <SectionHeading eyebrow="Ready when you are" title="Start with one event." description="Run the stack, connect the Echo Sandbox, and inspect your first delivery." />
+            <div className="flex flex-wrap gap-3">
+              <MarketingAction href={SELFHOST_DOCS_PATH} variant="primary">Start self-hosting</MarketingAction>
+              <MarketingAction href={siteConfig.coreRepoUrl} variant="secondary">View source</MarketingAction>
+            </div>
           </div>
-          <div className="flex flex-col gap-3 border-t border-border pt-5 sm:flex-row sm:items-center sm:justify-between">
-            <p className="text-sm text-text-secondary">Need another channel? Extend the worker with your own adapter.</p>
-            <Link
-              href="/docs/concepts/integrations#implementing-an-adapter"
-              className="shrink-0 rounded text-sm text-accent-primary outline-none hover:underline focus-visible:ring-2 focus-visible:ring-accent-primary"
-            >
-              Build a custom adapter ↗
-            </Link>
-          </div>
-        </div>
-      </section>
-      <ComparisonSection />
-      <PricingSection />
-      <FaqSection />
+        </section>
+      </LandingReveal>
     </div>
   );
 }

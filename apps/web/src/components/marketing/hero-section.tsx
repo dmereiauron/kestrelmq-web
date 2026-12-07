@@ -1,11 +1,10 @@
 "use client";
 import * as React from "react";
-import Link from "next/link";
 import { Check, Copy } from "lucide-react";
 import { toast } from "sonner";
 import { SlidingTabs } from "@kestrelmq/ui/components/sliding-tabs";
 import { useReducedMotion } from "@kestrelmq/ui/hooks/use-reduced-motion";
-import { Button } from "@kestrelmq/ui/components/ui/button";
+import { MarketingAction } from "./marketing-action";
 import { StatusBadge } from "@kestrelmq/ui/components/kestrel";
 import { DASHBOARD_URL } from "@kestrelmq/ui/config/site";
 import { CloudBetaNotice } from "@/components/marketing/cloud-beta-notice";
@@ -58,45 +57,24 @@ interface EventPreset {
   deliverMs: string;
 }
 
-const EVENT_PRESETS: EventPreset[] = [{
+const EXAMPLE_EVENT: EventPreset = {
   id: "order-paid",
   file: "checkout.service.ts",
   pyFile: "checkout_service.py",
   event: "order.paid",
-
   payloadSummary: {
     key1: "orderId",
-    val1: "\"ord_9001\"",
+    val1: '\"ord_9001\"',
     key2: "amount",
     val2: "149.99",
     isVal2Number: true,
   },
-
   idempotencyKey: "order-paid-ord_9001",
   signature: "v1=9c4e2b8f01d7a63e54c2b8910fe34a19",
-  target: "https://api.acme.com/webhooks/orders",
+  target: "https://api.acme-billing.example/webhooks/kestrel",
   ingestMs: "9 ms",
   deliverMs: "23.4 ms",
-}, {
-  id: "invoice-failed",
-  file: "billing.worker.ts",
-  pyFile: "billing_worker.py",
-  event: "invoice.payment_failed",
-
-  payloadSummary: {
-    key1: "invoiceId",
-    val1: "\"inv_4418\"",
-    key2: "attempt",
-    val2: "2",
-    isVal2Number: true,
-  },
-
-  idempotencyKey: "inv-failed-4418-2",
-  signature: "v1=4a71d09ce38f120b67e519da8c43f02b",
-  target: "https://api.acme-billing.example/webhooks/kestrel",
-  ingestMs: "7 ms",
-  deliverMs: "18.9 ms",
-}];
+};
 
 function buildSnippet(preset: EventPreset, lang: CodeLanguage): string {
   const {
@@ -205,7 +183,6 @@ export function HeroSection() {
   const reduce = useReducedMotion();
   const sectionRef = React.useRef<HTMLElement>(null);
   const spotlightRef = React.useRef<HTMLDivElement>(null);
-  const [presetIdx, setPresetIdx] = React.useState(0);
   const [traceStage, setTraceStage] = React.useState<number>(3);
   const [copied, setCopied] = React.useState(false);
 
@@ -218,7 +195,7 @@ export function HeroSection() {
   }, [copied]);
 
   const [lang, setLang] = React.useState<CodeLanguage>("typescript");
-  const preset = EVENT_PRESETS[presetIdx];
+  const preset = EXAMPLE_EVENT;
 
   // A fixed gradient moves as one composited layer; preference/visibility changes stop work.
   React.useEffect(() => {
@@ -281,11 +258,7 @@ export function HeroSection() {
   }, []);
 
   // Replay trace animation when user triggers simulation or switches preset
-  const runTraceSimulation = React.useCallback((nextIdx?: number) => {
-    if (typeof nextIdx === "number") {
-      setPresetIdx(nextIdx);
-    }
-
+  const runTraceSimulation = React.useCallback(() => {
     setTraceStage(reduce ? 3 : 1);
   }, [reduce]);
 
@@ -327,14 +300,11 @@ export function HeroSection() {
         className="relative mx-auto flex max-w-[1440px] flex-col gap-8 px-5 py-12 sm:px-8 md:py-20 lg:px-12">
         <div className="flex max-w-3xl flex-col items-start gap-5">
           <p className="font-mono text-xs uppercase tracking-wider text-accent-primary">MIT open source</p>
-          <h1 className="text-[34px] font-semibold leading-[1.1] tracking-tight sm:text-5xl">Webhook delivery you can inspect, replay, and self-host.</h1>
-          <p className="max-w-2xl text-base leading-relaxed text-text-secondary">Keep delivery work out of your request handlers, with durable event routing and a clear trail when receivers fail.</p>
+          <h1 className="text-[34px] font-semibold leading-[1.1] tracking-tight sm:text-5xl">Webhook delivery.<br /><span className="text-text-secondary">Under your control.</span></h1>
+          <p className="max-w-2xl text-base leading-relaxed text-text-secondary">Route events, sign webhooks, and recover failed deliveries. Run the stack on your infrastructure, with every attempt in view.</p>
           <div className="flex flex-wrap gap-3">
-            <Button nativeButton={false} render={<Link href="/docs/getting-started/docker-quickstart" />}>Self-host KestrelMQ</Button>
-            <Button
-              variant="outline"
-              nativeButton={false}
-              render={<a href={`${DASHBOARD_URL}/dashboard/deliveries?demo=1`} />}>Live Demo</Button>
+            <MarketingAction href="/docs/getting-started/docker-quickstart" variant="primary">Start self-hosting</MarketingAction>
+            <MarketingAction href={`${DASHBOARD_URL}/dashboard/deliveries?demo=1`} variant="secondary">Explore demo</MarketingAction>
           </div>
           <CloudBetaNotice />
         </div>
@@ -371,24 +341,22 @@ export function HeroSection() {
           </div>
           <div className="flex flex-col rounded-xl border border-border bg-bg-card">
             <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border p-4">
-              <h2 className="text-sm font-medium">Interactive delivery example</h2>
+              <h2 className="text-sm font-medium">Delivery preview</h2>
               <button
                 type="button"
                 onClick={() => runTraceSimulation()}
-                className="rounded-md border border-border px-3 py-1 text-xs text-accent-primary outline-none focus-visible:ring-2 focus-visible:ring-accent-primary">Replay example</button>
+                className="rounded-md border border-border px-3 py-1 text-xs text-accent-primary outline-none focus-visible:ring-2 focus-visible:ring-accent-primary">Run example</button>
             </div>
-            <label className="flex items-center justify-between gap-3 px-5 pt-4 text-xs text-text-secondary">Event<select
-                value={presetIdx}
-                onChange={event => runTraceSimulation(Number(event.target.value))}
-                className="rounded border border-border bg-bg-base p-2">{EVENT_PRESETS.map((item, index) => <option key={item.id} value={index}>{item.event}</option>)}</select></label>
+            <div className="flex items-center justify-between px-5 pt-4 text-xs text-text-muted"><span>Sample event</span><code className="text-text-secondary">{preset.event}</code></div>
             <ol className="flex-1 divide-y divide-border p-5 text-xs text-text-secondary">
-              <li className="py-4"><span className="text-accent-primary">202 Accepted</span><p className="mt-2">Event persisted · matched delivery queued</p><span className="font-mono">{preset.ingestMs}· illustrative latency</span></li>
+              <li className="py-4"><span className="text-accent-primary">202 Accepted</span><p className="mt-2">Event persisted · matched delivery queued</p><span className="font-mono">{preset.ingestMs}</span></li>
               <li className={`py-4 ${!reduce && traceStage < 2 ? "opacity-40" : ""}`}><span className="text-text-primary">Worker signs and dispatches</span><p className="mt-2 break-all font-mono">X-KestrelMQ-Signature: {preset.signature}…</p></li>
               <li className={`py-4 ${!traceComplete ? "opacity-40" : ""}`}><span className="text-text-primary">{preset.target}</span><div className="mt-2 flex items-center gap-3">
                   <StatusBadge status={traceComplete ? "DELIVERED" : "PENDING"} size="sm" />
-                  <span>{traceComplete ? preset.deliverMs : "…"}· illustrative latency</span>
+                  <span>{traceComplete ? preset.deliverMs : "…"}</span>
                 </div></li>
             </ol>
+            <p className="border-t border-border px-5 py-3 text-[11px] text-text-muted">Interactive example · illustrative timing · no network requests</p>
             <p role="status" aria-live="polite" className="sr-only">{traceComplete ? "Example complete: delivered." : "Example delivery pending."}</p>
           </div>
         </div>

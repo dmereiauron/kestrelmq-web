@@ -1,6 +1,7 @@
 "use client";
 import * as React from "react";
-import Link from "next/link";
+import { MarketingAction } from "./marketing-action";
+import { SectionHeading } from "./section-heading";
 import { Check, Copy } from "lucide-react";
 import { SlidingTabs } from "@kestrelmq/ui/components/sliding-tabs";
 import { toast } from "sonner";
@@ -87,11 +88,7 @@ export function McpSection() {
       aria-labelledby="mcp-title"
       className="scroll-mt-20 border-b border-border py-14 md:py-20">
       <div className="mx-auto flex max-w-[1440px] flex-col gap-7 px-5 sm:px-8 lg:px-12">
-        <div>
-          <p className="mb-3 font-mono text-xs uppercase tracking-wider text-accent-primary">Native MCP</p>
-          <h2 id="mcp-title" className="text-3xl font-semibold tracking-tight">Inspect a failure. Replay it from your editor.</h2>
-          <p className="mt-3 max-w-2xl text-sm leading-relaxed text-text-secondary">Connect a workspace key at /mcp. Tools validate inputs, resources redact credentials, and agent writes record triggeredBy: mcp.</p>
-        </div>
+        <SectionHeading eyebrow="Native MCP" title="Inspect. Fix. Replay. From your editor." description="Connect Claude Code or Cursor to a workspace. Inspect a failed delivery, then queue a replay once the receiver recovers." />
         <div className="grid gap-4 lg:grid-cols-2">
           <div className="overflow-hidden rounded-xl border border-border bg-bg-card">
             <div className="flex items-center justify-between gap-3 border-b border-border p-4">
@@ -126,12 +123,10 @@ export function McpSection() {
             <h3 className="font-medium">Example recovery session</h3>
             <p className="mb-4 mt-2 text-xs text-text-muted">Illustrative conversation · the receiver has been fixed</p>
             <ol className="space-y-5 text-sm text-text-secondary">
-              <li><p className="text-text-primary">1. Inspect the failed delivery</p><code className="mt-2 block text-xs text-accent-primary">inspect_delivery({`{ deliveryId }`})</code><p className="mt-2">Review the masked attempts and final HTTP 500 before taking action.</p></li>
-              <li><p className="text-text-primary">2. Replay after recovery</p><code className="mt-2 block text-xs text-accent-primary">replay_delivery({`{ deliveryId }`})</code><p className="mt-2">A new retry budget is queued. Attribution records the MCP caller; delivery success still depends on the receiver.</p></li>
+              <li><p className="text-text-primary">1. Inspect the failed delivery</p><code className="mt-2 block text-xs text-accent-primary">inspect_delivery({`{ deliveryId }`})</code><p className="mt-2">Read the response and masked attempt history.</p></li>
+              <li><p className="text-text-primary">2. Replay after recovery</p><code className="mt-2 block text-xs text-accent-primary">replay_delivery({`{ deliveryId }`})</code><p className="mt-2">Queue a fresh retry budget. Writes are attributed to the MCP caller.</p></li>
             </ol>
-            <Link
-              href="/docs/mcp/mcp-server"
-              className="mt-6 inline-block text-sm text-accent-primary underline">MCP setup and reference</Link>
+            <MarketingAction href="/docs/mcp/mcp-server" className="mt-6">MCP setup and reference</MarketingAction>
           </div>
         </div>
         <div className="grid gap-8 border-t border-border pt-7 md:grid-cols-2 md:gap-12">
@@ -155,9 +150,7 @@ export function McpSection() {
                 </li>
               ))}
             </ul>
-            <Link href="/docs/mcp/mcp-server#available-resources-4" className="mt-4 inline-block rounded text-xs text-accent-primary outline-none hover:underline focus-visible:ring-2 focus-visible:ring-accent-primary">
-              Schemas, permissions and examples ↗
-            </Link>
+            <MarketingAction href="/docs/mcp/mcp-server#available-resources-4" className="mt-4 text-xs">Schemas and permissions</MarketingAction>
           </section>
         </div>
       </div>
