@@ -10,8 +10,8 @@ const CLOUD_TOKEN_STORAGE_KEY = "kmq.cloud.token.v1";
 let memoryCloudToken: string | null = null;
 
 export function getCloudToken(): string | null {
-  if (memoryCloudToken) return memoryCloudToken;
-  if (typeof window === "undefined") return null;
+  if (typeof window === "undefined") return memoryCloudToken;
+  // Read the origin storage again so iframe checks see login/logout in other tabs.
   try {
     memoryCloudToken = window.localStorage.getItem(CLOUD_TOKEN_STORAGE_KEY);
   } catch {

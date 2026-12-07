@@ -29,6 +29,7 @@ import {
 } from "@kestrelmq/ui/components/ui/sheet";
 import { DASHBOARD_URL, siteConfig, CLOUD_CTA } from "@kestrelmq/ui/config/site";
 import { cn } from "@kestrelmq/ui/lib/utils";
+import { useDashboardSession } from "./session-navigation";
 import { KestrelLogo } from "@kestrelmq/ui/components/logo";
 
 function GitHubIcon({ className }: { className?: string }) {
@@ -83,7 +84,7 @@ const NAV_ITEMS: NavItem[] = [
   },
 ];
 
-export function MobileNavDrawer() {
+export function MobileNavDrawer({ authenticated }: { authenticated: boolean | null }) {
   const [open, setOpen] = React.useState(false);
   const pathname = usePathname();
 
@@ -183,27 +184,27 @@ export function MobileNavDrawer() {
                     nativeButton={false}
                     render={
                       <a
-                        href={`${DASHBOARD_URL}/login`}
+                        href={`${DASHBOARD_URL}${authenticated === false ? "/login" : "/dashboard/deliveries"}`}
                         onClick={() => setOpen(false)}
                       />
                     }
                     className="h-11 w-full justify-center gap-2 rounded-[8px] border-border bg-bg-elevated font-sans text-[14px] font-medium text-text-primary hover:bg-bg-hover"
                   >
                     <LogIn className="size-4 text-text-secondary" />
-                    <span>Sign In</span>
+                    <span>{authenticated === false ? "Sign In" : "Dashboard"}</span>
           </Button>
 
           <Button
               nativeButton={false}
               render={
                 <a
-                  href={CLOUD_CTA.href}
+                  href={authenticated === true ? `${DASHBOARD_URL}/dashboard/deliveries` : CLOUD_CTA.href}
                   onClick={() => setOpen(false)}
                 />
               }
               className="h-11 w-full justify-center gap-2 rounded-[8px] bg-accent-primary font-sans text-[14.5px] font-semibold text-[#09090B] hover:bg-accent-primary-hover"
             >
-              <span>{CLOUD_CTA.label}</span>
+              <span>{authenticated === true ? "Open dashboard" : CLOUD_CTA.label}</span>
               <ArrowRight className="size-4" />
           </Button>
 
@@ -245,9 +246,11 @@ function resolveNavbarCrumb(pathname: string | null): string | undefined {
 export function Navbar() {
   const pathname = usePathname();
   const crumb = resolveNavbarCrumb(pathname);
+  const { authenticated, frame } = useDashboardSession();
 
   return (
     <header className="sticky top-0 z-40 w-full border-b border-border/80 bg-bg-base/85 backdrop-blur-md">
+      <iframe ref={frame} src={`${DASHBOARD_URL}/session-status`} title="Dashboard session status" hidden aria-hidden="true" tabIndex={-1} />
       <div className="mx-auto flex h-16 w-full max-w-[1440px] items-center justify-between gap-4 px-5 sm:px-8 lg:px-12">
         {/* Brand Logo */}
         <div className="flex items-center lg:min-w-[200px]">
@@ -296,17 +299,17 @@ export function Navbar() {
           <Button
               variant="ghost"
               nativeButton={false}
-              render={<a href={`${DASHBOARD_URL}/login`} />}
+              render={<a href={`${DASHBOARD_URL}${authenticated === false ? "/login" : "/dashboard/deliveries"}`} />}
               className="h-9 rounded-[7px] px-3.5 font-sans text-[13px] font-medium text-text-secondary hover:bg-bg-hover hover:text-text-primary"
             >
-              Sign In
+              {authenticated === false ? "Sign In" : "Dashboard"}
           </Button>
           <Button
               nativeButton={false}
-              render={<a href={CLOUD_CTA.href} />}
+              render={<a href={authenticated === true ? `${DASHBOARD_URL}/dashboard/deliveries` : CLOUD_CTA.href} />}
               className="h-9 gap-1.5 rounded-[7px] bg-accent-primary px-4 font-sans text-[13px] font-semibold text-[#09090B] shadow-xs hover:bg-accent-primary-hover"
             >
-              <span>{CLOUD_CTA.label}</span>
+              <span>{authenticated === true ? "Open dashboard" : CLOUD_CTA.label}</span>
           </Button>
         </div>
 
@@ -316,12 +319,12 @@ export function Navbar() {
               variant="ghost"
               size="sm"
               nativeButton={false}
-              render={<a href={`${DASHBOARD_URL}/login`} />}
+              render={<a href={`${DASHBOARD_URL}${authenticated === false ? "/login" : "/dashboard/deliveries"}`} />}
               className="h-8 px-2.5 font-sans text-xs font-medium text-text-secondary hover:bg-bg-hover hover:text-text-primary"
             >
-              Sign In
+              {authenticated === false ? "Sign In" : "Dashboard"}
           </Button>
-          <MobileNavDrawer />
+          <MobileNavDrawer authenticated={authenticated} />
         </div>
       </div>
     </header>

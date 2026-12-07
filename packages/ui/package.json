@@ -17,7 +17,8 @@
     "./components/logo": "./src/components/logo.tsx",
     "./components/kestrel": "./src/components/kestrel/index.ts",
     "./components/kestrel/*": "./src/components/kestrel/*.tsx",
-    "./components/ui/*": "./src/components/ui/*.tsx"
+    "./components/ui/*": "./src/components/ui/*.tsx",
+    "./lib/session-bridge": "./src/lib/session-bridge.ts"
   },
   "dependencies": {
     "@kestrelmq/api-client": "*",
