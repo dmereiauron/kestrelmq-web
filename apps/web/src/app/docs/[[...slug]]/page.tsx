@@ -8,6 +8,7 @@ import { getBreadcrumbItems } from "fumadocs-core/breadcrumb";
 import { findNeighbour } from "fumadocs-core/page-tree";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 
+import { PUBLIC_SITE_URL } from "@/lib/site-url";
 import { source } from "@/lib/source";
 import { getMDXComponents } from "@/mdx-components";
 import { DocsMobileSectionStrip } from "@/components/docs/docs-shell";
@@ -45,6 +46,7 @@ export async function generateMetadata(
   return {
     title: `${page.data.title} — KestrelMQ Docs`,
     description: page.data.description,
+    alternates: { canonical: `${PUBLIC_SITE_URL}${page.url}` },
   };
 }
 

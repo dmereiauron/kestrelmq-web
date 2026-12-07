@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import Link from "next/link";
 import {
   ArrowUpRight,
@@ -32,6 +33,8 @@ import {
   PYTHON_SDK_SOURCE_URL,
   TS_SDK_SOURCE_URL,
 } from "@/lib/site-url";
+
+export const metadata: Metadata = { alternates: { canonical: "/" } };
 
 const LANDING_JSON_LD = {
   "@context": "https://schema.org",

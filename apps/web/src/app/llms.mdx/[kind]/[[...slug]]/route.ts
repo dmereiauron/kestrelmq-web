@@ -1,4 +1,5 @@
 import { notFound } from "next/navigation";
+import { PUBLIC_SITE_URL } from "@/lib/site-url";
 import {
   MARKDOWN_HEADERS,
   getAllMarkdownPages,
@@ -36,6 +37,9 @@ export async function GET(
   if (!page) notFound();
 
   return new Response(await renderMarkdownDocument(page), {
-    headers: MARKDOWN_HEADERS,
+    headers: {
+      ...MARKDOWN_HEADERS,
+      Link: `<${PUBLIC_SITE_URL}${page.url}>; rel="canonical"`,
+    },
   });
 }

@@ -29,6 +29,7 @@ const nextConfig: NextConfig = {
   async redirects() {
     // Legacy /legal → dedicated pages (308), avoiding duplicate legal content.
     return [
+      { source: "/pricing", destination: "/#pricing", permanent: true },
       {
         source: "/legal",
         has: [{ type: "query", key: "tab", value: "privacy" }],

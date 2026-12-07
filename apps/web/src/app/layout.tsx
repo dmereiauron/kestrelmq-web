@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { Geist, JetBrains_Mono } from "next/font/google";
 import { Toaster } from "@kestrelmq/ui/components/ui/sonner";
+import { PUBLIC_SITE_URL } from "@/lib/site-url";
 import "./globals.css";
 
 const geistSans = Geist({
@@ -16,6 +17,7 @@ const jetbrainsMono = JetBrains_Mono({
 const indexingDisabled = process.env.DISABLE_INDEXING === "true";
 
 export const metadata: Metadata = {
+  metadataBase: new URL(PUBLIC_SITE_URL),
   ...(indexingDisabled && {
     robots: {
       index: false,

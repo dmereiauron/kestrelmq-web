@@ -2,43 +2,38 @@ import type { MetadataRoute } from "next";
 import { blogSource, source } from "@/lib/source";
 import { PUBLIC_SITE_URL } from "@/lib/site-url";
 
-const DEFAULT_LAST_MODIFIED = "2026-11-30";
-
-function parseUpdatedDate(updated?: string): string {
-  if (!updated) return DEFAULT_LAST_MODIFIED;
+function parseUpdatedDate(updated?: string): string | undefined {
+  if (!updated) return undefined;
   const isoMatch = /\d{4}-\d{2}-\d{2}/.exec(updated);
-  return isoMatch ? isoMatch[0] : DEFAULT_LAST_MODIFIED;
+  return isoMatch && !Number.isNaN(Date.parse(isoMatch[0])) ? isoMatch[0] : undefined;
 }
 
 export default function sitemap(): MetadataRoute.Sitemap {
+  if (process.env.DISABLE_INDEXING === "true") return [];
+
   const marketingRoutes: MetadataRoute.Sitemap = [
     {
       url: PUBLIC_SITE_URL,
-      lastModified: "2026-12-03",
       changeFrequency: "weekly",
       priority: 1,
     },
     {
       url: `${PUBLIC_SITE_URL}/about`,
-      lastModified: "2026-12-03",
       changeFrequency: "monthly",
       priority: 0.8,
     },
     {
       url: `${PUBLIC_SITE_URL}/security`,
-      lastModified: "2026-12-03",
       changeFrequency: "monthly",
       priority: 0.8,
     },
     {
       url: `${PUBLIC_SITE_URL}/privacy`,
-      lastModified: DEFAULT_LAST_MODIFIED,
       changeFrequency: "yearly",
       priority: 0.6,
     },
     {
       url: `${PUBLIC_SITE_URL}/terms`,
-      lastModified: DEFAULT_LAST_MODIFIED,
       changeFrequency: "yearly",
       priority: 0.6,
     },
@@ -55,7 +50,7 @@ export default function sitemap(): MetadataRoute.Sitemap {
   const blogRoutes: MetadataRoute.Sitemap = [
     {
       url: `${PUBLIC_SITE_URL}/blog`,
-      lastModified: blogPages.map((p) => p.data.updated ?? p.data.date).sort().at(-1) ?? DEFAULT_LAST_MODIFIED,
+      lastModified: blogPages.map((p) => parseUpdatedDate(p.data.updated ?? p.data.date)).filter((date): date is string => Boolean(date)).sort().at(-1),
       changeFrequency: "weekly",
       priority: 0.8,
     },
