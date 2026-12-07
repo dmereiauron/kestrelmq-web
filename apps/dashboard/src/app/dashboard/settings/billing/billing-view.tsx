@@ -31,13 +31,21 @@ const usd = new Intl.NumberFormat("en-US", {
 const PLAN_FEATURES = {
   FREE: {
     name: "Cloud Free",
+    description: "Build and test your first integrations.",
     monthlyLabel: "$0/mo",
-    lines: ["10,000 deliveries/month", "Hard limit — ingestion pauses at the cap"],
+    lines: [
+      "10,000 successful deliveries / month",
+      "7-day delivery history",
+      "Ingestion pauses when the monthly quota is reached",
+    ],
   },
   PRO: {
     name: "Cloud Pro",
+    description: "More room for production traffic and troubleshooting.",
     lines: [
-      "500,000 deliveries/month included",
+      "500,000 successful deliveries / month — 50× Free",
+      "30-day delivery history — up from 7 days",
+      "Keep ingesting events beyond your included quota",
       "$8 per 100k additional deliveries",
     ],
   },
@@ -85,25 +93,26 @@ export function BillingView() {
   const syncedPlanRef = React.useRef<string | null>(null);
   React.useEffect(() => {
     if (!billing || !activeWorkspace) return;
-    const marker = `${billing.plan}:${billing.isSuspended}`;
-    if (syncedPlanRef.current === null) {
-      syncedPlanRef.current = marker;
-      if (!billing.isSuspended) clearWorkspaceSuspended(activeWorkspace.id);
-      return;
-    }
-    if (syncedPlanRef.current !== marker) {
-      syncedPlanRef.current = marker;
-      if (!billing.isSuspended) clearWorkspaceSuspended(activeWorkspace.id);
+    const marker = `${cloudWorkspaceId}:${billing.plan}:${billing.isSuspended}:${billing.includedMonthlyDeliveries}`;
+    if (!billing.isSuspended) clearWorkspaceSuspended(activeWorkspace.id);
+    if (syncedPlanRef.current === marker) return;
+    const previousMarker = syncedPlanRef.current;
+    syncedPlanRef.current = marker;
+    if (
+      previousMarker !== null ||
+      activeWorkspace.plan !== billing.plan ||
+      activeWorkspace.monthlyDeliveries !== billing.includedMonthlyDeliveries
+    ) {
       void reloadWorkspaces();
     }
-  }, [billing, activeWorkspace, reloadWorkspaces]);
+  }, [billing, activeWorkspace, cloudWorkspaceId, reloadWorkspaces]);
 
   const checkoutHandled = React.useRef(false);
   React.useEffect(() => {
     if (!checkoutSuccess || checkoutHandled.current || !cloudWorkspaceId) return;
     checkoutHandled.current = true;
-    toast.success("Checkout complete", {
-      description: "Thanks! Your subscription is being activated.",
+    toast.info("Checking your subscription", {
+      description: "Your plan will update after confirmation from Polar.",
     });
     void queryClient.invalidateQueries({ queryKey });
     void reloadWorkspaces();
@@ -212,12 +221,12 @@ export function BillingView() {
           <Check className="mt-0.5 size-[18px] shrink-0 text-state-ok" />
           <div className="flex flex-col gap-1">
             <span className="font-sans text-[14px] font-semibold text-state-ok">
-              Checkout complete
+              {isPro ? "Cloud Pro is active" : "Confirming your subscription"}
             </span>
             <p className="font-sans text-[13px] leading-[1.55] text-text-secondary">
               {isPro
                 ? "Your workspace is now on Cloud Pro."
-                : "Your payment went through. Your plan updates here as soon as Polar confirms the subscription."}
+                : "Waiting for confirmation from Polar. Your plan updates here once the subscription is active."}
             </p>
           </div>
         </div>
@@ -403,12 +412,15 @@ export function BillingView() {
             <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
               <PlanCard
                 name={PLAN_FEATURES.FREE.name}
+                description={PLAN_FEATURES.FREE.description}
                 price={PLAN_FEATURES.FREE.monthlyLabel}
                 lines={PLAN_FEATURES.FREE.lines}
                 current={!isPro}
               />
               <PlanCard
                 name={PLAN_FEATURES.PRO.name}
+                description={PLAN_FEATURES.PRO.description}
+                featured
                 price={interval === "YEARLY" ? "$29/mo" : "$39/mo"}
                 note={
                   interval === "YEARLY"
@@ -458,6 +470,11 @@ export function BillingView() {
                 }
               />
             </div>
+            <p className="font-sans text-[12.5px] leading-relaxed text-text-muted">
+              Both plans include automatic retries, delivery logs and dead-letter
+              replay. Pro adds more volume, longer history and usage-based overage.
+              Plans and usage are billed per workspace.
+            </p>
           </section>
         </>
       )}
@@ -467,6 +484,8 @@ export function BillingView() {
 
 function PlanCard({
   name,
+  description,
+  featured = false,
   price,
   note,
   lines,
@@ -474,6 +493,8 @@ function PlanCard({
   action,
 }: {
   name: string;
+  description: string;
+  featured?: boolean;
   price: string;
   note?: string;
   lines: readonly string[];
@@ -484,19 +505,24 @@ function PlanCard({
     <div
       className={cn(
         "flex flex-col gap-4 rounded-[12px] border bg-[#101012] p-5",
-        current ? "border-accent-primary/60" : "border-[#242429]"
+        featured
+          ? "border-accent-primary/60 bg-gradient-to-b from-accent-primary/[0.06] to-transparent"
+          : "border-[#242429]"
       )}
     >
       <div className="flex items-center justify-between">
         <h4 className="font-sans text-[14px] font-semibold text-text-primary">
           {name}
         </h4>
-        {current && (
+        {(current || featured) && (
           <span className="rounded-[6px] border border-[#242429] bg-[#18181B] px-2 py-0.5 font-mono text-[11px] text-accent-primary">
-            Current plan
+            {current ? "Current plan" : "50× more deliveries"}
           </span>
         )}
       </div>
+      <p className="font-sans text-[13px] leading-relaxed text-text-secondary">
+        {description}
+      </p>
       <div className="flex flex-col gap-0.5">
         <span className="font-sans text-[24px] font-bold tracking-[-0.02em] text-text-primary">
           {price}
