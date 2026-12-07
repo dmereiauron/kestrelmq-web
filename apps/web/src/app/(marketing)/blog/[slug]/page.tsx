@@ -36,12 +36,13 @@ export async function generateMetadata(
       description,
       url,
       siteName: "KestrelMQ",
+    images: [{ url: `${getSiteUrl()}/opengraph-image`, width: 1200, height: 630, alt: "KestrelMQ" }],
       publishedTime: date,
       modifiedTime: updated ?? date,
       authors: [author],
       tags,
     },
-    twitter: { card: "summary_large_image", title, description },
+    twitter: { card: "summary_large_image", images: [`${getSiteUrl()}/opengraph-image`], title, description },
   };
 }
 

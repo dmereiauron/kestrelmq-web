@@ -15,6 +15,7 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 import dynamic from "next/dynamic";
+import { KestrelMark } from "@kestrelmq/ui/components/mark";
 import { WEB_URL } from "@kestrelmq/ui/config/site";
 import { cn } from "@kestrelmq/ui/lib/utils";
 import {
@@ -46,20 +47,7 @@ function BrandEmblem() {
       aria-label="KestrelMQ Home"
       className="inline-flex w-fit items-center gap-2.5 rounded-[10px] outline-none focus-visible:ring-2 focus-visible:ring-ring"
     >
-      <span className="inline-flex size-[34px] items-center justify-center rounded-[10px] border border-[#242429] bg-[#18181B] lg:size-[40px] lg:rounded-[12px]">
-        <svg
-          viewBox="0 0 24 24"
-          fill="currentColor"
-          aria-hidden="true"
-          className="size-[17px] text-accent-primary lg:size-[20px]"
-        >
-          <path
-            fillRule="evenodd"
-            clipRule="evenodd"
-            d="M12 2l10 10-10 10-10-10z m0 5l5 5-5 5-5-5z"
-          />
-        </svg>
-      </span>
+      <KestrelMark aria-hidden="true" className="size-[34px] lg:size-[40px]" />
       <span className="font-mono text-[11px] tracking-[0.06em] text-text-muted uppercase">
         KestrelMQ
       </span>

@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { cn } from "../lib/utils";
+import { KestrelMark } from "./mark";
 
 export interface KestrelLogoProps {
   href?: string;
@@ -24,28 +25,10 @@ export function KestrelLogo({
 
   const content = (
     <>
-      <span
+      <KestrelMark
         aria-hidden="true"
-        className={cn(
-          "inline-flex shrink-0 items-center justify-center rounded-[8.4px] border border-border bg-bg-elevated transition-colors group-hover/logo:border-accent-primary/40",
-          size === "default" ? "size-7" : "size-[26px]"
-        )}
-      >
-        <svg
-          viewBox="0 0 24 24"
-          fill="currentColor"
-          className={cn(
-            "text-accent-primary",
-            size === "default" ? "size-3.5" : "size-[13px]"
-          )}
-        >
-          <path
-            fillRule="evenodd"
-            clipRule="evenodd"
-            d="M12 2l10 10-10 10-10-10z m0 5l5 5-5 5-5-5z"
-          />
-        </svg>
-      </span>
+        className={cn("shrink-0", size === "default" ? "size-7" : "size-[26px]")}
+      />
       <span
         className={cn(
           "font-sans font-semibold tracking-[-0.02em] text-text-primary",
