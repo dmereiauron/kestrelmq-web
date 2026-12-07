@@ -179,6 +179,7 @@ export function MobileNavDrawer({ authenticated }: { authenticated: boolean | nu
 
               {/* Drawer Footer */}
               <div className="mt-auto flex flex-col gap-3 border-t border-border bg-bg-base/60 px-5 pt-5 pb-7">
+                {authenticated !== true && (
                 <Button
                     variant="outline"
                     nativeButton={false}
@@ -193,6 +194,7 @@ export function MobileNavDrawer({ authenticated }: { authenticated: boolean | nu
                     <LogIn className="size-4 text-text-secondary" />
                     <span>{authenticated === false ? "Sign In" : "Dashboard"}</span>
           </Button>
+                )}
 
           <Button
               nativeButton={false}
@@ -296,6 +298,7 @@ export function Navbar() {
           >
             <GitHubIcon className="size-[18px]" />
           </a>
+          {authenticated !== true && (
           <Button
               variant="ghost"
               nativeButton={false}
@@ -304,6 +307,7 @@ export function Navbar() {
             >
               {authenticated === false ? "Sign In" : "Dashboard"}
           </Button>
+          )}
           <Button
               nativeButton={false}
               render={<a href={authenticated === true ? `${DASHBOARD_URL}/dashboard/deliveries` : CLOUD_CTA.href} />}
