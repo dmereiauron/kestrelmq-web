@@ -224,7 +224,7 @@
 }
 
 .kmq-hero-spotlight { transition: transform 160ms ease-out; }
-.kmq-flow-packet { opacity: 0; offset-path: path("M96 88H430V132H599"); }
+.kmq-flow-packet { opacity: 0; offset-path: path("M77 112H355V163H472"); }
 @keyframes kmq-route-packet {
   0% { opacity: 0; offset-distance: 0%; }
   10%, 90% { opacity: 1; }

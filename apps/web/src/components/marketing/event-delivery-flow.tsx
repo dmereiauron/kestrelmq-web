@@ -1,73 +1,123 @@
 import Link from "next/link";
+import { ArrowUpRight } from "lucide-react";
 import { FlowPlayback } from "./flow-playback";
 
-const stages = [{
-  title: "1. Persist & accept",
-  body: "The API validates the workspace key and payload, then atomically commits the event and matched delivery rows in PostgreSQL before dispatching BullMQ work. No matching routes means no deliveries.",
-  href: "/docs/getting-started/quickstart",
-}, {
-  title: "2. Route & shape",
-  body: "Event patterns and JsonLogic filters select destinations. Per-integration concurrency caps protect receivers; a queue-depth cap returns 503 with Retry-After when ingestion must slow down.",
-  href: "/docs/concepts/routing-rules",
-}, {
-  title: "3. Sign & dispatch",
-  body: "Workers render payloads and sign webhook bytes. DNS-pinned target validation and disabled redirects protect outbound connections. Provider credentials and inbound-source secrets are sealed with AES-256-GCM.",
-  href: "/security",
-}, {
-  title: "4. Inspect & recover",
-  body: "Five default attempts use four waits: 10s, 1m, 5m and 30m, with jitter. Extended/replay budgets can reach the 2h tier. Terminal failures remain inspectable and replayable within retention.",
-  href: "/docs/concepts/testing-webhooks",
-}];
+const stages = [
+  {
+    title: "Persist & accept",
+    body: "Validate the event and commit it with matched delivery rows in one PostgreSQL transaction.",
+    href: "/docs/getting-started/quickstart",
+  },
+  {
+    title: "Route & shape",
+    body: "Match event patterns and filters, then control concurrent work per integration.",
+    href: "/docs/concepts/routing-rules",
+  },
+  {
+    title: "Sign & dispatch",
+    body: "Workers render and sign payloads, then deliver through DNS-pinned HTTP connections.",
+    href: "/security",
+  },
+  {
+    title: "Inspect & recover",
+    body: "Review each attempt, retry transient errors, and replay failures after the receiver recovers.",
+    href: "/docs/concepts/testing-webhooks",
+  },
+];
 
 export function EventDeliveryFlow() {
   return (
     <section
       id="architecture"
       aria-labelledby="delivery-flow-title"
-      className="scroll-mt-20 border-b border-border py-14 md:py-20">
-      <div className="mx-auto flex max-w-[1440px] flex-col gap-7 px-5 sm:px-8 lg:px-12">
-        <div id="pipeline" className="scroll-mt-20">
-          <p className="mb-3 font-mono text-xs uppercase tracking-wider text-accent-primary">Event delivery flow</p>
-          <h2 id="delivery-flow-title" className="text-3xl font-semibold tracking-tight">Persist once. Route with precision. Recover with context.</h2>
-          <p className="mt-3 max-w-2xl text-text-secondary">PostgreSQL holds the delivery state. BullMQ workers handle the network, retries, and failure trail.</p>
-        </div>
-        <FlowPlayback>
-          <svg
-            role="img"
-            aria-labelledby="routing-title routing-description"
-            viewBox="0 0 720 176"
-            className="w-full">
-            <title id="routing-title">An event travels from outbox through BullMQ to a signed HTTP receiver or Echo Sink</title>
-            <desc id="routing-description">The API commits an event; workers route, sign and deliver it asynchronously. The button plays a local example.</desc>
-            <g fill="none" stroke="#3F3F46" strokeWidth="2">
-              <path d="M160 88H236" />
-              <path d="M364 88H430V44H510" />
-              <path d="M430 88V132H510" />
-            </g>
-            <g fill="#111114" stroke="#3F3F46">
-              <rect x="32" y="60" width="128" height="56" rx="8" />
-              <rect x="236" y="60" width="128" height="56" rx="8" />
-              <rect x="510" y="16" width="178" height="56" rx="8" />
-              <rect x="510" y="104" width="178" height="56" rx="8" />
-            </g>
-            <g fill="#FAFAFA" textAnchor="middle" fontSize="16" fontFamily="ui-monospace, monospace">
-              <text x="96" y="94">Outbox</text>
-              <text x="300" y="94">BullMQ</text>
-              <text x="599" y="50">Signed HTTP</text>
-              <text x="599" y="138">Echo Sink</text>
-            </g>
-            <circle aria-hidden="true" r="5" fill="#F59E0B" className="kmq-flow-packet" />
-          </svg>
-        </FlowPlayback>
-        <div className="grid gap-3 md:grid-cols-2">
-          {stages.map(stage => <details key={stage.title} className="rounded-lg border border-border bg-bg-card p-5">
-            <summary
-              className="cursor-pointer font-medium text-text-primary outline-none focus-visible:ring-2 focus-visible:ring-accent-primary">{stage.title}</summary>
-            <p className="mt-3 text-sm leading-relaxed text-text-secondary">{stage.body}</p>
-            <Link
-              className="mt-3 inline-block text-sm text-accent-primary underline underline-offset-4"
-              href={stage.href}>Read the guide</Link>
-          </details>)}
+      className="scroll-mt-20 border-b border-border py-14 md:py-20"
+    >
+      <div className="mx-auto max-w-[1440px] px-5 sm:px-8 lg:px-12">
+        <header id="pipeline" className="mb-9 max-w-2xl scroll-mt-20 md:mb-11">
+          <p className="mb-3 font-mono text-[11px] uppercase tracking-[0.12em] text-accent-primary">
+            Architecture
+          </p>
+          <h2 id="delivery-flow-title" className="text-3xl font-semibold tracking-tight sm:text-[34px] sm:leading-tight">
+            Inside the delivery engine.
+          </h2>
+          <p className="mt-3 text-sm leading-6 text-text-secondary sm:text-[15px]">
+            Durable acceptance, controlled dispatch, and a useful record when a receiver fails.
+          </p>
+        </header>
+
+        <div className="grid items-center gap-9 lg:grid-cols-[0.85fr_1.15fr] lg:gap-14">
+          <ol className="grid gap-7 sm:grid-cols-2 lg:grid-cols-1 lg:gap-6">
+            {stages.map((stage, index) => (
+              <li key={stage.title} className="flex items-start gap-4">
+                <span aria-hidden="true" className="mt-0.5 flex size-7 shrink-0 items-center justify-center rounded-md border border-border bg-bg-elevated font-mono text-[11px] text-text-muted">
+                  {String(index + 1).padStart(2, "0")}
+                </span>
+                <div>
+                  <h3 className="text-sm font-medium text-text-primary">
+                    <Link href={stage.href} className="group inline-flex items-center gap-2 rounded outline-none hover:text-accent-primary focus-visible:ring-2 focus-visible:ring-accent-primary">
+                      {stage.title}
+                      <ArrowUpRight aria-hidden="true" className="size-3 text-text-muted transition-colors group-hover:text-accent-primary" />
+                    </Link>
+                  </h3>
+                  <p className="mt-1.5 max-w-[390px] text-[13px] leading-[1.7] text-text-secondary">
+                    {stage.body}
+                  </p>
+                </div>
+              </li>
+            ))}
+          </ol>
+
+          <FlowPlayback>
+            <svg
+              role="img"
+              aria-labelledby="routing-title routing-description"
+              viewBox="0 0 560 224"
+              className="mx-auto hidden h-auto w-full max-w-[560px] sm:block"
+            >
+              <title id="routing-title">Outbox through BullMQ to signed HTTP or the Echo Sink</title>
+              <desc id="routing-description">PostgreSQL persists the event. BullMQ workers dispatch it asynchronously to a receiver.</desc>
+              <defs>
+                <pattern id="routing-grid" width="20" height="20" patternUnits="userSpaceOnUse">
+                  <circle cx="1" cy="1" r="0.7" fill="#27272A" />
+                </pattern>
+              </defs>
+              <rect width="560" height="224" fill="url(#routing-grid)" />
+              <g fill="none" stroke="#3F3F46" strokeWidth="1.5">
+                <path d="M136 112H206" />
+                <path d="M324 112H355V65H402" />
+                <path d="M355 112V163H402" />
+              </g>
+              <g fill="#111114" stroke="#3F3F46">
+                <rect x="18" y="88" width="118" height="48" rx="7" />
+                <rect x="206" y="88" width="118" height="48" rx="7" />
+                <rect x="402" y="41" width="140" height="48" rx="7" />
+                <rect x="402" y="139" width="140" height="48" rx="7" stroke="#78531A" />
+              </g>
+              <g textAnchor="middle" fontFamily="ui-monospace, monospace" fontSize="13">
+                <text x="77" y="117" fill="#FAFAFA">Outbox</text>
+                <text x="265" y="117" fill="#FAFAFA">BullMQ</text>
+                <text x="472" y="70" fill="#A1A1AA">Signed HTTP</text>
+                <text x="472" y="168" fill="#F59E0B">Echo Sink</text>
+              </g>
+              <g fill="#71717A" textAnchor="middle" fontSize="10" fontFamily="ui-monospace, monospace">
+                <text x="77" y="158">POSTGRESQL</text>
+                <text x="265" y="158">WORKERS</text>
+              </g>
+              <circle aria-hidden="true" r="3.5" fill="#F59E0B" className="kmq-flow-packet" />
+            </svg>
+            <ol aria-label="Delivery path" className="space-y-3 py-6 sm:hidden">
+              {[
+                ["Outbox", "Committed to PostgreSQL"],
+                ["BullMQ", "Queued for a worker"],
+                ["Receiver", "Signed HTTP or Echo Sink"],
+              ].map(([title, caption]) => (
+                <li key={title} className="flex items-center justify-between gap-4 border-l-2 border-accent-primary/40 py-2 pl-4">
+                  <span className="font-mono text-xs text-text-primary">{title}</span>
+                  <span className="text-right text-xs text-text-muted">{caption}</span>
+                </li>
+              ))}
+            </ol>
+          </FlowPlayback>
         </div>
       </div>
     </section>

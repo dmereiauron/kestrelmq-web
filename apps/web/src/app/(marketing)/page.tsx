@@ -183,24 +183,15 @@ export default function LandingPage() {
                 href="/docs/concepts/inbound-gateways">Configure inbound sources</Link>
             </article>
           </div>
-          <details className="rounded-xl border border-border bg-bg-card p-5">
-            <summary
-              className="cursor-pointer font-medium outline-none focus-visible:ring-2 focus-visible:ring-accent-primary">Build a custom adapter</summary>
-            <p className="my-3 text-sm text-text-secondary">Extend Core&apos;s NotificationProvider and register it with ProviderFactory. Worker execution provides retries and audit handling; outbound targets must retain DNS-pinned SSRF checks.</p>
-            <pre
-              className="overflow-x-auto rounded-lg bg-bg-base p-4 text-xs leading-relaxed text-text-secondary"><code>{`abstract class NotificationProvider {
-  abstract readonly provider: IntegrationProvider;
-  abstract readonly channel: IntegrationChannel;
-  abstract send(request: ProviderSendRequest): Promise<ProviderSendResult>;
-  abstract testConnection(
-    credentials: ProviderCredentials,
-    context: ProviderTestContext,
-  ): Promise<ProviderSendResult>;
-}`}</code></pre>
+          <div className="flex flex-col gap-3 border-t border-border pt-5 sm:flex-row sm:items-center sm:justify-between">
+            <p className="text-sm text-text-secondary">Need another channel? Extend the worker with your own adapter.</p>
             <Link
               href="/docs/concepts/integrations#implementing-an-adapter"
-              className="mt-3 inline-block text-sm text-accent-primary underline">Adapter contract</Link>
-          </details>
+              className="shrink-0 rounded text-sm text-accent-primary outline-none hover:underline focus-visible:ring-2 focus-visible:ring-accent-primary"
+            >
+              Build a custom adapter ↗
+            </Link>
+          </div>
         </div>
       </section>
       <ComparisonSection />

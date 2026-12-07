@@ -33,42 +33,32 @@ function buildMcpConfig(target: McpTarget): string {
 
 const MCP_TOOLS = [{
   name: "send_event",
-  description: "Enqueue an outbound event; matching routing rules fan out into deliveries. Supports idempotencyKey.",
   mode: "write",
 }, {
   name: "list_deliveries",
-  description: "List recent deliveries, newest first, with keyset cursor pagination.",
   mode: "read",
 }, {
   name: "inspect_delivery",
-  description: "Fetch one delivery with its event, integration, rule and masked attempt timeline.",
   mode: "read",
 }, {
   name: "replay_delivery",
-  description: "Reset a FAILED delivery to PENDING and re-enqueue it with a fresh retry budget.",
   mode: "write",
 }, {
   name: "get_analytics_summary",
-  description: "Totals, per-status counts, success rate and avg / p95 attempt duration over a window.",
   mode: "read",
 }, {
   name: "toggle_inbound_source",
-  description: "Pause an inbound source to buffer webhooks without loss, or resume and drain at max_rate_per_sec.",
   mode: "write",
 }] as const;
 
 const MCP_RESOURCES = [{
   uri: "kestrelmq://schemas",
-  description: "Event names with validation mode, payload variables and JSON Schema. Read before send_event.",
 }, {
   uri: "kestrelmq://templates",
-  description: "Notification templates with Handlebars variables and the routing rules that use them.",
 }, {
   uri: "kestrelmq://routing-rules",
-  description: "Topology: which events route to which integration. URL targets are reduced to their origin.",
 }, {
   uri: "kestrelmq://integrations",
-  description: "Topology: channels, providers and pause state. Credentials and URLs are never included.",
 }] as const;
 
 export function McpSection() {
@@ -144,23 +134,31 @@ export function McpSection() {
               className="mt-6 inline-block text-sm text-accent-primary underline">MCP setup and reference</Link>
           </div>
         </div>
-        <div className="grid gap-3 md:grid-cols-2">
-          <details className="rounded-lg border border-border bg-bg-card p-5">
-            <summary
-              className="cursor-pointer font-medium outline-none focus-visible:ring-2 focus-visible:ring-accent-primary">6 tools</summary>
-            <dl className="mt-4 space-y-4">{MCP_TOOLS.map(tool => <div key={tool.name}>
-                <dt className="font-mono text-xs text-accent-primary">{tool.name}· {tool.mode}</dt>
-                <dd className="mt-1 text-sm text-text-secondary">{tool.description}</dd>
-              </div>)}</dl>
-          </details>
-          <details className="rounded-lg border border-border bg-bg-card p-5">
-            <summary
-              className="cursor-pointer font-medium outline-none focus-visible:ring-2 focus-visible:ring-accent-primary">4 read-only resources</summary>
-            <dl className="mt-4 space-y-4">{MCP_RESOURCES.map(resource => <div key={resource.uri}>
-                <dt className="break-all font-mono text-xs text-accent-primary">{resource.uri}</dt>
-                <dd className="mt-1 text-sm text-text-secondary">{resource.description}</dd>
-              </div>)}</dl>
-          </details>
+        <div className="grid gap-8 border-t border-border pt-7 md:grid-cols-2 md:gap-12">
+          <section aria-labelledby="mcp-tools-title">
+            <h3 id="mcp-tools-title" className="mb-3 text-xs font-medium text-text-muted">6 workspace tools</h3>
+            <ul className="divide-y divide-border/60">
+              {MCP_TOOLS.map(tool => (
+                <li key={tool.name} className="flex items-center justify-between gap-3 py-2.5">
+                  <code className="text-xs text-text-secondary">{tool.name}</code>
+                  <span className="font-mono text-[10px] text-text-muted">{tool.mode}</span>
+                </li>
+              ))}
+            </ul>
+          </section>
+          <section aria-labelledby="mcp-resources-title">
+            <h3 id="mcp-resources-title" className="mb-3 text-xs font-medium text-text-muted">4 read-only resources</h3>
+            <ul className="divide-y divide-border/60">
+              {MCP_RESOURCES.map(resource => (
+                <li key={resource.uri} className="py-2.5">
+                  <code className="break-all text-xs text-text-secondary">{resource.uri}</code>
+                </li>
+              ))}
+            </ul>
+            <Link href="/docs/mcp/mcp-server#available-resources-4" className="mt-4 inline-block rounded text-xs text-accent-primary outline-none hover:underline focus-visible:ring-2 focus-visible:ring-accent-primary">
+              Schemas, permissions and examples ↗
+            </Link>
+          </section>
         </div>
       </div>
     </section>

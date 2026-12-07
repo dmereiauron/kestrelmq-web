@@ -1,6 +1,5 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
-import { ChevronDown } from "lucide-react";
 
 const FAQ_ITEMS: { q: string; a: ReactNode }[] = [
   {
@@ -133,20 +132,14 @@ export function FaqSection() {
           </h2>
         </div>
 
-        <div className="flex max-w-[860px] flex-col divide-y divide-border rounded-[10px] border border-border bg-bg-base">
-          {FAQ_ITEMS.map((item) => (
-            <details key={item.q} className="group px-5 py-4 sm:px-6">
-              <summary className="flex cursor-pointer list-none items-center justify-between gap-4 font-sans text-[14.5px] font-semibold text-text-primary outline-none focus-visible:ring-2 focus-visible:ring-ring [&::-webkit-details-marker]:hidden">
-                {item.q}
-                <ChevronDown
-                  aria-hidden="true"
-                  className="size-4 shrink-0 text-text-muted transition-transform group-open:rotate-180"
-                />
-              </summary>
-              <div className="pt-3 font-sans text-[13.5px] leading-[1.7] text-text-secondary [&_a]:text-accent-primary [&_a]:underline [&_a]:underline-offset-4 [&_code]:rounded-[4px] [&_code]:border [&_code]:border-border [&_code]:bg-bg-elevated [&_code]:px-1.5 [&_code]:py-0.5 [&_code]:font-mono [&_code]:text-xs [&_code]:text-text-primary">
+        <div className="grid items-start gap-x-12 gap-y-7 md:grid-cols-2">
+          {FAQ_ITEMS.map(item => (
+            <article key={item.q} className="border-t border-border pt-5">
+              <h3 className="text-sm font-medium leading-6 text-text-primary">{item.q}</h3>
+              <div className="mt-2 text-[13px] leading-[1.8] text-text-secondary [&_a]:text-accent-primary [&_a]:underline [&_a]:underline-offset-4 [&_code]:font-mono [&_code]:text-xs [&_code]:text-text-primary">
                 {item.a}
               </div>
-            </details>
+            </article>
           ))}
         </div>
       </div>
