@@ -29,7 +29,7 @@ The destination URL is a credential: it is never written to logs or error messag
 | `quota.warning`, `quota.exceeded`, `quota.overage` | Monthly usage reaches 80% or 100% of the plan, or overage billing starts (KestrelMQ Cloud only). | Quota alerts |
 | `alert.test` | You press **Send Test Alert**. | Always |
 
-## Via the API
+## Self-hosted Core API
 
 ```bash title="terminal"
 curl -X PATCH "$KESTRELMQ_BASE_URL/v1/workspaces/$WORKSPACE_ID" \
@@ -42,6 +42,12 @@ curl -X POST "$KESTRELMQ_BASE_URL/v1/workspaces/$WORKSPACE_ID/alerts/test" \
 ```
 
 Set `alertWebhookUrl` to `null` or `""` to turn alerts off.
+
+## Cloud quota alerts
+
+Cloud distinguishes `quota.warning` (80%), `quota.exceeded` (Free allowance exhausted) and `quota.overage` (Pro overage begins) from Core's dead-letter alerts. The dashboard models `quotaAlertsEnabled` separately from `dlqAlertsEnabled`; quota settings belong to the Cloud control plane and use a Cloud workspace ID/session, not a Core ingestion key.
+
+Cloud alert controls require the control-plane alerts endpoints to be deployed. Limited-beta deployments may not expose them yet; do not send `quotaAlertsEnabled` to Core's workspace PATCH, which only accepts Core alert fields. Core DLQ alerts can be configured independently. Confirm quota-alert availability for your Cloud deployment before relying on it operationally.
 
 ## Generic webhook destinations
 

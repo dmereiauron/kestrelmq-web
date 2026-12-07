@@ -1,0 +1,36 @@
+---
+title: Contributor Setup
+description: Run Core from source with development PostgreSQL and Redis services.
+updated: Updated 2026-12-07
+readTime: ~3 min read
+---
+
+This is for contributors. For an API, worker and dashboard together, use [Self-Hosting with Docker](/docs/getting-started/docker-quickstart).
+
+## Run Core locally
+
+Use the Node version and dependency versions declared by the Core repository. Its development `docker-compose.yml` provides PostgreSQL 18 and Redis 8.2; these volumes are separate from the recommended self-host stack.
+
+```bash title="terminal"
+git clone https://github.com/dmereiauron/kestrelmq.git
+cd kestrelmq
+npm ci
+cp .env.example .env
+```
+
+Populate `.env` with database connection details and unique cryptographic secrets. Generate each secret separately with `openssl rand -hex 32`. `ENCRYPTION_MASTER_KEY` requires exactly 64 hex characters; access and refresh JWT secrets must differ. Use `PORT=8080` and `PUBLIC_API_URL=http://localhost:8080` to keep the API distinct from dashboard port 3000. Point `POSTGRES_URL` and `REDIS_URL` at the published local database ports.
+
+```bash title="terminal"
+docker compose up -d postgres redis
+npm run prisma:migrate:deploy
+npm run build
+npm run start:prod
+```
+
+In a second terminal, run `npm run start:worker:prod`. Migrations run explicitly before the API/worker; neither process auto-migrates on startup.
+
+```bash title="terminal"
+curl -fsS http://localhost:8080/v1/health
+```
+
+Run the dashboard from the `kestrelmq-web` workspace with `NEXT_PUBLIC_CORE_API_URL=http://localhost:8080`, the matching server-side `CORE_API_URL`, and a `CORS_ORIGINS` entry matching its browser origin. The dashboard development script uses port 3002; the self-host Docker dashboard uses port 3000.

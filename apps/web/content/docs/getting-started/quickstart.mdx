@@ -1,8 +1,8 @@
 ---
-title: Quickstart
+title: First Delivery
 description: Install the official TypeScript (@kestrelmq/sdk) or Python (kestrelmq) SDK, send your first event, and verify signed outbound webhooks with zero-downtime secret rotation.
-updated: Updated 2026-12-03
-readTime: ~5 min read
+updated: Updated 2026-12-07
+readTime: ~6 min read
 badge: TypeScript · Python · cURL
 ---
 
@@ -40,14 +40,43 @@ No install needed. Every SDK call maps to one HTTPS request with a JSON body.
 
 Set the API key and base URL. Self-hosted stacks started with `selfhost-up.sh` listen on `http://localhost:8080`:
 
-```bash title=".env"
-KESTRELMQ_API_KEY=kmq_live_...
-KESTRELMQ_BASE_URL=http://localhost:8080
+```bash title="terminal"
+export KESTRELMQ_API_KEY=kmq_live_...
+export KESTRELMQ_BASE_URL=http://localhost:8080
 ```
+
+These are shell exports, not automatic `.env` loading. Run examples in this terminal or configure your framework's environment loader. Use an origin without `/v1` for the cURL examples.
 
 The Python client reads both variables automatically. The base URL may include or omit `/v1`.
 
-## 2. Send an event
+## 2. Create an Echo integration and matching rule
+
+Complete [Workspace & API Key](/docs/getting-started/onboarding) first. These requests use the operator `ACCESS_TOKEN` and `WORKSPACE_ID` from onboarding, not the ingestion key. No external receiver or tunnel is needed.
+
+```bash title="terminal"
+INTEGRATION=$(jq -n --arg url "$KESTRELMQ_BASE_URL/v1/sandbox/sink/$WORKSPACE_ID" \
+  '{name:"Echo Sandbox",channel:"WEBHOOK",provider:"CUSTOM_WEBHOOK",credentials:{url:$url}}' | \
+  curl --fail-with-body -sS "$KESTRELMQ_BASE_URL/v1/integrations" \
+    -H "Authorization: Bearer $ACCESS_TOKEN" -H "X-Workspace-Id: $WORKSPACE_ID" \
+    -H 'Content-Type: application/json' --data-binary @-)
+export INTEGRATION_ID=$(printf '%s' "$INTEGRATION" | jq -er '.id')
+unset INTEGRATION
+
+jq -n --arg integrationId "$INTEGRATION_ID" \
+  '{eventName:"order.paid",integrationId:$integrationId,isActive:true}' | \
+  curl --fail-with-body -sS "$KESTRELMQ_BASE_URL/v1/rules" \
+    -H "Authorization: Bearer $ACCESS_TOKEN" -H "X-Workspace-Id: $WORKSPACE_ID" \
+    -H 'Content-Type: application/json' --data-binary @-
+
+curl --fail-with-body -sS -X PATCH "$KESTRELMQ_BASE_URL/v1/sandbox/sink/$WORKSPACE_ID/config" \
+  -H "Authorization: Bearer $ACCESS_TOKEN" -H 'Content-Type: application/json' \
+  -d '{"mode":"200"}'
+```
+
+The integration uses the workspace-configured mode, so changing the mode later affects the same route. An accepted event with no matching rules has an empty `deliveryIds` array; it has not reached a receiver.
+
+## 3. Send an event
+
 
 `POST /v1/events` validates the payload, locks the `Idempotency-Key`, fans the event out through your routing rules and returns `202 Accepted`.
 
@@ -80,7 +109,7 @@ from kestrelmq import KestrelMQ
 mq = KestrelMQ(api_key="kmq_live_...")  # or rely on KESTRELMQ_API_KEY
 receipt = mq.send_event(
     event="order.paid",
-    payload={"order_id": "ord_9812", "amount": 4900},
+    payload={"orderId": "ord_9812", "amount": 4900},
     idempotency_key="order-paid-ord_9812",
 )
 print(receipt["eventId"], receipt["deliveryIds"])
@@ -95,7 +124,7 @@ from kestrelmq import AsyncKestrelMQ
 
 async def main() -> None:
     async with AsyncKestrelMQ() as mq:  # reads KESTRELMQ_API_KEY / KESTRELMQ_BASE_URL
-        await mq.send_event("order.paid", {"order_id": "ord_9812", "amount": 4900})
+        await mq.send_event("order.paid", {"orderId": "ord_9812", "amount": 4900})
 
 
 asyncio.run(main())
@@ -109,7 +138,7 @@ curl -X POST "$KESTRELMQ_BASE_URL/v1/events" \
   -H "Authorization: Bearer $KESTRELMQ_API_KEY" \
   -H "Content-Type: application/json" \
   -H "Idempotency-Key: order-paid-ord_9812" \
-  -d '{"event":"order.paid","payload":{"order_id":"ord_9812","amount":4900}}'
+  -d '{"event":"order.paid","payload":{"orderId":"ord_9812","amount":4900}}'
 ```
 
 </Tab>
@@ -139,145 +168,32 @@ curl -X POST "$KESTRELMQ_BASE_URL/v1/events" \
 
 Repeating the same `Idempotency-Key` returns the original event with `idempotentReplay: true` and creates no new deliveries. Errors are RFC 9457 Problem Details: `KestrelApiError` in TypeScript, `KestrelAPIError` in Python.
 
-## 3. Verify outbound webhook signatures
+## 4. Inspect the delivery
 
-Every webhook attempt carries `X-KestrelMQ-Timestamp` and `X-KestrelMQ-Signature: v1=<hex>`, an HMAC-SHA256 of `"{timestamp}.{rawBody}"` keyed with your workspace signing secret. Both SDKs ship a constant-time verifier that rejects timestamps more than 300 seconds off.
-
-<Callout type="info" title="Zero-downtime secret rotation">
-  After `POST /v1/workspaces/:id/rotate-secret`, KestrelMQ signs every attempt with **both** secrets for the grace window and sends `X-KestrelMQ-Signature: v1=<new>,v1=<old>`. Both verifiers accept the request if any `v1=` entry matches, so receivers holding the old secret keep working while you deploy the new one.
-</Callout>
-
-<Tabs groupId="language" persist items={["TypeScript", "Python", "cURL"]}>
-<Tab value="TypeScript">
-
-```typescript title="app/api/webhooks/kestrelmq/route.ts"
-import { verifyWebhookSignature } from "@kestrelmq/sdk";
-
-export const runtime = "nodejs";
-
-export async function POST(request: Request) {
-  const payload = await request.text(); // raw body, before JSON.parse
-
-  const ok = verifyWebhookSignature({
-    payload,
-    signatureHeader: request.headers.get("x-kestrelmq-signature") ?? "",
-    timestamp: request.headers.get("x-kestrelmq-timestamp") ?? undefined,
-    secret: process.env.KESTRELMQ_SIGNING_SECRET!,
-  });
-  if (!ok) return new Response("invalid signature", { status: 401 });
-
-  const event = JSON.parse(payload);
-  // ...deduplicate on X-KestrelMQ-Delivery-Id, then process
-  return new Response(null, { status: 204 });
-}
-```
-
-`verifyWebhookSignature` takes one `secret` and checks it against every `v1=` entry, so the old secret keeps verifying during the grace window.
-
-</Tab>
-<Tab value="Python">
-
-```python title="main.py"
-import os
-
-from fastapi import FastAPI, HTTPException, Request
-from kestrelmq import verify_webhook_signature
-
-app = FastAPI()
-# Comma-separated while you roll out a rotation: "whsec_new...,whsec_old..."
-SECRETS = os.environ["KESTRELMQ_SIGNING_SECRETS"].split(",")
-
-
-@app.post("/webhooks/kestrelmq", status_code=204)
-async def kestrelmq_webhook(request: Request) -> None:
-    body = await request.body()  # raw bytes, before json.loads
-    if not verify_webhook_signature(
-        body,
-        request.headers.get("x-kestrelmq-signature", ""),
-        SECRETS,  # str or list[str]
-        timestamp=request.headers.get("x-kestrelmq-timestamp"),
-    ):
-        raise HTTPException(status_code=401)
-```
-
-`verify_webhook_signature(payload, signature_header, secrets, tolerance_seconds=300, *, timestamp=None)` returns `True` if any secret matches any `v1=` entry. It never raises on malformed input.
-
-</Tab>
-<Tab value="cURL">
-
-Reproduce a signature with `openssl` to test a receiver:
+`202 Accepted` confirms persistence and routing, not successful receipt. Open **Deliveries** in the dashboard, or list the workspace deliveries and inspect a returned ID:
 
 ```bash title="terminal"
-TS=$(date +%s)
-BODY='{"event":"order.paid","payload":{"order_id":"ord_9812"}}'
-SIG=$(printf '%s.%s' "$TS" "$BODY" | openssl dgst -sha256 -hmac "$KESTRELMQ_SIGNING_SECRET" -hex | awk '{print $NF}')
+curl --fail-with-body -sS "$KESTRELMQ_BASE_URL/v1/deliveries?eventName=order.paid&limit=10" \
+  -H "Authorization: Bearer $KESTRELMQ_API_KEY"
 
-curl -X POST http://localhost:4000/webhooks/kestrelmq \
-  -H "Content-Type: application/json" \
-  -H "X-KestrelMQ-Timestamp: $TS" \
-  -H "X-KestrelMQ-Signature: v1=$SIG" \
-  --data-raw "$BODY"
+# Replace DELIVERY_ID with an ID from the list, then inspect its attempts.
+curl --fail-with-body -sS "$KESTRELMQ_BASE_URL/v1/deliveries/$DELIVERY_ID" \
+  -H "Authorization: Bearer $KESTRELMQ_API_KEY"
 ```
 
-</Tab>
-</Tabs>
+Wait for `DELIVERED` and a successful attempt. If there are no deliveries, check the rule's event name and active integration. For a receiver you operate, follow [Webhook Signatures](/docs/concepts/webhook-signatures) before processing payloads.
 
-Always verify the raw body: parsing and re-serializing JSON changes the bytes and breaks the signature. KestrelMQ is at-least-once, so deduplicate on `X-KestrelMQ-Delivery-Id`.
+## 5. Simulate a failure
 
-<Callout type="info" title="Interactive Verify Signature snippets">
-  Open any webhook delivery in the dashboard **Delivery Inspector** and switch to **Verify Signature** to copy a ready-to-run **Node.js**, **Python**, or **Go** verification snippet populated with that attempt's `x-kestrelmq-signature`, `x-kestrelmq-timestamp`, and raw request body.
-</Callout>
+Switch the existing sink config to `500`, send a **new** event with a new idempotency key, and inspect `RETRYING` followed by `FAILED` when the budget is exhausted. Switch the config back to `200` before replaying the failed delivery.
 
-## 4. Test delivery with the Echo Sandbox
+Five total attempts use four waits: **10s, 1m, 5m, 30m** (±10% jitter). On a local worker, `BACKOFF_SCALE_FACTOR=0.01` compresses these waits to about 0.1s, 0.6s, 3s and 18s; it does not shorten provider timeouts. Never use the scale override for production reliability testing.
 
-You don't need external `webhook.site` request bins or local tunnels (`ngrok`, `cloudflared`) to test webhook delivery, retries, DLQ routing, or HMAC signatures. Every workspace includes a built-in **Echo Sandbox** receiver at `/v1/sandbox/sink/:workspaceId` (with an optional `/:mode` path segment or `?simulate=` query parameter):
-
-```text title="Echo Sandbox endpoints"
-{API_ORIGIN}/v1/sandbox/sink/:workspaceId            # uses workspace mode (default 200)
-{API_ORIGIN}/v1/sandbox/sink/:workspaceId/200        # 200 OK -> DELIVERED
-{API_ORIGIN}/v1/sandbox/sink/:workspaceId/500        # 500 Internal Server Error -> RETRYING -> FAILED (DLQ)
-{API_ORIGIN}/v1/sandbox/sink/:workspaceId/429        # 429 Too Many Requests + Retry-After: 5 -> RETRYING
-{API_ORIGIN}/v1/sandbox/sink/:workspaceId/timeout    # holds 12s (exceeds 10s worker timeout) -> RETRYING
-```
-
-In the dashboard, click **Test with Echo Sandbox** on **Deliveries** (or **Create Sandbox Endpoint** under **Routing Rules**), or wire the sink via the REST API:
-
-```bash title="terminal"
-# 1. Point a webhook integration at the built-in 500 sink (or ?simulate=500)
-curl -s -X POST "$KESTRELMQ_BASE_URL/v1/integrations" \
-  -H "Authorization: Bearer $ACCESS_TOKEN" \
-  -H "X-Workspace-Id: $WORKSPACE_ID" \
-  -H "Content-Type: application/json" \
-  -d "{
-    \"name\": \"Echo Sandbox\",
-    \"channel\": \"WEBHOOK\",
-    \"provider\": \"CUSTOM_WEBHOOK\",
-    \"credentials\": { \"url\": \"$KESTRELMQ_BASE_URL/v1/sandbox/sink/$WORKSPACE_ID/500\" }
-  }"
-```
-
-Every request received by the sink returns diagnostic JSON (`receivedAt`, `method`, `headers`, `body`, `signatureValid`) and is stored in the last-20 live log (`GET /v1/sandbox/sink/:workspaceId/requests`):
-
-```json title="200 OK · Echo Sandbox diagnostic response"
-{
-  "receivedAt": "2026-12-03T12:00:01.142Z",
-  "method": "POST",
-  "headers": {
-    "content-type": "application/json",
-    "user-agent": "KestrelMQ-Webhook/1.0",
-    "x-kestrelmq-timestamp": "1764763201",
-    "x-kestrelmq-signature": "v1=9c4e2b8f01d7a63e54b109c8a72f6d41e80b3c529a14f7d603e8b2c1a490f512"
-  },
-  "body": { "orderId": "ord_9812", "amount": 4900 },
-  "signatureValid": true
-}
-```
-
-With `BACKOFF_SCALE_FACTOR=0.01` on a local worker, all 5 retry attempts finish in seconds so you can watch `PENDING → PROCESSING → RETRYING → FAILED` (`deliveries-dlq`), switch the sink to `200`, and replay the delivery. See [Testing Webhooks](/docs/concepts/testing-webhooks) for full details.
+See [Testing Webhooks](/docs/concepts/testing-webhooks) for modes, live logs and sandbox network configuration.
 
 ## Next steps
 
-- [Testing Webhooks](/docs/concepts/testing-webhooks) for Echo Sandbox modes, `PUBLIC_API_URL` / `SANDBOX_INTERNAL_URL`, and fast DLQ testing
-- [TypeScript SDK reference](/docs/sdk/typescript-sdk) and [Python SDK reference](/docs/sdk/python-sdk)
-- [Routing rules & reliability](/docs/concepts/routing-rules) for fan-out, per-integration `maxConcurrency`, and queue backpressure
-- [System alerts](/docs/concepts/system-alerts) to get dead-letter alerts in Slack, Discord or Telegram
+- [Webhook Signatures](/docs/concepts/webhook-signatures) for receiver verification and rotation
+- [Routing Rules](/docs/concepts/routing-rules) for filters, transformations and traffic shaping
+- [System Alerts](/docs/concepts/system-alerts) for dead-letter notifications
+- [Official SDKs](/docs/sdk) for TypeScript and Python references

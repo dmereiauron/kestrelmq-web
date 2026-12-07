@@ -1,12 +1,12 @@
 ---
 title: Introduction
 description: Architecture overview — PostgreSQL 18 transactional outbox, isolated BullMQ 6 workers, AES-256-GCM vault, HMAC-SHA256 rotation, and idempotent ingestion.
-updated: Updated 2026-12-03
+updated: Updated 2026-12-07
 readTime: ~4 min read
 badge: Core Architecture
 ---
 
-When your application calls `POST /v1/events`, KestrelMQ writes the event and one `PENDING` delivery row per matched route in a single PostgreSQL 18 transaction, pushes job IDs to BullMQ, and returns `202 Accepted` in under `10ms`. Separate worker processes handle all outbound network I/O — HTTP webhooks, Mailgun emails, and Telegram messages — while a 60-second outbox sweeper re-enqueues any `PENDING` row older than 30 seconds if Redis loses state.
+When your application calls `POST /v1/events`, KestrelMQ writes the event and one `PENDING` delivery row per matched route in a single PostgreSQL 18 transaction, pushes job IDs to BullMQ, and returns `202 Accepted` after persistence and dispatch. Separate worker processes handle all outbound network I/O — HTTP webhooks, Mailgun emails, and Telegram messages — while a 60-second outbox sweeper re-enqueues any `PENDING` row older than 30 seconds if Redis loses state.
 
 ## Split API Gateway & BullMQ Workers
 
@@ -17,7 +17,7 @@ The stateless API gateway checks the `kmq_live_` workspace key (`Authorization: 
 Worker processes pull from the `deliveries` queue (`concurrency: 10`, capped per destination by `maxConcurrency` `1..50`) and the `maintenance` queue. Each job unseals integration credentials in memory, renders sandboxed Handlebars templates, calls the provider adapter under a `10s` timeout, and writes a redacted `delivery_attempts` audit row.
 
 ```bash title="architecture-processes.sh"
-# Stateless HTTP API & MCP Server (<10ms ingestion, zero outbound I/O)
+# Stateless HTTP API & MCP Server (transactional ingestion, no provider delivery I/O)
 node dist/main.js
 
 # Isolated BullMQ delivery & retention workers (horizontally scalable)
@@ -61,34 +61,18 @@ When dispatching an outbound HTTP webhook (`CUSTOM_WEBHOOK`), `WebhookAdapter` s
 - `X-KestrelMQ-Signature`: `v1=<64-char-hex>` computed as `HMAC-SHA256("${timestamp}.${rawBody}", webhookSigningSecret)`.
 
 ```typescript title="verify-webhook.ts"
-import { createHmac, timingSafeEqual } from "node:crypto";
+import { verifyWebhookSignature } from "@kestrelmq/sdk";
 
-export function verifyKestrelSignature(
-  rawBody: string | Buffer,
-  signatureHeader: string,
-  timestampHeader: string,
-  signingSecret: string,
-  toleranceSec = 300
-): boolean {
-  if (!signingSecret || !signatureHeader.startsWith("v1=")) return false;
-
-  const ts = Number(timestampHeader);
-  if (!Number.isInteger(ts)) return false;
-
-  const nowSec = Math.floor(Date.now() / 1000);
-  if (Math.abs(nowSec - ts) > toleranceSec) return false;
-
-  const providedHex = signatureHeader.slice(3);
-  if (!/^[0-9a-fA-F]{64}$/.test(providedHex)) return false;
-
-  const expectedDigest = createHmac("sha256", signingSecret)
-    .update(`${ts}.`, "utf8")
-    .update(typeof rawBody === "string" ? Buffer.from(rawBody, "utf8") : rawBody)
-    .digest();
-
-  return timingSafeEqual(Buffer.from(providedHex, "hex"), expectedDigest);
-}
+const valid = verifyWebhookSignature({
+  payload: rawBody, // exact bytes received; do not re-serialize JSON
+  signatureHeader: headers["x-kestrelmq-signature"],
+  timestamp: headers["x-kestrelmq-timestamp"],
+  secret: process.env.KESTRELMQ_SIGNING_SECRET!,
+});
 ```
+
+The official verifier checks every comma-separated `v1=` signature, accepts either secret during rotation, and enforces a 300-second timestamp tolerance. See [Webhook Signatures](/docs/concepts/webhook-signatures) for complete Node.js and Python receiver examples.
+
 
 Both official SDKs ship this verifier, including support for the `v1=<new>,v1=<old>` header sent during secret rotation: `verifyWebhookSignature` in [`@kestrelmq/sdk`](/docs/sdk/typescript-sdk#verify-webhook-signatures-verifywebhooksignature) and `verify_webhook_signature` in the [`kestrelmq` Python SDK](/docs/sdk/python-sdk#verify-webhook-signatures-verify_webhook_signature). Inside the dashboard **Delivery Inspector**, the **Verify Signature** tab also generates copy-paste **Node.js**, **Python**, and **Go** verification snippets for any recorded attempt, and the built-in [Echo Sandbox](/docs/concepts/testing-webhooks) (`/v1/sandbox/sink/:workspaceId`) lets you test `200`, `500`, `429`, and `timeout` responses plus `signatureValid` verification with zero external tunnels.
 

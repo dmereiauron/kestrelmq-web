@@ -1,0 +1,96 @@
+---
+title: Webhook Signatures
+description: Verify exact request bytes with the official SDKs, including dual signatures during secret rotation.
+updated: Updated 2026-12-07
+readTime: ~4 min read
+---
+
+## Verify outbound webhook signatures
+
+Every webhook attempt carries `X-KestrelMQ-Timestamp` and `X-KestrelMQ-Signature: v1=<hex>`, an HMAC-SHA256 of `"{timestamp}.{rawBody}"` keyed with your workspace signing secret. Both SDKs ship a constant-time verifier that rejects timestamps more than 300 seconds off.
+
+<Callout type="info" title="Zero-downtime secret rotation">
+  After `POST /v1/workspaces/:id/rotate-secret`, KestrelMQ signs every attempt with **both** secrets for the grace window and sends `X-KestrelMQ-Signature: v1=<new>,v1=<old>`. Both verifiers accept the request if any `v1=` entry matches, so receivers holding the old secret keep working while you deploy the new one.
+</Callout>
+
+<Tabs groupId="language" persist items={["TypeScript", "Python", "cURL"]}>
+<Tab value="TypeScript">
+
+```typescript title="app/api/webhooks/kestrelmq/route.ts"
+import { verifyWebhookSignature } from "@kestrelmq/sdk";
+
+export const runtime = "nodejs";
+
+export async function POST(request: Request) {
+  const payload = await request.text(); // raw body, before JSON.parse
+
+  const ok = verifyWebhookSignature({
+    payload,
+    signatureHeader: request.headers.get("x-kestrelmq-signature") ?? "",
+    timestamp: request.headers.get("x-kestrelmq-timestamp") ?? undefined,
+    secret: process.env.KESTRELMQ_SIGNING_SECRET!,
+  });
+  if (!ok) return new Response("invalid signature", { status: 401 });
+
+  const event = JSON.parse(payload);
+  // ...deduplicate on X-KestrelMQ-Delivery-Id, then process
+  return new Response(null, { status: 204 });
+}
+```
+
+`verifyWebhookSignature` takes one `secret` and checks it against every `v1=` entry, so the old secret keeps verifying during the grace window.
+
+</Tab>
+<Tab value="Python">
+
+```python title="main.py"
+import os
+
+from fastapi import FastAPI, HTTPException, Request
+from kestrelmq import verify_webhook_signature
+
+app = FastAPI()
+# Comma-separated while you roll out a rotation: "whsec_new...,whsec_old..."
+SECRETS = os.environ["KESTRELMQ_SIGNING_SECRETS"].split(",")
+
+
+@app.post("/webhooks/kestrelmq", status_code=204)
+async def kestrelmq_webhook(request: Request) -> None:
+    body = await request.body()  # raw bytes, before json.loads
+    if not verify_webhook_signature(
+        body,
+        request.headers.get("x-kestrelmq-signature", ""),
+        SECRETS,  # str or list[str]
+        timestamp=request.headers.get("x-kestrelmq-timestamp"),
+    ):
+        raise HTTPException(status_code=401)
+```
+
+`verify_webhook_signature(payload, signature_header, secrets, tolerance_seconds=300, *, timestamp=None)` returns `True` if any secret matches any `v1=` entry. It never raises on malformed input.
+
+</Tab>
+<Tab value="cURL">
+
+Reproduce a signature with `openssl` to test a receiver:
+
+```bash title="terminal"
+TS=$(date +%s)
+BODY='{"event":"order.paid","payload":{"orderId":"ord_9812"}}'
+SIG=$(printf '%s.%s' "$TS" "$BODY" | openssl dgst -sha256 -hmac "$KESTRELMQ_SIGNING_SECRET" -hex | awk '{print $NF}')
+
+curl -X POST http://localhost:4000/webhooks/kestrelmq \
+  -H "Content-Type: application/json" \
+  -H "X-KestrelMQ-Timestamp: $TS" \
+  -H "X-KestrelMQ-Signature: v1=$SIG" \
+  --data-raw "$BODY"
+```
+
+</Tab>
+</Tabs>
+
+Always verify the raw body: parsing and re-serializing JSON changes the bytes and breaks the signature. KestrelMQ is at-least-once, so deduplicate on `X-KestrelMQ-Delivery-Id`.
+
+<Callout type="info" title="Interactive Verify Signature snippets">
+  Open any webhook delivery in the dashboard **Delivery Inspector** and switch to **Verify Signature** to copy a ready-to-run **Node.js**, **Python**, or **Go** verification snippet populated with that attempt's `x-kestrelmq-signature`, `x-kestrelmq-timestamp`, and raw request body.
+</Callout>
+

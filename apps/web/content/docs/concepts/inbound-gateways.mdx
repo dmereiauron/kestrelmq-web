@@ -1,7 +1,7 @@
 ---
 title: Inbound Gateways
 description: Verify Stripe, Shopify, GitHub, and KestrelMQ HMAC webhooks over raw bytes at POST /v1/inbound/:sourceSlug, pause forwarding into PAUSED state, and drain at maxRatePerSec.
-updated: Updated 2026-11-28
+updated: Updated 2026-12-07
 readTime: ~5 min read
 badge: Ingress Buffering
 ---
@@ -37,7 +37,7 @@ KestrelMQ derives `events.event_name` from incoming headers and body fields in t
 Inbound source CRUD endpoints require an operator **Access JWT** (`OWNER` or `ADMIN`; `VIEWER` allowed on `GET`) and the **`X-Workspace-Id`** header:
 
 ```bash title="create-inbound-source.sh"
-curl -s -X POST http://localhost:3000/v1/inbound-sources \
+curl -s -X POST http://localhost:8080/v1/inbound-sources \
   -H "Authorization: Bearer ${ACCESS_TOKEN}" \
   -H "X-Workspace-Id: ${WORKSPACE_ID}" \
   -H "Content-Type: application/json" \
@@ -57,7 +57,7 @@ curl -s -X POST http://localhost:3000/v1/inbound-sources \
 
 ### Receiving Upstream Webhooks (`POST /v1/inbound/:sourceSlug`)
 
-Upstream providers post directly to the public receiver endpoint, which responds with **`200 OK`**:
+Upstream providers post directly to the public receiver endpoint, which responds with **`200 OK` after successful verification and persistence**:
 
 ```json title="200 OK · ReceiveInboundWebhookResponse"
 {
@@ -79,21 +79,21 @@ During downstream deploys or database migrations, pause forwarding without losin
 
 ```bash title="pause-source.sh"
 curl -s -X POST \
-  http://localhost:3000/v1/inbound-sources/${SOURCE_ID}/pause \
+  http://localhost:8080/v1/inbound-sources/${SOURCE_ID}/pause \
   -H "Authorization: Bearer ${ACCESS_TOKEN}" \
   -H "X-Workspace-Id: ${WORKSPACE_ID}"
 ```
 
 ```bash title="resume-source.sh"
 curl -s -X POST \
-  http://localhost:3000/v1/inbound-sources/${SOURCE_ID}/resume \
+  http://localhost:8080/v1/inbound-sources/${SOURCE_ID}/resume \
   -H "Authorization: Bearer ${ACCESS_TOKEN}" \
   -H "X-Workspace-Id: ${WORKSPACE_ID}"
 ```
 
 </CodeGrid>
 
-While `isPaused` is `true`, `POST /v1/inbound/:sourceSlug` keeps verifying upstream HMAC signatures, writes deliveries with `status: "PAUSED"` and `buffered: true`, and returns `200 OK` so Stripe, Shopify, or GitHub never disable your endpoint. Calling `POST /v1/inbound-sources/:id/resume` flips buffered rows back to `PENDING`, returns `{ source, resumedDeliveriesCount }`, and drains them into `targetUrl` at `maxRatePerSec` (excess jobs defer via BullMQ `moveToDelayed` without burning attempts).
+While `isPaused` is `true`, `POST /v1/inbound/:sourceSlug` keeps verifying upstream HMAC signatures, writes deliveries with `status: "PAUSED"` and `buffered: true`, and returns `200 OK` on successful acceptance. Invalid signatures return `401`; the configurable per-IP receiver limit returns `429`, and queue backpressure returns `503` with `Retry-After`. Pausing forwarding does not bypass these checks. Calling `POST /v1/inbound-sources/:id/resume` flips buffered rows back to `PENDING`, returns `{ source, resumedDeliveriesCount }`, and drains them into `targetUrl` at `maxRatePerSec` (excess jobs defer via BullMQ `moveToDelayed` without burning attempts).
 
 <Callout type="mcp" title="Pause or resume from AI agents">
   Operators using Claude Code or Cursor can toggle pause/resume with an API key via the `toggle_inbound_source` MCP tool (`{ "sourceId": "<uuid>", "action": "pause" | "resume" }`).

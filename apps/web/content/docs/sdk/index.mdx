@@ -12,7 +12,7 @@ Both SDKs send events to `POST /v1/events` and verify outbound webhook signature
 | --- | --- | --- |
 | Package | [`@kestrelmq/sdk`](https://www.npmjs.com/package/@kestrelmq/sdk) | [`kestrelmq`](https://pypi.org/project/kestrelmq/) |
 | Install | `npm install @kestrelmq/sdk` | `pip install kestrelmq` |
-| Version | `0.2.0` | `0.1.0` |
+| Version | `0.3.0` | `0.1.0` |
 | Runtime | Node.js `>=22.12`, ESM, zero dependencies | Python 3.10+, `httpx` |
 | Client | `new KestrelClient({ baseUrl, apiKey })` | `KestrelMQ()` (sync), `AsyncKestrelMQ()` (async) |
 | Send an event | `kestrel.events.send({ event, payload })` | `mq.send_event(event, payload)` |
@@ -22,7 +22,7 @@ Both SDKs send events to `POST /v1/events` and verify outbound webhook signature
 
 The TypeScript SDK also covers bulk CSV ingestion (`events.sendBulk`), delivery inspection, replay and cancel (`deliveries.*`) and analytics (`analytics.summary`). The Python SDK focuses on sending events and verifying webhooks.
 
-Both read the same environment variables:
+Use the same environment variable names. Python loads them automatically; TypeScript requires explicit `baseUrl` and `apiKey` constructor options (typically read from `process.env`):
 
 ```bash title=".env"
 KESTRELMQ_API_KEY=kmq_live_...

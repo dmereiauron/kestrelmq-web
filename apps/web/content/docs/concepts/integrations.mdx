@@ -1,7 +1,7 @@
 ---
 title: Outbound Integrations
 description: Configure AES-256-GCM encrypted Mailgun, Telegram Bot, and Custom Webhook connections, cap per-integration maxConcurrency (1..50), and run live connectivity checks.
-updated: Updated 2026-12-03
+updated: Updated 2026-12-07
 readTime: ~5 min read
 badge: Provider Vault
 ---
@@ -37,7 +37,7 @@ When you call `POST /v1/integrations`, KestrelMQ validates `credentials` against
     "headers": {
       "X-Environment": "production"
     },
-    "signingSecret": "whsec_optional_per_integration_override"
+    "signingSecret": "whsec_optional_fallback"
   },
   "maxConcurrency": 10,
   "isActive": true
@@ -46,7 +46,7 @@ When you call `POST /v1/integrations`, KestrelMQ validates `credentials` against
 
 - `url` *(required)*: Valid `http://` or `https://` URL (can be overridden per event/rule via `targetOverride` or `recipient.webhookUrl`). For zero-tunnel testing, point at the built-in [Echo Sandbox](/docs/concepts/testing-webhooks) (`/v1/sandbox/sink/:workspaceId`).
 - `headers` *(optional)*: Custom static HTTP headers. Reserved headers (`Content-Type`, `User-Agent`, `X-KestrelMQ-Timestamp`, `X-KestrelMQ-Signature`) are ignored so signatures cannot be spoofed.
-- `signingSecret` *(optional)*: Fallback signing secret if workspace `webhookSigningSecret` is not used.
+- `signingSecret` *(optional)*: Fallback signing secret used only when no workspace `webhookSigningSecret` is active; it does not override an active workspace secret.
 - `maxConcurrency` *(optional, all providers)*: Integer `1..50` (`null` = uncapped within worker concurrency) limiting simultaneous in-flight delivery attempts to this integration. See [Traffic Shaping & Queue Backpressure](/docs/concepts/routing-rules#traffic-shaping--queue-backpressure).
 
 </Tab>
@@ -113,7 +113,7 @@ All `/v1/integrations` routes require an operator Access JWT and the `X-Workspac
 Before wiring production routing rules, verify credentials and network reachability with a live test ping (`target` is optional when the integration has a default URL or chat ID, and required for `MAILGUN` to specify a test recipient email):
 
 ```bash title="test-integration.sh"
-curl -s -X POST http://localhost:3000/v1/integrations/${INTEGRATION_ID}/test \
+curl -s -X POST http://localhost:8080/v1/integrations/${INTEGRATION_ID}/test \
   -H "Authorization: Bearer ${ACCESS_TOKEN}" \
   -H "X-Workspace-Id: ${WORKSPACE_ID}" \
   -H "Content-Type: application/json" \
@@ -133,3 +133,7 @@ curl -s -X POST http://localhost:3000/v1/integrations/${INTEGRATION_ID}/test \
 ```
 
 If the upstream provider rejects the test ping or times out, KestrelMQ returns `502 Bad Gateway` (`application/problem+json`) with any secrets redacted from the upstream error message.
+
+## Implementing an adapter
+
+Custom adapters extend Core's `NotificationProvider` and implement `provider`, `channel`, `send(request: ProviderSendRequest): Promise<ProviderSendResult>` and `testConnection(credentials: ProviderCredentials, context: ProviderTestContext): Promise<ProviderSendResult>`. Register the adapter through `NOTIFICATION_PROVIDERS` so `ProviderFactory` can select it. Delivery execution belongs in workers; tenant-controlled HTTP targets must use `SsrfGuard` and `PinnedHttpClient` with redirects disabled.

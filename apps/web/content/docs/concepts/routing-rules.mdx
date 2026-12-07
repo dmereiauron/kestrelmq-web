@@ -1,7 +1,7 @@
 ---
 title: Routing Rules & Templates
 description: Match events with dot-prefix wildcards, render isolated Handlebars templates, shape traffic with per-integration maxConcurrency and 503 queue backpressure, and handle retries and DLQ.
-updated: Updated 2026-12-03
+updated: Updated 2026-12-07
 readTime: ~7 min read
 badge: Delivery Engine
 ---
@@ -13,7 +13,7 @@ Your application emits an event name like `order.paid` once; routing rules decid
 Create and update rules with an operator Access JWT (`OWNER` or `ADMIN`) and the `X-Workspace-Id` header (or `workspaceId` in the JSON body). Patterns support three forms: an exact string (`order.paid`), a dot-prefix wildcard (`order.*` matches `order.created`, `order.paid`, and `order.item.shipped`), or `*` to catch every outbound event in the workspace.
 
 ```bash title="create-routing-rule.sh"
-curl -s -X POST http://localhost:3000/v1/rules \
+curl -s -X POST http://localhost:8080/v1/rules \
   -H "Authorization: Bearer ${ACCESS_TOKEN}" \
   -H "X-Workspace-Id: ${WORKSPACE_ID}" \
   -H "Content-Type: application/json" \
@@ -26,9 +26,21 @@ curl -s -X POST http://localhost:3000/v1/rules \
   }'
 ```
 
-<Callout type="info" title="Programmatic JsonLogic support">
-  Internally, `RulesService.evaluateRules` also supports evaluating **JsonLogic** predicates against `{ event, payload, recipient }` while REST `CreateRuleDto` / `UpdateRuleDto` expose `eventName`, `integrationId`, `templateId`, `targetOverride`, and `isActive`.
-</Callout>
+## Content filters and payload transforms
+
+REST `POST /v1/rules` and `PATCH /v1/rules/:id` accept `condition` and `payloadTransform` alongside routing fields:
+
+```json title="PATCH /v1/rules/:id"
+{
+  "condition": { ">=": [{ "var": "payload.amount" }, 500] },
+  "payloadTransform": "{\"order\":\"{{payload.orderId}}\",\"amount\":{{default payload.amount 0}}}"
+}
+```
+
+`condition` is a JsonLogic object evaluated against `{ event, payload, recipient }` after event-name matching. A false result creates no delivery for that rule. Missing or null numeric values do not pass numeric comparisons; use `missing` or explicit null checks when needed. `null` or `{}` disables filtering. Conditions are limited to 16,384 serialized bytes, depth 32 and 128 operator nodes; unsupported operators and prototype-access paths are rejected with `400`.
+
+Transform precedence is **`payloadTransform` → linked template → BYOT raw fields**. The context includes `payload.*`, `recipient.*`, `event`, `eventId`, and top-level payload keys. Helpers include `{{default value fallback}}`, `{{coalesce first second}}`, and `{{{json payload}}}` for structured JSON. Webhook interpolation uses JSON-safe escaping, fills missing unquoted value slots with `null`, and validates JSON output. Invalid rendered content fails without retry. Email/chat templates retain HTML escaping. Set `payloadTransform` to `null` on PATCH to clear it.
+
 
 ## Recipient & Target Resolution Priority
 
@@ -99,7 +111,7 @@ Provider adapters enforce a `10s` HTTP timeout (`DEFAULT_PROVIDER_TIMEOUT_MS = 1
 
 ### Replaying Failed Deliveries (`POST /v1/deliveries/:id/replay`)
 
-Calling `POST /v1/deliveries/:id/replay` (or `kestrel.deliveries.replay(id)` / MCP `replay_delivery`) resets `status` to `PENDING` (`nextRetryAt: null`), updates `triggeredBy` (`api` | `dashboard` | `mcp`), and enqueues a new BullMQ job with `attempts = attemptCount + maxAttempts`, granting a fresh 5-attempt budget along `10s -> 1m -> 5m -> 30m -> 2h`.
+Calling `POST /v1/deliveries/:id/replay` (or `kestrel.deliveries.replay(id)` / MCP `replay_delivery`) resets `status` to `PENDING` (`nextRetryAt: null`), updates `triggeredBy` (`api` | `dashboard` | `mcp`), and enqueues a new BullMQ job with `attempts = attemptCount + maxAttempts`, granting a fresh 5-attempt budget with delays based on the cumulative attempt count; extended/replay budgets can reach the `2h` tier.
 
 ## Traffic Shaping & Queue Backpressure
 

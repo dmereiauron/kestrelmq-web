@@ -1,7 +1,7 @@
 ---
 title: MCP Server
 description: Connect Claude Code, Cursor, and autonomous ops agents to KestrelMQ over stateless Streamable HTTP (/mcp) with 6 strict Zod-validated tools and 4 workspace resources.
-updated: Updated 2026-12-03
+updated: Updated 2026-12-07
 readTime: ~5 min read
 badge: MCP · Streamable HTTP
 accent: cyan
@@ -107,7 +107,7 @@ AI agents should read `kestrelmq://schemas` and `kestrelmq://templates` before c
 | --- | --- | --- |
 | `kestrelmq://schemas` | `McpEventSchemaEntry[]` | `eventName`, `validationMode` (`"DISABLED" \| "WARN" \| "STRICT"`), `variables` (sorted dot-paths), `jsonSchema`. |
 | `kestrelmq://templates` | `McpTemplateEntry[]` | `id` (UUID), `name`, `subjectTemplate`, `variables` (Handlebars placeholders), `routes` (`{ ruleId, eventName, integrationId, channel, isActive }[]`). |
-| `kestrelmq://routing-rules` | `McpRoutingRuleEntry[]` | `id`, `eventName`, `isActive`, `integrationId`, `integrationName`, `channel`, `templateId`, `targetOverride` (URL targets are reduced to their origin). |
+| `kestrelmq://routing-rules` | `McpRoutingRuleEntry[]` | `id`, `eventName`, `isActive`, `integrationId`, `integrationName`, `channel`, `templateId`, `targetOverride`, `hasCondition`, `hasPayloadTransform` (URL targets are reduced to their origin). |
 | `kestrelmq://integrations` | `McpIntegrationEntry[]` | `id`, `name`, `channel`, `provider`, `isActive`, `maxConcurrency`, `pausedReason`. Credentials, URLs and signing keys are never included. |
 
 <CodeGrid>
@@ -171,6 +171,8 @@ AI agents should read `kestrelmq://schemas` and `kestrelmq://templates` before c
     "integrationName": "Order Fulfillment Webhook",
     "channel": "WEBHOOK",
     "templateId": null,
+    "hasCondition": false,
+    "hasPayloadTransform": false,
     "targetOverride": "https://hooks.acme.io"
   }
 ]

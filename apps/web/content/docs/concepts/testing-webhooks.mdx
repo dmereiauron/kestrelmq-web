@@ -1,7 +1,7 @@
 ---
 title: Testing Webhooks
 description: Test webhook delivery, retries, timeouts and the dead-letter queue with the built-in Echo Sandbox (/v1/sandbox/sink/:workspaceId), without third-party request bins or tunnels.
-updated: Updated 2026-12-03
+updated: Updated 2026-12-07
 readTime: ~4 min read
 badge: Echo Sandbox
 ---
@@ -22,7 +22,7 @@ The **Echo Sandbox** is a webhook receiver built into the KestrelMQ API. It reco
 | `429` | `429` with `Retry-After: 5` | `RETRYING` on the KestrelMQ backoff schedule, then `FAILED` |
 | `timeout` | Waits 12s before answering | The worker gives up at 10s, then retries |
 
-Choose a mode per URL with `/v1/sandbox/sink/:workspaceId/:mode` (for example `/v1/sandbox/sink/:workspaceId/500`) or `?simulate=500`. Without either, the sink uses the mode saved for the workspace in the dashboard (`GET` / `PATCH /v1/sandbox/sink/:workspaceId/config` with `{"mode":"500"}`, `OWNER` or `ADMIN`), which expires after 24 hours.
+Choose a mode per URL with `/v1/sandbox/sink/:workspaceId/:mode` (for example `/v1/sandbox/sink/:workspaceId/500`) or `?simulate=500`. Without either, the sink uses the mode saved for the workspace in the dashboard (`PATCH /v1/sandbox/sink/:workspaceId/config` with `{"mode":"500"}`, `OWNER` or `ADMIN`), which expires after 24 hours. `GET` config also permits `VIEWER`; only `OWNER` and `ADMIN` can change it.
 
 ## Create the integration
 
@@ -54,15 +54,17 @@ The sink's diagnostic JSON response, and `GET /v1/sandbox/sink/:workspaceId/requ
   "headers": {
     "content-type": "application/json",
     "user-agent": "KestrelMQ-Webhook/1.0",
-    "x-kestrelmq-timestamp": "1764763201",
+    "x-kestrelmq-timestamp": "1796299201",
     "x-kestrelmq-signature": "v1=9c4e2b8f01d7a63e54b109c8a72f6d41e80b3c529a14f7d603e8b2c1a490f512"
   },
-  "body": { "orderId": "ord_9812", "amount": 4900 },
+  "body": "{\"orderId\":\"ord_9812\",\"amount\":4900}",
+  "bodyTruncated": false,
   "signatureValid": true
 }
 ```
 
 - `signatureValid`: `true` or `false` from checking `X-KestrelMQ-Signature` against the workspace signing secret (and the previous secret during rotation); `null` when the request has no signature headers.
+- `body` is the raw UTF-8 string, not a parsed JSON object. `bodyTruncated` indicates clipping. Signature strings shown above are illustrative, not reproducible verification fixtures.
 - `headers` and `body` as received. `Authorization`, cookies and other credential headers are redacted, and bodies are cut at 16,384 characters.
 
 The last 20 requests are kept for 24 hours. For deliveries, the response is also stored on the attempt in the **Delivery Inspector**, where the **Verify Signature** tab generates ready-to-run **Node.js**, **Python**, and **Go** HMAC-SHA256 verification snippets from the attempt's `x-kestrelmq-signature` and `x-kestrelmq-timestamp` headers.

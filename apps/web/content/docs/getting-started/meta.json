@@ -2,8 +2,9 @@
   "title": "Getting Started",
   "defaultOpen": true,
   "pages": [
-    "quickstart",
     "docker-quickstart",
-    "onboarding"
+    "onboarding",
+    "quickstart",
+    "development-setup"
   ]
 }

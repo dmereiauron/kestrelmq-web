@@ -1,12 +1,12 @@
 ---
 title: Security, RBAC & Rate Limits
 description: RFC 9700 refresh token rotation with reuse detection, API Key vs. JWT workspace guards, OWNER/ADMIN/VIEWER RBAC, sliding-window rate limits, PII masking, and audit retention.
-updated: Updated 2026-12-03
+updated: Updated 2026-12-07
 readTime: ~5 min read
 badge: Security & Governance
 ---
 
-Every table in PostgreSQL partitions rows by `workspace_id`, and KestrelMQ resolves tenant scope exclusively from authenticated credentials — either the `SHA-256` hash of a `kmq_live_` API key or a verified `workspace_members` row on an operator JWT.
+KestrelMQ scopes tenant-owned rows by `workspace_id`, and KestrelMQ resolves tenant scope exclusively from authenticated credentials — either the `SHA-256` hash of a `kmq_live_` API key or a verified `workspace_members` row on an operator JWT.
 
 ## Authentication Modes & Headers
 
@@ -33,7 +33,7 @@ User passwords are hashed with **Argon2id** (`argon2` package). On `POST /v1/aut
 `RolesGuard` enforces a strict role hierarchy (`OWNER = 3 > ADMIN = 2 > VIEWER = 1`). Add existing users by `email` or `userId` via `POST /v1/workspaces/:id/members`:
 
 ```bash title="add-workspace-member.sh"
-curl -s -X POST http://localhost:3000/v1/workspaces/${WORKSPACE_ID}/members \
+curl -s -X POST http://localhost:8080/v1/workspaces/${WORKSPACE_ID}/members \
   -H "Authorization: Bearer ${ACCESS_TOKEN}" \
   -H "Content-Type: application/json" \
   -d '{
@@ -50,10 +50,7 @@ curl -s -X POST http://localhost:3000/v1/workspaces/${WORKSPACE_ID}/members \
 
 High-throughput ingestion and MCP endpoints (`/v1/events`, `/v1/events/bulk`, `/mcp`) enforce per-workspace quotas in Redis (`ratelimit:workspace:{workspaceId}`) over `RATE_LIMIT_WINDOW_MS` (default `60,000ms`):
 
-- **`FREE`:** `60` requests / 60s (`RATE_LIMIT_FREE_MAX`), `10k` deliveries / month
-- **`PRO`:** `3,000` requests / 60s (`RATE_LIMIT_PRO_MAX`), `500k` deliveries / month
-
-With `BILLING_MODE=cloud`, plan changes are managed through Cloud Billing and self-serve switching in the dashboard is disabled.
+Core uses `RATE_LIMIT_MAX` (default `3000`) per workspace over `RATE_LIMIT_WINDOW_MS` (default `60000`). There is no per-plan limiter selection in Core. Self-hosted Core has no monthly delivery billing. Cloud separately meters successful deliveries and enforces its subscription allowances; those allowances are distinct from this request limiter.
 
 Every response includes standard rate-limit headers:
 
@@ -84,9 +81,4 @@ Upstream JSON response bodies stored in `delivery_attempts.response_body` (trunc
 
 ### Automated Log Retention (`RetentionProcessor`)
 
-`RetentionProcessor` schedules a daily BullMQ cron job (`0 3 * * *`) on the `maintenance` queue (`cleanup-delivery-attempts`) that purges expired `delivery_attempts` in `1,000`-row batches based on `workspaces.plan`:
-
-| Workspace Plan | `delivery_attempts` Retention Window |
-| --- | --- |
-| **`FREE`** | `7 days` |
-| **`PRO`** | `30 days` |
+`RetentionProcessor` runs daily on the maintenance queue in bounded batches. A workspace's `retentionDays` overrides the global `RETENTION_DAYS` fallback (default `30`). Expired **terminal deliveries and their attempt audit trail** are deleted; pending/retrying work is retained. Cloud synchronizes its subscription retention window to Core. Public workspace settings currently report retention read-only; the public PATCH DTO supports name and alert settings, not retention updates.

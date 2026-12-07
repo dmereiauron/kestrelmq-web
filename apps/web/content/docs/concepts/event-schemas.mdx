@@ -1,7 +1,7 @@
 ---
 title: Event Schemas & Validation
 description: Infer Draft-07 JSON Schemas and template variables from sample payloads, manage /v1/schemas contracts, and enforce DISABLED, WARN, or STRICT Ajv validation.
-updated: Updated 2026-11-28
+updated: Updated 2026-12-07
 readTime: ~4 min read
 badge: Ajv Contracts
 ---
@@ -13,7 +13,7 @@ Event payloads drift over time: a producer renames `orderId` to `order_id`, and 
 Pass any representative JSON object to `POST /v1/schemas/infer` (`OWNER`, `ADMIN`, or `VIEWER`) to generate a Draft-07 JSON Schema and a sorted list of dot-path variables without persisting anything:
 
 ```bash title="infer-schema.sh"
-curl -s -X POST http://localhost:3000/v1/schemas/infer \
+curl -s -X POST http://localhost:8080/v1/schemas/infer \
   -H "Authorization: Bearer ${ACCESS_TOKEN}" \
   -H "X-Workspace-Id: ${WORKSPACE_ID}" \
   -H "Content-Type: application/json" \
@@ -60,7 +60,7 @@ curl -s -X POST http://localhost:3000/v1/schemas/infer \
 `POST /v1/schemas` upserts a schema by `(workspaceId, eventName)`. If `jsonSchema` is omitted, KestrelMQ automatically infers it from `samplePayload`, verifies that Ajv can compile it, and caches compiled validators in memory (`500`-entry LRU keyed by `${schemaId}:${updatedAt}`):
 
 ```bash title="upsert-schema.sh"
-curl -s -X POST http://localhost:3000/v1/schemas \
+curl -s -X POST http://localhost:8080/v1/schemas \
   -H "Authorization: Bearer ${ACCESS_TOKEN}" \
   -H "X-Workspace-Id: ${WORKSPACE_ID}" \
   -H "Content-Type: application/json" \
