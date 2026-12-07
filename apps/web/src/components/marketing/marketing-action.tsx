@@ -14,7 +14,7 @@ export function MarketingAction({
   variant?: "primary" | "secondary" | "text";
   className?: string;
 }) {
-  const external = /^https?:\/\//.test(href);
+  const external = /^(https?:\/\/|mailto:)/.test(href);
   const Icon = external ? ArrowUpRight : ArrowRight;
   const styles = cn(
     "group inline-flex shrink-0 items-center justify-center gap-2 rounded-lg text-sm font-medium outline-none transition-colors focus-visible:ring-2 focus-visible:ring-accent-primary focus-visible:ring-offset-2 focus-visible:ring-offset-bg-base",

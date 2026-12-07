@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { Rss } from "lucide-react";
-import { DASHBOARD_URL, siteConfig } from "@kestrelmq/ui/config/site";
+import { CLOUD_CTA, siteConfig } from "@kestrelmq/ui/config/site";
 import { KestrelLogo } from "@kestrelmq/ui/components/logo";
 import { NPM_SDK_URL, PYPI_SDK_URL } from "@/lib/site-url";
 
@@ -42,14 +42,14 @@ const FOOTER_COLUMNS: FooterColumn[] = [
   {
     title: "Resources",
     links: [
-      { label: "Self-Host in 5 Minutes", href: "/docs/getting-started/docker-quickstart" },
+      { label: "Self-hosting guide", href: "/docs/getting-started/docker-quickstart" },
       { label: "System Alerts", href: "/docs/concepts/system-alerts" },
       { label: "Adapter contract", href: "/docs/concepts/integrations#implementing-an-adapter" },
       { label: "Engineering updates", href: "/blog" },
       {
-        label: "Get Started",
-        href: `${DASHBOARD_URL}/register`,
-        external: true,
+        label: CLOUD_CTA.label,
+        href: CLOUD_CTA.href,
+        external: CLOUD_CTA.href.startsWith("http"),
       },
     ],
   },

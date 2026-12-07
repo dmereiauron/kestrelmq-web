@@ -6,7 +6,7 @@ import { SlidingTabs } from "@kestrelmq/ui/components/sliding-tabs";
 import { useReducedMotion } from "@kestrelmq/ui/hooks/use-reduced-motion";
 import { MarketingAction } from "./marketing-action";
 import { StatusBadge } from "@kestrelmq/ui/components/kestrel";
-import { DASHBOARD_URL } from "@kestrelmq/ui/config/site";
+import { CLOUD_CTA, DASHBOARD_URL, SELFHOST_DOCS_PATH } from "@kestrelmq/ui/config/site";
 import { CloudBetaNotice } from "@/components/marketing/cloud-beta-notice";
 import { NPM_SDK_URL, PYPI_SDK_URL } from "@/lib/site-url";
 type CodeLanguage = "typescript" | "python" | "curl";
@@ -85,9 +85,13 @@ function buildSnippet(preset: EventPreset, lang: CodeLanguage): string {
   } = preset.payloadSummary;
 
   if (lang === "python") {
-    return `from kestrelmq import KestrelMQ
+    return `import os
+from kestrelmq import KestrelMQ
 
-mq = KestrelMQ(api_key="kmq_live_...", base_url="http://localhost:8080")
+mq = KestrelMQ(
+    api_key=os.environ["KESTRELMQ_API_KEY"],
+    base_url=os.environ["KESTRELMQ_BASE_URL"],
+)
 mq.send_event(
     event="${preset.event}",
     payload={"${key1}": ${val1}, "${key2}": ${val2}},
@@ -299,13 +303,14 @@ export function HeroSection() {
       <div
         className="relative mx-auto flex max-w-[1440px] flex-col gap-8 px-5 py-12 sm:px-8 md:py-20 lg:px-12">
         <div className="flex max-w-3xl flex-col items-start gap-5">
-          <p className="font-mono text-xs uppercase tracking-wider text-accent-primary">MIT open source</p>
+          <p className="font-mono text-xs uppercase tracking-wider text-accent-primary">Managed Cloud · Open-source engine</p>
           <h1 className="text-[34px] font-semibold leading-[1.1] tracking-tight sm:text-5xl">Webhook delivery.<br /><span className="text-text-secondary">Under your control.</span></h1>
-          <p className="max-w-2xl text-base leading-relaxed text-text-secondary">Route events, sign webhooks, and recover failed deliveries. Run the stack on your infrastructure, with every attempt in view.</p>
+          <p className="max-w-2xl text-base leading-relaxed text-text-secondary">Route events, sign webhooks, and recover failed deliveries. Use managed Cloud, with the freedom to self-host the open-source engine.</p>
           <div className="flex flex-wrap gap-3">
-            <MarketingAction href="/docs/getting-started/docker-quickstart" variant="primary">Start self-hosting</MarketingAction>
+            <MarketingAction href={CLOUD_CTA.href} variant="primary">{CLOUD_CTA.label}</MarketingAction>
             <MarketingAction href={`${DASHBOARD_URL}/dashboard/deliveries?demo=1`} variant="secondary">Explore demo</MarketingAction>
           </div>
+          <MarketingAction href={SELFHOST_DOCS_PATH} className="text-xs">Prefer your own infrastructure? Self-host with Docker</MarketingAction>
           <CloudBetaNotice />
         </div>
         <div className="grid gap-4 lg:grid-cols-2">

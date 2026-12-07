@@ -6,7 +6,7 @@ export function CloudBetaNotice({ className }: { className?: string }) {
   return (
     <aside aria-label="Managed Cloud rollout status" className={cn("border-l-2 border-accent-primary/50 pl-3 text-xs leading-6 text-text-muted", className)}>
       <span className="text-text-secondary">Cloud is in limited beta.</span>{" "}
-      Self-hosting is available today.
+      Managed provisioning is rolling out. Explore the demo or request access below.
     </aside>
   );
 }

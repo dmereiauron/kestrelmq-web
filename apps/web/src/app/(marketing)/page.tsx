@@ -11,7 +11,7 @@ import { ComparisonSection } from "@/components/marketing/comparison-section";
 import { FaqSection } from "@/components/marketing/faq-section";
 import { McpSection } from "@/components/marketing/mcp-section";
 import { PricingSection } from "@/components/marketing/pricing-section";
-import { SELFHOST_DOCS_PATH, siteConfig } from "@kestrelmq/ui/config/site";
+import { CLOUD_CTA, SELFHOST_DOCS_PATH, siteConfig } from "@kestrelmq/ui/config/site";
 import { NPM_SDK_URL, PUBLIC_SITE_URL, PYPI_SDK_URL, PYTHON_SDK_SOURCE_URL, TS_SDK_SOURCE_URL } from "@/lib/site-url";
 
 export const metadata: Metadata = {
@@ -131,10 +131,10 @@ export default function LandingPage() {
         <FaqSection />
         <section aria-label="Get started" className="border-b border-border py-16 md:py-24">
           <div className="mx-auto flex max-w-[1440px] flex-col items-start gap-7 px-5 sm:px-8 lg:flex-row lg:items-center lg:justify-between lg:px-12">
-            <SectionHeading eyebrow="Ready when you are" title="Start with one event." description="Run the stack, connect the Echo Sandbox, and inspect your first delivery." />
+            <SectionHeading eyebrow="Ready when you are" title="Focus on your product. We’ll handle delivery." description="Explore managed Cloud for routing, retries and delivery inspection. Keep the option to run the open-source engine yourself." />
             <div className="flex flex-wrap gap-3">
-              <MarketingAction href={SELFHOST_DOCS_PATH} variant="primary">Start self-hosting</MarketingAction>
-              <MarketingAction href={siteConfig.coreRepoUrl} variant="secondary">View source</MarketingAction>
+              <MarketingAction href={CLOUD_CTA.href} variant="primary">{CLOUD_CTA.label}</MarketingAction>
+              <MarketingAction href={SELFHOST_DOCS_PATH} variant="secondary">Self-host with Docker</MarketingAction>
             </div>
           </div>
         </section>

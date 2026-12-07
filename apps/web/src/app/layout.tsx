@@ -33,9 +33,9 @@ export const metadata: Metadata = {
   openGraph: {
     type: "website",
     siteName: "KestrelMQ",
-    title: "KestrelMQ — Inspect, replay, self-host",
-    description: "Open-source webhook and event delivery infrastructure.",
-    images: [{ url: "/opengraph-image", width: 1200, height: 630, alt: "KestrelMQ — Inspect, replay, self-host" }],
+    title: "KestrelMQ — Webhook delivery under your control",
+    description: "Managed webhook delivery with an open-source engine and the freedom to self-host.",
+    images: [{ url: "/opengraph-image", width: 1200, height: 630, alt: "KestrelMQ — Webhook delivery under your control" }],
   },
   twitter: { card: "summary_large_image", images: ["/opengraph-image"] },
   metadataBase: new URL(PUBLIC_SITE_URL),
@@ -47,9 +47,9 @@ export const metadata: Metadata = {
       googleBot: { index: false, follow: false },
     },
   }),
-  title: "KestrelMQ — Open-Source Webhook & Event Delivery Infrastructure",
+  title: "KestrelMQ — Webhook Delivery, Cloud or Self-Hosted",
   description:
-    "MIT-licensed webhook and event delivery infrastructure with a PostgreSQL transactional outbox, BullMQ workers, HMAC-SHA256 rotation, and MCP tools. Self-host with Docker or run on KestrelMQ Cloud.",
+    "MIT-licensed webhook and event delivery infrastructure with a PostgreSQL transactional outbox, BullMQ workers, HMAC-SHA256 rotation, and MCP tools. Use managed KestrelMQ Cloud or self-host the open-source engine with Docker.",
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {

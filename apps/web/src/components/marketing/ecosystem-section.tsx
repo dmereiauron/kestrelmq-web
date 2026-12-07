@@ -16,9 +16,9 @@ export function EcosystemSection() {
           <MarketingAction href="/docs/sdk/python-sdk" className="mt-3 flex text-xs">Sync and async clients</MarketingAction>
         </div>
         <div className="md:pl-7">
-          <div className="mb-3 flex items-center gap-2 text-sm font-medium"><Terminal aria-hidden="true" className="size-4 text-text-muted" />The full stack, on Docker</div>
-          <p className="text-xs leading-6 text-text-secondary">API, workers, dashboard, PostgreSQL and Redis.</p>
-          <MarketingAction href="/docs/getting-started/docker-quickstart" className="mt-3 flex text-xs">Start locally</MarketingAction>
+          <div className="mb-3 flex items-center gap-2 text-sm font-medium"><Terminal aria-hidden="true" className="size-4 text-text-muted" />Cloud or your infrastructure</div>
+          <p className="text-xs leading-6 text-text-secondary">One open-source engine. Choose who runs it.</p>
+          <MarketingAction href="/docs/getting-started/docker-quickstart" className="mt-3 flex text-xs">Self-hosting option</MarketingAction>
         </div>
       </div>
     </section>

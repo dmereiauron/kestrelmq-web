@@ -23,3 +23,16 @@ export const SELFHOST_SCRIPT = "./scripts/selfhost-up.sh";
 export const SELFHOST_COMMAND = `git clone ${siteConfig.coreRepoUrl}.git && cd kestrelmq && ${SELFHOST_SCRIPT}`;
 
 export const SELFHOST_DOCS_PATH = "/docs/getting-started/docker-quickstart";
+
+/** Public acquisition links stay honest while managed provisioning is in beta. */
+export const CLOUD_CTA = {
+  label: cloudStatus === "beta" ? "Explore Cloud" : "Start free",
+  href: cloudStatus === "beta" ? "/#pricing" : `${DASHBOARD_URL}/register`,
+} as const;
+
+export const CLOUD_ACCESS = {
+  label: cloudStatus === "beta" ? "Request Cloud access" : "Start free",
+  href: cloudStatus === "beta"
+    ? "mailto:support@kestrelmq.dev?subject=KestrelMQ%20Cloud%20beta%20access"
+    : `${DASHBOARD_URL}/register`,
+} as const;

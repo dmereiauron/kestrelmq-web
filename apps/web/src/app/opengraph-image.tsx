@@ -1,6 +1,6 @@
 import { ImageResponse } from "next/og";
 import { KestrelMark } from "@kestrelmq/ui/components/mark";
-export const alt = "KestrelMQ — Webhook delivery you can inspect, replay, and self-host";
+export const alt = "KestrelMQ — Webhook delivery under your control";
 
 export const size = {
   width: 1200,
@@ -45,13 +45,13 @@ export default function OpenGraphImage() {
           fontWeight: 700,
           lineHeight: 1.08,
           letterSpacing: -3,
-        }}>Inspect. Replay. Self-host.</div>
+        }}>Webhook delivery. Under your control.</div>
       <div
         style={{
           display: "flex",
           fontSize: 28,
           color: "#A1A1AA",
-        }}>Open-source webhook and event delivery infrastructure.</div>
+        }}>Managed Cloud. Open-source engine. Your choice.</div>
     </div>
     <div
       style={{
