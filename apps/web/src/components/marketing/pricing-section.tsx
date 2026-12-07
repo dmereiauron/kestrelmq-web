@@ -4,6 +4,7 @@ import * as React from "react";
 import Link from "next/link";
 import { ArrowUpRight, Check, Server } from "lucide-react";
 
+import { SlidingTabs } from "@kestrelmq/ui/components/sliding-tabs";
 import { Button } from "@kestrelmq/ui/components/ui/button";
 import { StatusBadge } from "@kestrelmq/ui/components/kestrel";
 import { cn } from "@kestrelmq/ui/lib/utils";
@@ -55,37 +56,10 @@ export function PricingSection() {
             </p>
           </div>
 
-          <div
-            role="group"
-            aria-label="Billing period"
-            className="inline-flex w-fit items-center gap-0.5 rounded-[9px] border border-border bg-bg-card p-[3px]"
-          >
-            {(
-              [
-                ["monthly", "Monthly"],
-                ["yearly", "Yearly (Save 25%)"],
-              ] as const
-            ).map(([value, label]) => (
-              <button
-                key={value}
-                type="button"
-                aria-pressed={billing === value}
-                onClick={() => setBilling(value)}
-                className={cn(
-                  "rounded-[7px] px-3.5 py-1.5 font-sans text-[12.5px] font-medium transition-colors",
-                  billing === value
-                    ? "bg-bg-elevated text-accent-primary"
-                    : "text-text-muted hover:text-text-primary"
-                )}
-              >
-                {label}
-              </button>
-            ))}
-          </div>
+          <SlidingTabs id="billing-period" label="Billing period" value={billing} onChange={setBilling} options={[{ value: "monthly", label: "Monthly" }, { value: "yearly", label: "Yearly · save 25%" }]} className="w-full sm:w-[320px]" />
         </div>
 
-
-        <div className="grid grid-cols-1 gap-5 md:grid-cols-2">
+        <div id="billing-period-panel" role="tabpanel" aria-labelledby={`billing-period-${billing}`} tabIndex={0} className="grid grid-cols-1 gap-5 outline-none focus-visible:ring-2 focus-visible:ring-accent-primary md:grid-cols-2">
           <PlanCard
             name="Free"
             plan="FREE"

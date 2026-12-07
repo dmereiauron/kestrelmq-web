@@ -13,7 +13,8 @@
     "dev:dashboard": "turbo run dev --filter=@kestrelmq/dashboard",
     "build": "turbo run build",
     "lint": "turbo run lint",
-    "typecheck": "turbo run typecheck"
+    "typecheck": "turbo run typecheck",
+    "test": "node --test scripts/*.test.mjs"
   },
   "devDependencies": {
     "turbo": "^2.5.0",

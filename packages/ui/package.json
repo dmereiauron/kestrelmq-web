@@ -10,6 +10,8 @@
     "./globals.css": "./src/styles/globals.css",
     "./lib/utils": "./src/lib/utils.ts",
     "./config/site": "./src/config/site.ts",
+    "./components/sliding-tabs": "./src/components/sliding-tabs.tsx",
+    "./hooks/use-reduced-motion": "./src/hooks/use-reduced-motion.ts",
     "./components/mark": "./src/components/mark.tsx",
     "./config/brand": "./src/config/brand.ts",
     "./components/logo": "./src/components/logo.tsx",

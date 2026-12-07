@@ -159,6 +159,7 @@ export function AttemptTimeline({
   className,
   ...props
 }: AttemptTimelineProps) {
+  const [initialAttempts] = React.useState(() => new Set(attempts.map((attempt) => attempt.attemptNumber)));
   const [expanded, setExpanded] = React.useState<Set<number>>(() => {
     if (defaultExpandedAttempts) {
       return new Set(defaultExpandedAttempts);
@@ -192,6 +193,7 @@ export function AttemptTimeline({
       )}
       {...props}
     >
+      <span className="sr-only" role="status" aria-live="polite">Delivery {deliveryId}: {deliveryStatus}.</span>
       {deliveryId && (
         <div className="flex flex-wrap items-center gap-3 border-b border-border px-5 py-4">
           <span className="font-sans text-sm font-semibold text-text-primary">
@@ -220,7 +222,7 @@ export function AttemptTimeline({
           return (
             <div
               key={attempt.attemptNumber}
-              className="flex items-stretch gap-4"
+              className={cn("flex items-stretch gap-4", !initialAttempts.has(attempt.attemptNumber) && "kmq-attempt-reveal")}
             >
               {/* Vertical rail + attempt index node */}
               <div className="flex w-7 shrink-0 flex-col items-center pt-3">

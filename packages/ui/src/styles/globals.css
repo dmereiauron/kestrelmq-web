@@ -201,3 +201,15 @@
     font-feature-settings: "tnum" 1, "liga" 0, "calt" 0;
   }
 }
+
+.kmq-tab-indicator { transition: transform 160ms cubic-bezier(.22,1,.36,1); }
+@keyframes kmq-attempt-reveal {
+  from { opacity: 0; transform: translateY(4px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+.kmq-attempt-reveal { animation: kmq-attempt-reveal 160ms ease-out both; }
+@media (prefers-reduced-motion: reduce) {
+  .kmq-tab-indicator { transition: none; }
+  .kmq-attempt-reveal { animation: none; }
+  .animate-spin { animation: none !important; }
+}

@@ -222,3 +222,17 @@
     animation: none;
   }
 }
+
+.kmq-hero-spotlight { transition: transform 160ms ease-out; }
+.kmq-flow-packet { opacity: 0; offset-path: path("M96 88H430V132H599"); }
+@keyframes kmq-route-packet {
+  0% { opacity: 0; offset-distance: 0%; }
+  10%, 90% { opacity: 1; }
+  100% { opacity: 0; offset-distance: 100%; }
+}
+[data-flow-running="true"] .kmq-flow-packet { animation: kmq-route-packet 1400ms ease-in-out both; }
+@media (prefers-reduced-motion: reduce) {
+  .kmq-hero-spotlight { transform: none !important; transition: none; }
+  .kmq-flow-packet { animation: none !important; }
+  button, a, summary { transition-duration: 0ms !important; }
+}

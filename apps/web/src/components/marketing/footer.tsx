@@ -20,8 +20,7 @@ const FOOTER_COLUMNS: FooterColumn[] = [
     title: "Product",
     links: [
       { label: "Architecture", href: "/#architecture" },
-      { label: "Delivery Pipeline", href: "/#pipeline" },
-      { label: "Connectors", href: "/#connectors" },
+            { label: "Connectors", href: "/#connectors" },
       { label: "Compare", href: "/#compare" },
       { label: "Pricing", href: "/#pricing" },
       { label: "FAQ", href: "/#faq" },
@@ -45,8 +44,8 @@ const FOOTER_COLUMNS: FooterColumn[] = [
     links: [
       { label: "Self-Host in 5 Minutes", href: "/docs/getting-started/docker-quickstart" },
       { label: "System Alerts", href: "/docs/concepts/system-alerts" },
-      { label: "Adapter Interface", href: "/#connectors" },
-      { label: "Changelog", href: "/docs" },
+      { label: "Adapter contract", href: "/docs/concepts/integrations#implementing-an-adapter" },
+      { label: "Engineering updates", href: "/blog" },
       {
         label: "Get Started",
         href: `${DASHBOARD_URL}/register`,
