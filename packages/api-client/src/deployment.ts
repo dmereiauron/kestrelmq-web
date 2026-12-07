@@ -13,6 +13,9 @@ export const deploymentMode: DeploymentMode =
 
 export const isCloudMode: boolean = deploymentMode === "cloud";
 
+/** Explicit build-time opt-in; every value except the literal "true" keeps Cloud offline. */
+export const isCloudAvailable: boolean = process.env.NEXT_PUBLIC_CLOUD_AVAILABLE === "true";
+
 const stripTrailingSlashes = (url: string): string => url.trim().replace(/\/+$/, "");
 
 /**

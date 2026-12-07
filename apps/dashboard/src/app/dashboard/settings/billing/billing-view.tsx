@@ -140,6 +140,7 @@ export function BillingView() {
     action: "checkout" | "portal",
     request: () => Promise<{ url: string }>
   ) {
+    if (activeWorkspace?.role !== "OWNER") return;
     setActionError(null);
     setPendingAction(action);
     try {
@@ -274,7 +275,8 @@ export function BillingView() {
               {isPro && (
                 <button
                   type="button"
-                  disabled={pendingAction !== null}
+                  disabled={activeWorkspace?.role !== "OWNER" || pendingAction !== null}
+                  title={activeWorkspace?.role !== "OWNER" ? "Only workspace owners can manage billing" : undefined}
                   onClick={() =>
                     void redirectTo("portal", () =>
                       createCloudPortal(cloudWorkspaceId)
@@ -419,7 +421,8 @@ export function BillingView() {
                   isPro ? (
                     <button
                       type="button"
-                      disabled={pendingAction !== null}
+                      disabled={activeWorkspace?.role !== "OWNER" || pendingAction !== null}
+                  title={activeWorkspace?.role !== "OWNER" ? "Only workspace owners can manage billing" : undefined}
                       onClick={() =>
                         void redirectTo("portal", () =>
                           createCloudPortal(cloudWorkspaceId)
@@ -437,7 +440,8 @@ export function BillingView() {
                   ) : (
                     <button
                       type="button"
-                      disabled={pendingAction !== null}
+                      disabled={activeWorkspace?.role !== "OWNER" || pendingAction !== null}
+                  title={activeWorkspace?.role !== "OWNER" ? "Only workspace owners can manage billing" : undefined}
                       onClick={() =>
                         void redirectTo("checkout", () =>
                           createCloudCheckout(cloudWorkspaceId, interval)

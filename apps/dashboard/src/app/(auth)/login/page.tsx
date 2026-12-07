@@ -27,7 +27,7 @@ import {
   AuthErrorAlert,
   formatAuthErrorMessage,
 } from "../auth-error-alert";
-import { CloudBetaCard } from "../cloud-beta-card";
+import { SHOW_CLOUD_BETA, CloudBetaCard } from "../cloud-beta-card";
 
 const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
@@ -91,6 +91,7 @@ export default function LoginPage() {
 
   async function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    if (SHOW_CLOUD_BETA) return;
     setErrorMessage(null);
 
     if (!validate()) {
@@ -326,7 +327,7 @@ export default function LoginPage() {
         {/* Primary Submit */}
         <button
           type="submit"
-          disabled={isSubmitting}
+          disabled={SHOW_CLOUD_BETA || isSubmitting}
           className="mt-0.5 inline-flex h-[44px] w-full items-center justify-center gap-2 rounded-[9px] bg-accent-primary px-[18px] font-sans text-[14px] font-semibold text-[#09090B] transition-colors hover:bg-accent-primary-hover focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none disabled:pointer-events-none disabled:opacity-60"
         >
           {isSubmitting ? (

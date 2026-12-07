@@ -35,7 +35,7 @@ export const LANDING_FAQS = [
   {
     question: cloudStatus === "beta" ? "Can I use KestrelMQ Cloud today?" : "How is Cloud priced?",
     answer: cloudStatus === "beta"
-      ? "Managed Cloud is in limited beta while provisioning rolls out. Explore the demo and contact support to request access. Cloud handles hosting and is billed per workspace; self-hosting remains an option when you need to operate the engine yourself."
+      ? "Managed Cloud is temporarily unavailable while infrastructure is being provisioned. Explore the demo or use the 5-minute Self-Hosted setup."
       : "Free includes 10,000 successful deliveries per month. Pro includes 500,000 for $39 monthly or $348 yearly, plus $8 per extra 100,000 deliveries. Billing is per workspace.",
     href: "/#pricing",
     link: "Hosting options",

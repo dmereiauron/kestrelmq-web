@@ -20,6 +20,7 @@
     "./components/ui/*": "./src/components/ui/*.tsx"
   },
   "dependencies": {
+    "@kestrelmq/api-client": "*",
     "@base-ui/react": "^1.9.0",
     "class-variance-authority": "^0.7.1",
     "cn": "^0.5.2",

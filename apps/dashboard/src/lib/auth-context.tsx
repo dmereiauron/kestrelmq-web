@@ -35,7 +35,7 @@ import {
   type RegisterInput,
   type WorkspaceSummary,
 } from "@kestrelmq/api-client";
-import { isCloudMode } from "@/config/deployment";
+import { isCloudMode, isCloudAvailable } from "@/config/deployment";
 
 const STORAGE_KEY = "kmq.auth.session.v1";
 const DEFAULT_ACCESS_TTL_SEC = 900;
@@ -348,7 +348,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
           window.location.pathname.startsWith("/settings"));
 
       if (isCloudMode) {
-        if (!hasCloudSessionToken()) {
+        if (!isCloudAvailable || !hasCloudSessionToken()) {
           if (!cancelled) setIsLoading(false);
           return;
         }

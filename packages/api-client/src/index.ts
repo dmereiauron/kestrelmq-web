@@ -24,6 +24,7 @@ import {
   cloudApiUrl,
   coreApiUrl,
   isCloudMode,
+  isCloudAvailable,
 } from "./deployment";
 import {
   cacheCoreToken,
@@ -754,6 +755,15 @@ export async function getCoreAccessToken(
 
 async function restRequest<T>(options: RestRequestOptions): Promise<T> {
   const isCloudApi = options.api === "cloud";
+  if (isCloudMode && !isCloudAvailable && isCloudApi) {
+    throw new KestrelRestError({
+      status: 503,
+      type: "https://errors.kestrelmq.dev/cloud-unavailable",
+      title: "Managed Cloud is temporarily unavailable",
+      detail: "Infrastructure is being provisioned. Explore Demo Mode or use the 5-minute Self-Hosted setup.",
+      instance: `/v1${options.path}`,
+    });
+  }
   const baseUrl = isCloudApi ? getApiV1BaseUrl(cloudApiUrl) : getApiV1BaseUrl();
   const normalizedPath = options.path.startsWith("/")
     ? options.path
@@ -1263,6 +1273,13 @@ function recordMintedLiveApiKey(created: CreatedApiKeyResponse): void {
 export async function listWorkspaces(
   userId?: string | null
 ): Promise<WorkspaceSummary[]> {
+  if (isCloudMode) {
+    const rows = await restRequest<CloudWorkspaceDto[]>({ api: "cloud", path: "/workspaces" });
+    registerCloudWorkspaceIds(
+      rows.map((row) => ({ coreWorkspaceId: row.coreWorkspaceId, cloudWorkspaceId: row.id }))
+    );
+    return rows.map(mapCloudWorkspace);
+  }
   return userId ? getPersistedLiveWorkspaces(userId) : [];
 }
 
@@ -4273,6 +4290,16 @@ export async function updateWorkspaceSettings(
   return updated;
 }
 
+function memberRequestTarget(workspaceId: string, memberId?: string) {
+  const id = isCloudMode ? getCloudWorkspaceId(workspaceId) : workspaceId;
+  if (!id) throw new Error("No Cloud workspace is selected");
+  return {
+    api: isCloudMode ? "cloud" as const : "core" as const,
+    path: `/workspaces/${encodeURIComponent(id)}/members${memberId ? `/${encodeURIComponent(memberId)}` : ""}`,
+    workspaceId,
+  };
+}
+
 export async function fetchWorkspaceMembers(
   workspaceId: string,
   demoMode: boolean,
@@ -4283,8 +4310,7 @@ export async function fetchWorkspaceMembers(
   }
 
   const rows = await restRequest<Array<Record<string, unknown>>>({
-    path: `/workspaces/${encodeURIComponent(workspaceId)}/members`,
-    workspaceId,
+    ...memberRequestTarget(workspaceId),
   });
   return rows.map((r) => toWorkspaceMemberItem(r, workspaceId));
 }
@@ -4356,11 +4382,10 @@ export async function inviteWorkspaceMember(
 
   const resp = await restRequest<Record<string, unknown>>({
     method: "POST",
-    path: `/workspaces/${encodeURIComponent(workspaceId)}/members`,
-    workspaceId,
+    ...memberRequestTarget(workspaceId),
     body: {
       email: input.email.trim(),
-      role: input.role,
+      role: isCloudMode && input.role === "VIEWER" ? "MEMBER" : input.role,
     },
   });
 
@@ -4418,9 +4443,8 @@ export async function changeWorkspaceMemberRole(
 
   const resp = await restRequest<Record<string, unknown>>({
     method: "PATCH",
-    path: `/workspaces/${encodeURIComponent(workspaceId)}/members/${encodeURIComponent(member.id)}`,
-    workspaceId,
-    body: { role },
+    ...memberRequestTarget(workspaceId, member.id),
+    body: { role: isCloudMode && role === "VIEWER" ? "MEMBER" : role },
   });
   const updated: WorkspaceMemberItem = {
     ...member,
@@ -4444,8 +4468,7 @@ export async function removeWorkspaceMember(
 
   await restRequest<void>({
     method: "DELETE",
-    path: `/workspaces/${encodeURIComponent(workspaceId)}/members/${encodeURIComponent(member.id)}`,
-    workspaceId,
+    ...memberRequestTarget(workspaceId, member.id),
   });
 }
 

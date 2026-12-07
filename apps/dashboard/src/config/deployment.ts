@@ -7,6 +7,7 @@ export {
   coreApiUrl,
   deploymentMode,
   isCloudMode,
+  isCloudAvailable,
   turnstileSiteKey,
   type DeploymentMode,
 } from "@kestrelmq/api-client";

@@ -1,3 +1,5 @@
+import { isCloudAvailable } from "@kestrelmq/api-client/deployment";
+
 export const siteConfig = {
   name: "KestrelMQ",
   coreRepoUrl: "https://github.com/dmereiauron/kestrelmq",
@@ -14,9 +16,9 @@ export const DASHBOARD_URL = (
 
 export type CloudStatus = "beta" | "live";
 
-/** Managed Cloud rollout state: "beta" unless explicitly "live". Inlined at build time. */
+/** Compatibility label derived from the explicit availability flag. */
 export const cloudStatus: CloudStatus =
-  process.env.NEXT_PUBLIC_CLOUD_STATUS?.trim() === "live" ? "live" : "beta";
+  isCloudAvailable ? "live" : "beta";
 
 export const SELFHOST_SCRIPT = "./scripts/selfhost-up.sh";
 
@@ -26,13 +28,13 @@ export const SELFHOST_DOCS_PATH = "/docs/getting-started/docker-quickstart";
 
 /** Public acquisition links stay honest while managed provisioning is in beta. */
 export const CLOUD_CTA = {
-  label: cloudStatus === "beta" ? "Explore Cloud" : "Start free",
-  href: cloudStatus === "beta" ? "/#pricing" : `${DASHBOARD_URL}/register`,
+  label: cloudStatus === "beta" ? "Self-host in 5 minutes" : "Start free",
+  href: cloudStatus === "beta" ? SELFHOST_DOCS_PATH : `${DASHBOARD_URL}/register`,
 } as const;
 
 export const CLOUD_ACCESS = {
-  label: cloudStatus === "beta" ? "Request Cloud access" : "Start free",
+  label: cloudStatus === "beta" ? "Self-host in 5 minutes" : "Start free",
   href: cloudStatus === "beta"
-    ? "mailto:support@kestrelmq.dev?subject=KestrelMQ%20Cloud%20beta%20access"
+    ? SELFHOST_DOCS_PATH
     : `${DASHBOARD_URL}/register`,
 } as const;

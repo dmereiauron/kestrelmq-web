@@ -31,6 +31,10 @@ export function AlertsCard({ canManage }: { canManage: boolean }) {
         <p className="p-5 font-sans text-xs text-text-muted">
           Only workspace owners and admins can view or change alert settings.
         </p>
+      ) : query.data === null ? (
+        <p className="p-5 font-sans text-xs text-text-muted">
+          Alert settings are not available on this server version. They will become available after the Cloud backend is updated.
+        </p>
       ) : query.problemError ? (
         <div className="p-5">
           <ProblemDetailsBanner

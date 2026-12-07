@@ -28,7 +28,7 @@ import {
   AuthErrorAlert,
   formatAuthErrorMessage,
 } from "../auth-error-alert";
-import { CloudBetaCard } from "../cloud-beta-card";
+import { SHOW_CLOUD_BETA, CloudBetaCard } from "../cloud-beta-card";
 
 const TurnstileField = dynamic(
   () => import("@/components/auth/turnstile-field"),
@@ -119,6 +119,7 @@ export default function RegisterPage() {
 
   async function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    if (SHOW_CLOUD_BETA) return;
     setErrorMessage(null);
 
     if (!validate()) {
@@ -374,7 +375,7 @@ export default function RegisterPage() {
           )}
         </div>
 
-        {SHOW_TURNSTILE && (
+        {!SHOW_CLOUD_BETA && SHOW_TURNSTILE && (
           <TurnstileField
             siteKey={turnstileSiteKey}
             onToken={setTurnstileToken}
@@ -386,7 +387,7 @@ export default function RegisterPage() {
         <button
           type="submit"
           disabled={
-            isSubmitting || (SHOW_TURNSTILE && !turnstileToken)
+            SHOW_CLOUD_BETA || isSubmitting || (SHOW_TURNSTILE && !turnstileToken)
           }
           className="mt-1 inline-flex h-[44px] w-full items-center justify-center gap-2 rounded-[9px] bg-accent-primary px-[18px] font-sans text-[14px] font-semibold text-[#09090B] transition-colors hover:bg-accent-primary-hover focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none disabled:pointer-events-none disabled:opacity-60"
         >

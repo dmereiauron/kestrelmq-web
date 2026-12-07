@@ -5,6 +5,7 @@ import { Check, Server } from "lucide-react";
 import { SlidingTabs } from "@kestrelmq/ui/components/sliding-tabs";
 import { CLOUD_ACCESS, DASHBOARD_URL, cloudStatus, SELFHOST_DOCS_PATH } from "@kestrelmq/ui/config/site";
 import { MarketingAction } from "./marketing-action";
+import { CloudBetaNotice } from "./cloud-beta-notice";
 import { SectionHeading } from "./section-heading";
 
 export function PricingSection() {
@@ -23,7 +24,7 @@ export function PricingSection() {
         <div id="billing-period-panel" role="tabpanel" aria-labelledby={`billing-period-${billing}`} tabIndex={0} className="grid gap-4 rounded-xl outline-none focus-visible:ring-2 focus-visible:ring-accent-primary lg:grid-cols-3">
           {plans.map(plan => (
             <article key={plan.name} className={`flex flex-col rounded-xl border p-6 sm:p-7 ${plan.name === "Pro" ? "border-accent-primary/40 bg-gradient-to-b from-accent-primary/[0.05] to-bg-card" : "border-border bg-bg-card"}`}>
-              <div className="mb-6 flex items-center justify-between"><h3 className="text-base font-medium">Cloud {plan.name}</h3><span className="font-mono text-[10px] text-text-muted">{cloudStatus === "beta" ? "LIMITED BETA" : "MANAGED"}</span></div>
+              <div className="mb-6 flex items-center justify-between"><h3 className="text-base font-medium">Cloud {plan.name}</h3><span className="font-mono text-[10px] text-text-muted">{cloudStatus === "beta" ? "ROLLING OUT" : "MANAGED"}</span></div>
               <p className="flex items-baseline gap-2"><span className="min-w-[74px] font-sans text-4xl font-semibold tabular-nums tracking-tight">{plan.price}</span><span className="text-xs text-text-muted">{plan.period}</span></p>
               <p className="mt-4 text-sm leading-6 text-text-secondary">{plan.description}</p>
               <FeatureList features={plan.features} />
@@ -39,7 +40,7 @@ export function PricingSection() {
             <MarketingAction href={SELFHOST_DOCS_PATH} variant="secondary" className="mt-auto w-full">Self-hosting guide</MarketingAction>
           </article>
         </div>
-        {cloudStatus === "beta" && <p className="text-xs leading-6 text-text-muted">Cloud is in limited beta. The demo uses sample data; contact support to request managed access.</p>}
+        <CloudBetaNotice />
         <div className="flex flex-col justify-between gap-3 text-xs leading-6 text-text-muted sm:flex-row sm:items-center">
           <p>Failed attempts and retries do not count toward Cloud usage. Self-hosted infrastructure costs are separate.</p>
           <MarketingAction href="/terms" className="text-xs">Billing terms</MarketingAction>

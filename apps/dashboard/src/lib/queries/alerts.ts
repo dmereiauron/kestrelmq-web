@@ -3,6 +3,7 @@
 import { useQueryClient } from "@tanstack/react-query";
 import {
   fetchAlertSettings,
+  normalizeProblemError,
   sendTestAlert,
   updateAlertSettings,
   type AlertScope,
@@ -30,15 +31,26 @@ export function useAlertSettings(canManage: boolean) {
   const queryKey = ["alert-settings", scope.workspaceId, isDemoMode] as const;
   const instance = `/v1/workspaces/${scope.workspaceId}`;
 
-  const query = useKestrelQuery<AlertSettings>(
+  const query = useKestrelQuery<AlertSettings | null>(
     {
       queryKey,
-      queryFn: () =>
-        isDemoMode
-          ? Promise.resolve(DEMO_SETTINGS)
-          : fetchAlertSettings(scope),
+      queryFn: async () => {
+        if (isDemoMode) return DEMO_SETTINGS;
+        try {
+          return await fetchAlertSettings(scope);
+        } catch (error) {
+          // Negative capability cache for older builds: no retries or focus/remount storms.
+          if (normalizeProblemError(error, instance).problem.status === 404) return null;
+          throw error;
+        }
+      },
+      retry: (count, error) => normalizeProblemError(error, instance).problem.status >= 500 && count < 2,
+      staleTime: (query) => query.state.data === null || isDemoMode ? Infinity : 30_000,
+      gcTime: Infinity,
+      refetchOnWindowFocus: false,
+      refetchOnReconnect: false,
+      refetchOnMount: false,
       enabled: canManage && Boolean(scope.workspaceId) && !isLoading,
-      ...(isDemoMode ? { staleTime: Infinity } : {}),
     },
     instance
   );
