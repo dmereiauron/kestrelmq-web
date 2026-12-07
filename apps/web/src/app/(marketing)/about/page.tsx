@@ -104,7 +104,7 @@ const PHILOSOPHY_PILLARS = [
 const ARCHITECTURE_LAYERS = [
   {
     step: "01",
-    title: "Stateless HTTP Gateway (<10ms p99)",
+    title: "Stateless HTTP Gateway",
     icon: Layers,
     detail:
       "Hashes kmq_live_ API keys with SHA-256, checks Redis sliding-window rate limits and MAX_QUEUE_WAITING_JOBS backpressure (503 + Retry-After), locks Idempotency-Key for 24 hours, runs Ajv validation (STRICT, WARN, or DISABLED), and writes the event plus PENDING deliveries in one PostgreSQL transaction before returning 202 Accepted.",
@@ -123,7 +123,7 @@ const ARCHITECTURE_LAYERS = [
     title: "BullMQ Workers, Outbox Sweeper & DLQ",
     icon: Server,
     detail:
-      "Worker processes unseal AES-256-GCM credentials in memory, sign payloads with HMAC-SHA256 (emitting v1=<new>,v1=<old> during secret rotation), pin sockets to validated IPs with a 10s timeout, and retry 429/5xx along 10s → 1m → 5m → 30m → 2h (±10% jitter). A 60s outbox sweeper re-enqueues any PENDING row older than 30s if Redis loses jobs.",
+      "Worker processes unseal AES-256-GCM credentials in memory, sign payloads with HMAC-SHA256 (emitting v1=<new>,v1=<old> during secret rotation), pin sockets to validated IPs with a 10s timeout, and retry 429/5xx across five total attempts with four default waits (10s → 1m → 5m → 30m, ±10% jitter); extended/replay budgets can reach the 2h tier. A 60s outbox sweeper re-enqueues any PENDING row older than 30s if Redis loses jobs.",
     badges: ["BullMQ Workers", "Outbox Sweeper", "deliveries-dlq"],
   },
   {

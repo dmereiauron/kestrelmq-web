@@ -12,6 +12,7 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 
+import { cloudStatus } from "@kestrelmq/ui/config/site";
 import { ChannelBadge, StatusBadge } from "@kestrelmq/ui/components/kestrel";
 
 type McpTarget = "cloud" | "self-hosted";
@@ -104,7 +105,7 @@ const MCP_RESOURCES = [
 
 export function McpSection() {
   const [copied, setCopied] = React.useState(false);
-  const [target, setTarget] = React.useState<McpTarget>("cloud");
+  const [target, setTarget] = React.useState<McpTarget>(cloudStatus === "live" ? "cloud" : "self-hosted");
   const mcpConfig = React.useMemo(() => buildMcpConfig(target), [target]);
 
   const handleCopy = React.useCallback(async () => {

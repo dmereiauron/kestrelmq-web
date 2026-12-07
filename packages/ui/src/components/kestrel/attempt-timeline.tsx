@@ -33,7 +33,6 @@ export const DEFAULT_BACKOFF_SCHEDULE = [
   "1m",
   "5m",
   "30m",
-  "2h",
 ] as const;
 
 const STATE_STYLES: Record<
@@ -324,7 +323,7 @@ export function AttemptTimeline({
           ))}
         </div>
         <span className="font-mono text-[11px] text-text-muted">
-          ± 10% jitter · max {maxAttempts} attempts · then deliveries-dlq
+          ± 10% jitter · {maxAttempts} total attempts · 2h tier for extended/replay budgets
         </span>
       </div>
     </div>

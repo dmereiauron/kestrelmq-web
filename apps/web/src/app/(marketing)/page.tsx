@@ -106,7 +106,7 @@ const LANDING_JSON_LD = {
           name: "What does at-least-once delivery mean, and how does Idempotency-Key fit in?",
           acceptedAnswer: {
             "@type": "Answer",
-            text: "Every accepted event (202 Accepted) is delivered at least once, so a timeout or 5xx after the payload was sent can cause a retry and a duplicate. Send an Idempotency-Key on ingest so a repeated key within 24 hours returns the original event, and on the receiving side verify X-KestrelMQ-Signature and deduplicate on X-KestrelMQ-Delivery-Id.",
+            text: "Accepted events are persisted in the transactional outbox; matched routes receive at-least-once retry delivery, while failed attempts remain inspectable and replayable. Receivers should remain idempotent. An event with no matching routes creates no deliveries. Send an Idempotency-Key on ingest so a repeated key within 24 hours returns the original event, and on the receiving side verify X-KestrelMQ-Signature and deduplicate on X-KestrelMQ-Delivery-Id.",
           },
         },
         {
@@ -114,7 +114,7 @@ const LANDING_JSON_LD = {
           name: "Can I move from Cloud to Self-Hosted later (or the other way)?",
           acceptedAnswer: {
             "@type": "Answer",
-            text: "Yes. Cloud and Self-Hosted run the same REST endpoints, JSON Schema contracts, Handlebars templates and signature format, so switching is a base URL and API key change. Self-hosting is MIT licensed with no quotas or license fees via ./scripts/selfhost-up.sh.",
+            text: "Application event emission uses the same API contract after updating the SDK base URL and API key. Routes, integrations, secrets, templates, and history need a separate migration. Self-hosting is MIT licensed with no quotas or license fees via ./scripts/selfhost-up.sh.",
           },
         },
         {
@@ -154,7 +154,7 @@ const LANDING_JSON_LD = {
           name: "What happens if I go over my plan?",
           acceptedAnswer: {
             "@type": "Answer",
-            text: "Free workspaces are capped at 10,000 deliveries / month. Pro includes 500,000 and adds $8 per extra 100k. Requests above your rate limit (60 or 3,000 per minute) receive 429 with a Retry-After header.",
+            text: "Free workspaces are capped at 10,000 deliveries / month. Pro includes 500,000 and adds $8 per extra 100k. Requests above the configured rate limit receive 429 with a Retry-After header.",
           },
         },
       ],
@@ -165,7 +165,7 @@ const LANDING_JSON_LD = {
 const PIPELINE_STEPS = [
   {
     step: "1",
-    title: "Ingest (<10ms)",
+    title: "Persist & Accept",
     icon: Zap,
     body: "Checks the SHA-256 API key, runs Ajv validation, locks Idempotency-Key for 24h, commits the event and PENDING rows in one PostgreSQL transaction, and returns 202 Accepted.",
     tags: [
@@ -191,7 +191,7 @@ const PIPELINE_STEPS = [
     step: "4",
     title: "Audit & DLQ",
     icon: History,
-    body: "Transient 429/5xx failures back off across 10s → 1m → 5m → 30m → 2h (±10% jitter) before landing in deliveries-dlq. Every attempt logs masked payloads, triggeredBy attribution, and verifier snippets.",
+    body: "Five default attempts use four waits: 10s → 1m → 5m → 30m (±10% jitter). Extended/replay budgets can reach the 2h tier before dead-letter handling. Every attempt logs masked payloads, triggeredBy attribution, and verifier snippets.",
     tags: [
       { label: "Verify Signature" },
       { label: "DLQ Replay", dot: "bg-dot-err" },
@@ -250,7 +250,7 @@ export default function LandingPage() {
                 </div>
                 <p className="font-sans text-[13.5px] leading-[1.65] text-text-secondary sm:text-[14px]">
                   The HTTP gateway writes to PostgreSQL, pushes to BullMQ, and
-                  returns in under 10ms without opening an outbound socket. If
+                  returns after committing the outbox and dispatching work, without waiting on a provider. If
                   waiting jobs cross{" "}
                   <code className="font-mono text-xs text-text-primary">
                     MAX_QUEUE_WAITING_JOBS
@@ -325,7 +325,7 @@ export default function LandingPage() {
                   <span className="mr-1 font-mono text-[11px] text-text-muted">
                     Jittered backoff:
                   </span>
-                  {["10s", "1m", "5m", "30m", "2h"].map((step) => (
+                  {["10s", "1m", "5m", "30m"].map((step) => (
                     <span
                       key={step}
                       className="rounded-[5px] border border-border bg-bg-elevated px-2 py-0.5 font-mono text-[10.5px] text-text-secondary"
@@ -434,7 +434,7 @@ export default function LandingPage() {
                   </h3>
                 </div>
                 <p className="font-sans text-[13.5px] leading-[1.65] text-text-secondary sm:text-[14px]">
-                  Provider tokens, Mailgun keys, and signing secrets are
+                  Provider credentials and inbound-source signing secrets are
                   encrypted before hitting PostgreSQL using{" "}
                   <code className="font-mono text-xs text-text-primary">
                     AES-256-GCM
@@ -823,26 +823,15 @@ export default function LandingPage() {
 
             <div className="overflow-x-auto rounded-[8px] border border-border bg-bg-base p-4 lg:col-span-5">
               <pre className="font-mono text-[11.5px] leading-[1.65] text-text-secondary">
-                <code>
-                  <span className="text-text-muted">interface</span>{" "}
-                  <span className="text-accent-primary">
-                    NotificationProvider
-                  </span>{" "}
-                  <span className="text-text-muted">{"{"}</span>
-                  {"\n  "}
-                  <span className="text-text-primary">send</span>
-                  <span className="text-text-secondary">
-                    (ctx: DeliveryContext)
-                  </span>
-                  <span className="text-text-muted">:</span>
-                  {"\n    "}
-                  <span className="text-text-secondary">Promise&lt;</span>
-                  <span className="text-accent-primary">ProviderResult</span>
-                  <span className="text-text-secondary">&gt;</span>
-                  <span className="text-text-muted">;</span>
-                  {"\n"}
-                  <span className="text-text-muted">{"}"}</span>
-                </code>
+                <code>{`abstract class NotificationProvider {
+  abstract readonly provider: IntegrationProvider;
+  abstract readonly channel: IntegrationChannel;
+  abstract send(request: ProviderSendRequest): Promise<ProviderSendResult>;
+  abstract testConnection(
+    credentials: ProviderCredentials,
+    context: ProviderTestContext,
+  ): Promise<ProviderSendResult>;
+}`}</code>
               </pre>
             </div>
           </div>

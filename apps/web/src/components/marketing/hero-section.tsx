@@ -108,7 +108,7 @@ const EVENT_PRESETS: EventPreset[] = [
     },
     idempotencyKey: "inv-failed-4418-2",
     signature: "v1=4a71d09ce38f120b67e519da8c43f02b",
-    target: "https://hooks.billing.internal/events",
+    target: "https://api.acme-billing.example/webhooks/kestrel",
     ingestMs: "7 ms",
     deliverMs: "18.9 ms",
   },
@@ -120,7 +120,7 @@ function buildSnippet(preset: EventPreset, lang: CodeLanguage): string {
   if (lang === "python") {
     return `from kestrelmq import KestrelMQ
 
-mq = KestrelMQ(api_key="kmq_live_...")
+mq = KestrelMQ(api_key="kmq_live_...", base_url="http://localhost:8080")
 mq.send_event(
     event="${preset.event}",
     payload={"${key1}": ${val1}, "${key2}": ${val2}},
@@ -611,7 +611,7 @@ export function HeroSection() {
               <div className="flex items-center gap-2">
                 <Activity className="size-3.5 shrink-0 text-accent-primary" />
                 <span className="font-mono text-xs text-text-primary">
-                  Live delivery trace
+                  Interactive delivery example
                 </span>
               </div>
 
@@ -651,7 +651,7 @@ export function HeroSection() {
                       202 Accepted
                     </span>
                     <span className="font-mono text-[11px] text-text-muted">
-                      {preset.ingestMs}
+                      {preset.ingestMs} · illustrative
                     </span>
                   </div>
                 </div>
@@ -719,7 +719,7 @@ export function HeroSection() {
                       size="sm"
                     />
                     <span className="font-mono text-[11px] text-text-muted">
-                      {traceStage >= 3 ? preset.deliverMs : "…"}
+                      {traceStage >= 3 ? `${preset.deliverMs} · illustrative` : "…"}
                     </span>
                   </div>
                 </div>

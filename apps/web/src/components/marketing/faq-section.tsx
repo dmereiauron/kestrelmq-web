@@ -17,9 +17,10 @@ const FAQ_ITEMS: { q: string; a: ReactNode }[] = [
     q: "What does at-least-once delivery mean, and how does Idempotency-Key fit in?",
     a: (
       <>
-        Every accepted event (<code>202 Accepted</code>) is delivered at least
-        once, so a timeout or 5xx after the payload was sent can cause a retry
-        and a duplicate. Send an <code>Idempotency-Key</code> on ingest to make
+        Accepted events are persisted in the transactional outbox; matched routes
+        receive at-least-once retry delivery, while failed attempts remain
+        inspectable and replayable. Receivers should remain idempotent.
+        An event with no matching routes creates no deliveries. Send an <code>Idempotency-Key</code> on ingest to make
         your own retries safe: a repeated key within 24 hours returns the
         original event instead of creating a new one. On the receiving side,
         verify <code>X-KestrelMQ-Signature</code> and de-duplicate on{" "}
@@ -31,11 +32,10 @@ const FAQ_ITEMS: { q: string; a: ReactNode }[] = [
     q: "Can I move from Cloud to Self-Hosted later (or the other way)?",
     a: (
       <>
-        Yes. Cloud and Self-Hosted run the same REST endpoints, JSON Schema
-        contracts, Handlebars templates and signature format, so switching is a
-        base URL and API key change. Self-hosting is MIT licensed with no quotas
-        or license fees: <code>./scripts/selfhost-up.sh</code> starts the full
-        stack in about five minutes (
+        Application event emission uses the same API contract: update the SDK
+        base URL and API key. Moving routes, integrations, templates, signing
+        secrets, and history is a separate migration. Self-hosting is MIT licensed
+        with no delivery billing or license fees. Start with{" "}
         <Link href="/docs/getting-started/docker-quickstart">
           self-hosting guide
         </Link>
@@ -109,8 +109,8 @@ const FAQ_ITEMS: { q: string; a: ReactNode }[] = [
     a: (
       <>
         Free workspaces are capped at 10,000 deliveries / month. Pro includes
-        500,000 and adds $8 per extra 100k. Separately, requests above your
-        rate limit (60 or 3,000 per minute) receive <code>429</code> with a{" "}
+        500,000 and adds $8 per extra 100k, billed per workspace. Separately, requests above your
+        configured rate limit receive <code>429</code> with a{" "}
         <code>Retry-After</code> header.
       </>
     ),

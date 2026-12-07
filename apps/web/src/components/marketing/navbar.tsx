@@ -27,7 +27,7 @@ import {
   SheetTitle,
   SheetTrigger,
 } from "@kestrelmq/ui/components/ui/sheet";
-import { DASHBOARD_URL, siteConfig } from "@kestrelmq/ui/config/site";
+import { DASHBOARD_URL, siteConfig, cloudStatus, SELFHOST_DOCS_PATH } from "@kestrelmq/ui/config/site";
 import { cn } from "@kestrelmq/ui/lib/utils";
 import { KestrelLogo } from "@kestrelmq/ui/components/logo";
 
@@ -197,13 +197,13 @@ export function MobileNavDrawer() {
               nativeButton={false}
               render={
                 <a
-                  href={`${DASHBOARD_URL}/register`}
+                  href={cloudStatus === "beta" ? SELFHOST_DOCS_PATH : `${DASHBOARD_URL}/register`}
                   onClick={() => setOpen(false)}
                 />
               }
               className="h-11 w-full justify-center gap-2 rounded-[8px] bg-accent-primary font-sans text-[14.5px] font-semibold text-[#09090B] hover:bg-accent-primary-hover"
             >
-              <span>Get Started</span>
+              <span>{cloudStatus === "beta" ? "Self-host" : "Get Started"}</span>
               <ArrowRight className="size-4" />
           </Button>
 
@@ -303,10 +303,10 @@ export function Navbar() {
           </Button>
           <Button
               nativeButton={false}
-              render={<a href={`${DASHBOARD_URL}/register`} />}
+              render={<a href={cloudStatus === "beta" ? SELFHOST_DOCS_PATH : `${DASHBOARD_URL}/register`} />}
               className="h-9 gap-1.5 rounded-[7px] bg-accent-primary px-4 font-sans text-[13px] font-semibold text-[#09090B] shadow-xs hover:bg-accent-primary-hover"
             >
-              <span>Get Started</span>
+              <span>{cloudStatus === "beta" ? "Self-host" : "Get Started"}</span>
           </Button>
         </div>
 

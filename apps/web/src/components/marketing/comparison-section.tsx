@@ -5,17 +5,17 @@ import { cn } from "@kestrelmq/ui/lib/utils";
 type Cell = { text: string; good?: boolean };
 
 const COLUMNS = [
-  { key: "diy", label: "DIY BullMQ" },
-  { key: "saas", label: "Closed-Source Webhook SaaS" },
-  { key: "kmq", label: "KestrelMQ" },
+  { key: "diy", label: "DIY Workers" },
+  { key: "saas", label: "Managed Gateways" },
+  { key: "kmq", label: "Self-Hosted KestrelMQ" },
 ] as const;
 
 const ROWS: { feature: string; diy: Cell; saas: Cell; kmq: Cell }[] = [
   {
     feature: "License & hosting",
     diy: { text: "Your code, your servers, your maintenance" },
-    saas: { text: "Proprietary, vendor-hosted only" },
-    kmq: { text: "MIT Open Core · Cloud or self-hosted", good: true },
+    saas: { text: "Vendor-operated; license and self-hosting options vary" },
+    kmq: { text: "MIT engine · operated by you", good: true },
   },
   {
     feature: "Outbound webhooks",
@@ -38,7 +38,7 @@ const ROWS: { feature: string; diy: Cell; saas: Cell; kmq: Cell }[] = [
   {
     feature: "Email & chat in the same pipeline",
     diy: { text: "Write and operate each adapter" },
-    saas: { text: "Typically webhooks only" },
+    saas: { text: "Supported channels vary by product" },
     kmq: {
       text: "Webhook, Mailgun email and Telegram share one retry budget",
       good: true,
@@ -47,7 +47,7 @@ const ROWS: { feature: string; diy: Cell; saas: Cell; kmq: Cell }[] = [
   {
     feature: "Native MCP for AI agents",
     diy: { text: "None" },
-    saas: { text: "Rarely" },
+    saas: { text: "Check provider tooling and permissions" },
     kmq: {
       text: "6 tools, 4 secret-redacted topology & contract resources, triggeredBy audit at /mcp",
       good: true,
@@ -58,7 +58,7 @@ const ROWS: { feature: string; diy: Cell; saas: Cell; kmq: Cell }[] = [
     diy: { text: "You already own it" },
     saas: { text: "Re-implement against another API" },
     kmq: {
-      text: "Same API on Cloud and self-hosted, no code changes",
+      text: "Compatible emission API; configuration and history need migration",
       good: true,
     },
   },
@@ -105,14 +105,13 @@ export function ComparisonSection() {
             WHY KESTRELMQ
           </span>
           <h2 className="font-sans text-[25px] leading-[1.2] font-bold tracking-[-0.025em] text-text-primary sm:text-[32px] lg:text-[36px]">
-            Raw queue vs. proprietary SaaS vs. KestrelMQ.
+            Choose how much infrastructure you want to operate.
           </h2>
           <p className="font-sans text-[14px] leading-[1.65] text-text-secondary sm:text-[15.5px]">
-            BullMQ gives you a fast Redis queue, not a transactional outbox,
-            DNS-pinned SSRF protection, or dual-secret HMAC rotation. Hosted
-            webhook gateways ship those pieces, then jump to $490+/mo or lock
-            routing behind a closed control plane. KestrelMQ gives you the whole
-            stack under MIT — run it yourself or use Cloud.
+            DIY workers give you full control and the work of building delivery
+            safeguards. Managed gateways handle operations with product-specific
+            pricing and capabilities. Self-hosted KestrelMQ includes the outbox,
+            signing, retries and inspection; you operate the stack.
           </p>
         </div>
 

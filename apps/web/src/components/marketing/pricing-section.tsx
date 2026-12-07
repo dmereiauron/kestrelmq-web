@@ -7,23 +7,22 @@ import { ArrowUpRight, Check, Server } from "lucide-react";
 import { Button } from "@kestrelmq/ui/components/ui/button";
 import { StatusBadge } from "@kestrelmq/ui/components/kestrel";
 import { cn } from "@kestrelmq/ui/lib/utils";
-import { DASHBOARD_URL } from "@kestrelmq/ui/config/site";
-import { CloudBetaNotice } from "@/components/marketing/cloud-beta-notice";
+import { DASHBOARD_URL, cloudStatus, SELFHOST_DOCS_PATH } from "@kestrelmq/ui/config/site";
 
 type Billing = "monthly" | "yearly";
 
 const FREE_FEATURES = [
   "10,000 deliveries / month",
-  "60 req / min rate limit",
+  "Configurable ingestion rate limit",
   "7-day delivery history retention",
   "1 workspace",
 ];
 
 const PRO_FEATURES = [
   "500,000 deliveries / month + $8 per extra 100k",
-  "3,000 req / min rate limit",
+  "Configurable ingestion rate limit",
   "30-day delivery history retention",
-  "Up to 5 workspaces",
+  "Single workspace · workspace-scoped billing",
   "DLQ alerts & bulk replay",
 ];
 
@@ -31,7 +30,7 @@ export function PricingSection() {
   const [billing, setBilling] = React.useState<Billing>("yearly");
   const proPrice = billing === "yearly" ? "$29" : "$39";
   const proPeriod =
-    billing === "yearly" ? "/ month · billed yearly" : "/ month · billed monthly";
+    billing === "yearly" ? "/ month · $348 billed yearly" : "/ month · billed monthly";
 
   return (
     <section
@@ -85,7 +84,6 @@ export function PricingSection() {
           </div>
         </div>
 
-        <CloudBetaNotice className="max-w-none" />
 
         <div className="grid grid-cols-1 gap-5 md:grid-cols-2">
           <PlanCard
@@ -95,7 +93,7 @@ export function PricingSection() {
             period="/ month"
             description="For staging environments, side projects, and wiring up your first webhook consumers."
             features={FREE_FEATURES}
-            ctaLabel="Start for free"
+            ctaLabel={cloudStatus === "beta" ? "Explore Cloud beta" : "Start for free"}
             ctaHref={`${DASHBOARD_URL}/register`}
           />
           <PlanCard
@@ -105,7 +103,7 @@ export function PricingSection() {
             period={proPeriod}
             description="For production volume, 30-day attempt history, and dead-letter alerting."
             features={PRO_FEATURES}
-            ctaLabel="Get Pro"
+            ctaLabel={cloudStatus === "beta" ? "Explore Cloud beta" : "Get Pro"}
             ctaHref={`${DASHBOARD_URL}/register`}
             highlighted
           />
@@ -129,7 +127,7 @@ export function PricingSection() {
           <Button
             variant="outline"
             nativeButton={false}
-            render={<Link href="/docs" />}
+            render={<Link href={SELFHOST_DOCS_PATH} />}
             className="h-9 shrink-0 gap-1.5 rounded-[7px] border-border bg-bg-elevated px-3.5 font-sans text-[12.5px] font-semibold text-text-primary hover:bg-bg-hover"
           >
             <span>Self-hosting docs</span>
