@@ -212,8 +212,8 @@ export interface CreateWorkspaceInput {
 
 export interface UpdateWorkspaceInput {
   name?: string;
-  slug?: string;
-  plan?: WorkspacePlan;
+  alertWebhookUrl?: string | null;
+  dlqAlertsEnabled?: boolean;
 }
 
 // ---------------------------------------------------------------------------
@@ -3249,6 +3249,9 @@ export interface SandboxRequestItem {
   body: unknown;
   /** Status the sink answered with, when recorded. */
   responseStatus?: number;
+  signatureValid?: boolean | null;
+  bodyTruncated?: boolean;
+  mode?: SandboxSimulateMode;
 }
 
 /** Public sink URL; the response mode is stored server-side via `/config`. */
@@ -3324,6 +3327,9 @@ function normalizeSandboxRequests(raw: unknown): SandboxRequestItem[] {
           ? (r.headers as Record<string, string>)
           : {},
       body: r.body ?? r.payload ?? null,
+      signatureValid: typeof r.signatureValid === "boolean" ? r.signatureValid : null,
+      bodyTruncated: r.bodyTruncated === true,
+      ...(r.mode === "200" || r.mode === "500" || r.mode === "429" || r.mode === "timeout" ? { mode: r.mode } : {}),
       ...(typeof r.statusCode === "number"
         ? { responseStatus: r.statusCode }
         : typeof r.responseStatus === "number"
@@ -4202,13 +4208,13 @@ export async function getWorkspaceDetails(
       id: workspaceId,
       name: ws.name ?? fallback?.name ?? "",
       slug: ws.slug ?? fallback?.slug ?? "",
-      role: ws.role ?? fallback?.role ?? "OWNER",
+      role: ws.role ?? fallback?.role ?? "VIEWER",
       createdAt: ws.createdAt ?? fallback?.createdAt ?? "",
       updatedAt: ws.updatedAt ?? fallback?.updatedAt ?? "",
       plan,
       billingMode,
-      canSelfManagePlan: ws.canSelfManagePlan ?? billingMode !== "cloud",
-      monthlyDeliveries: ws.monthlyDeliveries ?? (plan === "PRO" ? 500_000 : 10_000),
+      canSelfManagePlan: false,
+      monthlyDeliveries: billingMode === "cloud" ? (ws.monthlyDeliveries ?? 0) : 0,
       ...(ws.monthlyDeliveriesUsed !== undefined
         ? { monthlyDeliveriesUsed: ws.monthlyDeliveriesUsed }
         : {}),
@@ -4216,8 +4222,8 @@ export async function getWorkspaceDetails(
       ...(ws.overageCount !== undefined
         ? { overageCount: ws.overageCount }
         : {}),
-      retentionDays: ws.retentionDays ?? spec.retentionDays,
-      rateLimitPerMinute: ws.rateLimitPerMinute ?? spec.rateLimitPerMin,
+      retentionDays: ws.retentionDays ?? fallback?.retentionDays ?? (billingMode === "cloud" ? spec.retentionDays : 30),
+      rateLimitPerMinute: ws.rateLimitPerMinute ?? fallback?.rateLimitPerMinute ?? 0,
     };
   };
 
@@ -4234,6 +4240,8 @@ export async function getWorkspaceDetails(
       ? {
           ...remote,
           ...fallback,
+          name: remote.name ?? fallback.name,
+          rateLimitPerMinute: remote.rateLimitPerMinute,
           ...(exchangedCloudRole !== null
             ? { role: mapCloudRoleToWorkspaceRole(exchangedCloudRole) }
             : {}),
@@ -4248,20 +4256,21 @@ export async function updateWorkspaceSettings(
   input: UpdateWorkspaceInput,
   demoMode: boolean
 ): Promise<Partial<WorkspaceSummary>> {
-  const localPatch: Partial<WorkspaceSummary> = {
-    id: workspaceId,
-    ...(input.name ? { name: input.name.trim() } : {}),
-    ...(input.slug ? { slug: slugifyWorkspaceName(input.slug) } : {}),
-    ...(input.plan ? { plan: input.plan } : {}),
-    updatedAt: new Date().toISOString(),
+  const body: UpdateWorkspaceInput = {
+    ...(input.name !== undefined ? { name: input.name.trim() } : {}),
+    ...(input.alertWebhookUrl !== undefined ? { alertWebhookUrl: input.alertWebhookUrl } : {}),
+    ...(input.dlqAlertsEnabled !== undefined ? { dlqAlertsEnabled: input.dlqAlertsEnabled } : {}),
   };
+  if (demoMode) return { id: workspaceId, ...body, updatedAt: new Date().toISOString() };
 
-  if (demoMode) {
-    return localPatch;
-  }
-
-  patchPersistedLiveWorkspaceEverywhere(workspaceId, localPatch);
-  return localPatch;
+  const updated = await restRequest<Partial<WorkspaceSummary>>({
+    method: "PATCH",
+    path: `/workspaces/${encodeURIComponent(workspaceId)}`,
+    workspaceId,
+    body,
+  });
+  patchPersistedLiveWorkspaceEverywhere(workspaceId, updated);
+  return updated;
 }
 
 export async function fetchWorkspaceMembers(

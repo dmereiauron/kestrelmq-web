@@ -32,19 +32,13 @@ import {
   TableHeader,
   TableRow,
 } from "@kestrelmq/ui/components/ui/table";
-import { cn } from "@kestrelmq/ui/lib/utils";
 import {
   KESTREL_API_URL,
-  PLAN_SPECIFICATIONS,
-  resolveWorkspacePlan,
-  slugifyWorkspaceName,
   type WorkspaceMemberItem,
-  type WorkspacePlan,
   type WorkspaceRole,
 } from "@kestrelmq/api-client";
 import { isCloudMode } from "@/config/deployment";
 import { useAuth } from "@/lib/auth-context";
-import { useCloudBillingQuery } from "@/lib/queries/billing";
 import {
   useChangeMemberRole,
   useInviteMember,
@@ -56,7 +50,6 @@ import {
 
 const EMPTY_MEMBERS: WorkspaceMemberItem[] = [];
 
-const ALL_PLANS: readonly WorkspacePlan[] = ["FREE", "PRO"];
 const ALL_ROLES: readonly WorkspaceRole[] = ["OWNER", "ADMIN", "VIEWER"];
 
 export default function WorkspaceSettingsPage() {
@@ -74,37 +67,16 @@ export default function WorkspaceSettingsPage() {
   const [wsName, setWsName] = React.useState(
     () => activeWorkspace?.name ?? ""
   );
-  const [wsSlug, setWsSlug] = React.useState(
-    () => activeWorkspace?.slug ?? ""
-  );
-  const [wsPlan, setWsPlan] = React.useState<WorkspacePlan>(
-    () => resolveWorkspacePlan(activeWorkspace?.plan)
-  );
   const [copiedId, setCopiedId] = React.useState(false);
 
   const currentWsKey = `${activeWorkspace?.id ?? ""}:${activeWorkspace?.name ?? ""}:${activeWorkspace?.slug ?? ""}:${activeWorkspace?.plan ?? ""}`;
   if (activeWorkspace && syncedWsKey !== currentWsKey) {
     setSyncedWsKey(currentWsKey);
     setWsName(activeWorkspace.name);
-    setWsSlug(activeWorkspace.slug);
-    setWsPlan(resolveWorkspacePlan(activeWorkspace.plan));
   }
 
   const detailsQuery = useWorkspaceDetailsQuery();
-  const canSelfManagePlan =
-    detailsQuery.data?.canSelfManagePlan ??
-    activeWorkspace?.canSelfManagePlan ??
-    true;
-  const showPlanSelector = !isCloudMode && canSelfManagePlan;
-  const billing = useCloudBillingQuery().data;
-  const deliveriesPercent =
-    billing && billing.includedMonthlyDeliveries > 0
-      ? Math.min(
-          100,
-          (billing.currentMonthDeliveries / billing.includedMonthlyDeliveries) *
-            100
-        )
-      : 0;
+  const canManage = activeWorkspace?.role === "OWNER" || activeWorkspace?.role === "ADMIN";
   const membersQuery = useMembersQuery();
   const members = membersQuery.data ?? EMPTY_MEMBERS;
   const isLoadingMembers = membersQuery.isLoading;
@@ -151,11 +123,10 @@ export default function WorkspaceSettingsPage() {
 
   function handleSaveWorkspace(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
-    if (!activeWorkspace) return;
+    if (!activeWorkspace || !canManage) return;
     resetActionErrors();
 
     const trimmedName = wsName.trim();
-    const cleanedSlug = slugifyWorkspaceName(wsSlug || trimmedName);
     if (trimmedName.length < 2) {
       toast.error("Workspace name must be at least 2 characters");
       return;
@@ -164,13 +135,11 @@ export default function WorkspaceSettingsPage() {
     updateSettings.mutate(
       {
         name: trimmedName,
-        slug: cleanedSlug,
-        ...(canSelfManagePlan ? { plan: wsPlan } : {}),
       },
       {
         onSuccess: () => {
           toast.success("Workspace settings saved", {
-            description: `${trimmedName} · ${wsPlan} (${PLAN_SPECIFICATIONS[wsPlan].rateLimitPerMin.toLocaleString()} req/min)`,
+            description: trimmedName,
           });
         },
       }
@@ -219,14 +188,6 @@ export default function WorkspaceSettingsPage() {
     });
   }
 
-  const activeSpec = PLAN_SPECIFICATIONS[wsPlan];
-  const simulatedWindowUsage =
-    wsPlan === "PRO" ? 184 : 19;
-  const usagePercent = Math.min(
-    100,
-    Math.round((simulatedWindowUsage / activeSpec.rateLimitPerMin) * 100)
-  );
-
   return (
     <div className="flex flex-col gap-5">
       {/* Header */}
@@ -241,10 +202,6 @@ export default function WorkspaceSettingsPage() {
           </p>
         </div>
 
-        <StatusBadge
-          status={wsPlan}
-          label={`${wsPlan} · ${activeSpec.rateLimitPerMin.toLocaleString()} req/min`}
-        />
       </div>
 
       {apiError && (
@@ -270,7 +227,7 @@ export default function WorkspaceSettingsPage() {
                 Workspace
               </h3>
               <p className="font-sans text-xs text-text-muted">
-                General information, tenant identifiers, and active quota tier
+                General information and tenant identifiers
               </p>
             </div>
 
@@ -288,32 +245,14 @@ export default function WorkspaceSettingsPage() {
                     type="text"
                     required
                     value={wsName}
+                    disabled={!canManage}
+                    maxLength={100}
+                    minLength={2}
                     onChange={(e) => setWsName(e.target.value)}
                     className="h-[40px] rounded-[8px] border border-[#242429] bg-[#18181B] px-3 font-sans text-[13px] text-text-primary focus:border-accent-primary focus:outline-none"
                   />
                 </div>
 
-                <div className="flex flex-col gap-1.5">
-                  <label
-                    htmlFor="ws-settings-slug"
-                    className="font-sans text-[11.5px] font-medium text-text-secondary"
-                  >
-                    Slug
-                  </label>
-                  <input
-                    id="ws-settings-slug"
-                    type="text"
-                    required
-                    value={wsSlug}
-                    onChange={(e) =>
-                      setWsSlug(slugifyWorkspaceName(e.target.value))
-                    }
-                    className="h-[40px] rounded-[8px] border border-[#242429] bg-[#18181B] px-3 font-mono text-xs text-text-primary focus:border-accent-primary focus:outline-none"
-                  />
-                  <span className="font-mono text-[10px] text-text-muted">
-                    Used in workspace URLs and CLI metadata
-                  </span>
-                </div>
               </div>
 
               <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2">
@@ -355,56 +294,15 @@ export default function WorkspaceSettingsPage() {
                 </div>
               </div>
 
-              {/* Plan Tier Selector (FREE / PRO) */}
-              {showPlanSelector && (
-                <div className="flex flex-col gap-2">
-                  <span className="font-sans text-[11.5px] font-medium text-text-secondary">
-                    Workspace Plan (Rate Limit & Audit Log Retention)
-                  </span>
-                  <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
-                    {ALL_PLANS.map((planOption) => {
-                      const spec = PLAN_SPECIFICATIONS[planOption];
-                      const selected = wsPlan === planOption;
-                      return (
-                        <button
-                          key={planOption}
-                          type="button"
-                          aria-pressed={selected}
-                          onClick={() => setWsPlan(planOption)}
-                          className={cn(
-                            "flex flex-col items-start gap-1.5 rounded-[10px] border p-3 text-left transition-colors",
-                            selected
-                              ? "border-accent-primary bg-state-warn-bg"
-                              : "border-[#242429] bg-[#18181B] hover:border-[#3F3F46]"
-                          )}
-                        >
-                          <div className="flex w-full items-center justify-between">
-                            <StatusBadge status={planOption} size="sm" />
-                            {selected && (
-                              <Check className="size-3.5 text-accent-primary" />
-                            )}
-                          </div>
-                          <span className="font-mono text-xs font-semibold text-text-primary">
-                            {spec.rateLimitPerMin.toLocaleString()} req/min
-                          </span>
-                          <span className="font-mono text-[10.5px] text-text-muted">
-                            {spec.retentionDays}-day log retention
-                          </span>
-                        </button>
-                      );
-                    })}
-                  </div>
-                </div>
-              )}
             </div>
 
             <div className="flex flex-wrap items-center justify-between gap-2.5 border-t border-[#242429] bg-[#18181B] px-5 py-3.5">
               <span className="font-sans text-xs text-text-muted">
-                Changes apply immediately to new deliveries
+                Saved to the active workspace
               </span>
               <button
                 type="submit"
-                disabled={isSavingWs}
+                disabled={isSavingWs || !canManage}
                 className="inline-flex h-9 items-center gap-2 rounded-[8px] bg-accent-primary px-4 font-sans text-[12.5px] font-semibold text-[#09090B] transition-colors hover:bg-accent-primary-hover disabled:opacity-50"
               >
                 {isSavingWs ? (
@@ -417,7 +315,7 @@ export default function WorkspaceSettingsPage() {
             </div>
           </form>
 
-          <AlertsCard canManage={activeWorkspace?.role !== "VIEWER"} />
+          <AlertsCard canManage={canManage} />
 
           {/* Team Members RBAC Card */}
           <div className="flex flex-col overflow-hidden rounded-[12px] border border-[#242429] bg-[#101012]">
@@ -628,120 +526,16 @@ export default function WorkspaceSettingsPage() {
           </div>
         </div>
 
-        {/* RIGHT COLUMN: Plan & Quota + Self-Hosted Override (self-hosted only) */}
         <div className="flex flex-col gap-5">
-          {/* Plan & Quota Card */}
-          <div className="flex flex-col overflow-hidden rounded-[12px] border border-[#242429] bg-[#101012]">
-            <div className="flex items-center justify-between border-b border-[#242429] px-5 py-4">
-              <div className="flex flex-col gap-0.5">
-                <h3 className="font-sans text-[14px] font-semibold text-text-primary">
-                  Plan & Quota
-                </h3>
-                {!isCloudMode && (
-                  <span className="font-mono text-[11px] text-text-muted">
-                    {wsPlan} · Redis 60s sliding window
-                  </span>
-                )}
-              </div>
-            </div>
-
-            <div className="flex flex-col gap-4 p-5">
-              {isCloudMode ? (
-                /* Monthly Delivery Meter (Billing data) */
-                !isDemoMode && (
-                  <div className="flex flex-col gap-2">
-                    <span className="font-mono text-[11px] text-text-primary">
-                      {billing
-                        ? `${billing.currentMonthDeliveries.toLocaleString()} / ${billing.includedMonthlyDeliveries.toLocaleString()} deliveries this month`
-                        : "— deliveries this month"}
-                    </span>
-                    <div
-                      role="progressbar"
-                      aria-label="Monthly deliveries used"
-                      aria-valuemin={0}
-                      aria-valuemax={100}
-                      aria-valuenow={Math.round(deliveriesPercent)}
-                      className="h-2 w-full overflow-hidden rounded-full bg-[#18181B]"
-                    >
-                      <div
-                        style={{ width: `${deliveriesPercent}%` }}
-                        className="h-full rounded-full bg-accent-primary transition-all"
-                      />
-                    </div>
-                    <Link
-                      href="/dashboard/settings/billing"
-                      className="self-start font-sans text-[11.5px] font-medium text-accent-primary hover:underline"
-                    >
-                      Manage in Billing →
-                    </Link>
-                  </div>
-                )
-              ) : (
-                /* Sliding Window Meter */
-                  <div className="flex flex-col gap-2">
-                    <div className="flex items-center justify-between font-mono text-[11px]">
-                      <span className="text-text-secondary">
-                        API quota · {activeSpec.rateLimitPerMin.toLocaleString()} /
-                        60s
-                      </span>
-                      <span className="text-text-primary">
-                        {simulatedWindowUsage} /{" "}
-                        {activeSpec.rateLimitPerMin.toLocaleString()}
-                      </span>
-                    </div>
-                    <div className="h-2 w-full overflow-hidden rounded-full bg-[#18181B]">
-                      <div
-                        style={{ width: `${Math.max(8, usagePercent)}%` }}
-                        className="h-full rounded-full bg-accent-primary transition-all"
-                      />
-                    </div>
-                    <span className="font-sans text-[11px] text-text-muted">
-                      Rejected requests are not added to the window · `Retry-After`
-                      returned on `429`.
-                    </span>
-                  </div>
-              )}
-
-              {/* Plan Tier Matrix */}
-              <div className="divide-y divide-[#242429] rounded-[9px] border border-[#242429] bg-[#18181B] font-mono text-xs">
-                <div className="flex items-center justify-between px-3.5 py-2.5">
-                  <span className="font-sans text-text-secondary">
-                    {isCloudMode ? "Rate limit" : "Rate limit (`FREE` / `PRO`)"}
-                  </span>
-                  <span className="text-text-primary">
-                    {isCloudMode
-                      ? `${activeSpec.rateLimitPerMin.toLocaleString()} req/min`
-                      : "60 / 3,000 req/min"}
-                  </span>
-                </div>
-                <div className="flex items-center justify-between px-3.5 py-2.5">
-                  <span className="font-sans text-text-secondary">
-                    Attempt log retention
-                  </span>
-                  <span className="text-accent-primary">
-                    {activeSpec.retentionDays} days
-                    {!isCloudMode && " (7 / 30 / 90d)"}
-                  </span>
-                </div>
-                <div className="flex items-center justify-between px-3.5 py-2.5">
-                  <span className="font-sans text-text-secondary">
-                    Retry budget
-                  </span>
-                  <span className="text-text-primary">
-                    5 attempts + deliveries-dlq
-                  </span>
-                </div>
-                <div className="flex items-center justify-between px-3.5 py-2.5">
-                  <span className="font-sans text-text-secondary">
-                    Workspace members
-                  </span>
-                  <span className="text-text-primary">
-                    {members.length} active
-                  </span>
-                </div>
-              </div>
-            </div>
-          </div>
+          <section className="rounded-xl border border-border bg-bg-card p-5 text-sm text-text-secondary">
+            <h3 className="mb-4 font-semibold text-text-primary">Runtime configuration</h3>
+            <dl className="space-y-3">
+              <div><dt>Ingestion rate limit</dt><dd className="font-mono text-text-primary">{detailsQuery.data?.rateLimitPerMinute ? `${detailsQuery.data.rateLimitPerMinute.toLocaleString()} requests / minute` : "Loading configuration…"}</dd></div>
+              <div><dt>Terminal delivery retention</dt><dd className="font-mono text-text-primary">{detailsQuery.data?.retentionDays ? `${detailsQuery.data.retentionDays} days` : "Loading configuration…"}</dd></div>
+            </dl>
+            <p className="mt-4 text-xs">These values are read-only here. {isCloudMode ? "Manage your subscription in Cloud Billing." : "Configure RATE_LIMIT_MAX and RETENTION_DAYS on the server. Self-hosted Core has no monthly delivery billing."}</p>
+            {isCloudMode && <Link href="/dashboard/settings/billing" className="mt-3 inline-block text-accent-primary underline">Cloud Billing</Link>}
+          </section>
 
           {/* Self-Hosted Override + Connection Mode Card */}
           {!isCloudMode && (
@@ -753,14 +547,13 @@ export default function WorkspaceSettingsPage() {
                 </h3>
               </div>
               <p className="font-sans text-xs leading-[1.6] text-text-secondary">
-                Raise sliding-window quotas globally in `.env` or promote
-                `workspaces.plan` directly in PostgreSQL (cached in Redis for
-                `300s`).
+                Configure the server environment and restart Core to apply global
+                rate-limit and retention settings.
               </p>
               <div className="flex flex-col gap-1 rounded-[8px] border border-[#242429] bg-[#18181B] p-3 font-mono text-[11px] text-text-secondary">
                 <span>RATE_LIMIT_WINDOW_MS=60000</span>
-                <span>RATE_LIMIT_FREE_MAX=60</span>
-                <span>RATE_LIMIT_PRO_MAX=3000</span>
+                <span>RATE_LIMIT_MAX=3000</span>
+                <span>RETENTION_DAYS=30</span>
               </div>
 
               <div className="flex items-center justify-between gap-2 border-t border-[#242429] pt-3">

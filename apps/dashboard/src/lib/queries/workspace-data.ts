@@ -500,6 +500,7 @@ export function useUpdateWorkspaceSettings() {
     mutationFn: (input: UpdateWorkspaceInput) =>
       c.run((ws) => updateWorkspaceSettings(ws, input, c.isDemo)),
     instance: `/v1/workspaces/${c.workspaceId}`,
+    invalidates: [kestrelKeys.workspace.detail(c.workspaceId, c.isDemo)],
     // Sync the active workspace in AuthProvider so the sidebar quota badge,
     // plan label and settings form reflect the change without a reload.
     onSuccess: (updated, input) => {
@@ -507,8 +508,6 @@ export function useUpdateWorkspaceSettings() {
       patchActiveWorkspace({
         id: c.workspaceId,
         ...(input.name ? { name: input.name } : {}),
-        ...(input.slug ? { slug: input.slug } : {}),
-        ...(input.plan ? { plan: input.plan } : {}),
         ...definedEntries(updated),
         updatedAt: updated.updatedAt ?? new Date().toISOString(),
       });

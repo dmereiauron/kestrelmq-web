@@ -111,6 +111,7 @@ function RequestRow({ req }: { req: SandboxRequestItem }) {
         <span className="min-w-0 flex-1 truncate font-mono text-[11px] text-text-muted">
           {new Date(req.receivedAt).toLocaleTimeString()}
         </span>
+        <span className="font-mono text-[10px] text-text-secondary">{req.mode ?? "unknown mode"} · signature {req.signatureValid === true ? "valid" : req.signatureValid === false ? "invalid" : "not supplied"}</span>
         {req.responseStatus !== undefined && (
           <span
             className={cn(
@@ -127,6 +128,7 @@ function RequestRow({ req }: { req: SandboxRequestItem }) {
       </button>
       {open && (
         <div className="flex flex-col gap-2 border-t border-[#242429] p-3">
+          {req.bodyTruncated && <p className="text-xs text-accent-primary">Body truncated by the sandbox receiver.</p>}
           <span className="font-mono text-[10px] tracking-[0.06em] text-text-muted uppercase">
             Headers
           </span>
@@ -137,7 +139,7 @@ function RequestRow({ req }: { req: SandboxRequestItem }) {
             Payload
           </span>
           <pre className="max-h-56 overflow-auto rounded-[6px] bg-[#101012] p-2.5 font-mono text-[11px] text-text-secondary">
-            {JSON.stringify(req.body, null, 2)}
+            {typeof req.body === "string" ? req.body : JSON.stringify(req.body, null, 2)}
           </pre>
         </div>
       )}
