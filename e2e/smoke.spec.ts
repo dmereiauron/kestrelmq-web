@@ -6,7 +6,8 @@ test("signed-out visitors can navigate between sign-in and registration", async 
   await expect(page.getByLabel("Password", { exact: true })).toBeVisible();
   await page.getByRole("tab", { name: "Register", exact: true }).click();
   await expect(page).toHaveURL(/\/register$/);
-  await expect(page.getByLabel("Email", { exact: true })).toBeVisible();
+  await expect(page.locator("#register-email")).toBeVisible();
+  await expect(page.locator("#login-email")).toBeHidden();
   await page.getByRole("tab", { name: "Sign In", exact: true }).click();
   await expect(page).toHaveURL(/\/login$/);
 });
