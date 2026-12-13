@@ -52,6 +52,7 @@ import {
   useCancelDelivery,
   useDeliveriesList,
   useReplayDelivery,
+  useReplayFailed,
 } from "@/lib/queries/deliveries";
 import { kestrelKeys, type DeliveryListFilters } from "@/lib/queries/keys";
 import { useKestrelScope } from "@/lib/queries/use-kestrel-scope";
@@ -227,7 +228,7 @@ function OnboardingChecklist({
 }
 
 export default function DeliveriesPage() {
-  const { isDemoMode, enableDemoMode } = useAuth();
+  const { activeWorkspace, isDemoMode, enableDemoMode } = useAuth();
 
   const [windowRange, setWindowRange] = React.useState<AnalyticsWindow>("24h");
   const [statusFilter, setStatusFilter] = React.useState<
@@ -275,6 +276,7 @@ export default function DeliveriesPage() {
   const rulesQuery = useRulesQuery();
   const summaryQuery = useAnalyticsSummary(windowRange);
   const deliveriesQuery = useDeliveriesList(filters);
+  const replayFailed = useReplayFailed();
   const replayDelivery = useReplayDelivery();
   const cancelDelivery = useCancelDelivery();
 
@@ -534,6 +536,27 @@ export default function DeliveriesPage() {
               <SlidersHorizontal className="size-3.5 text-text-muted" />
               <span>Deliveries</span>
             </span>
+
+            {!isDemoMode && activeWorkspace &&
+              (activeWorkspace.role === "OWNER" || activeWorkspace.role === "ADMIN") && (
+                <button
+                  type="button"
+                  className="rounded-md border border-accent-primary/40 px-3 py-1.5 text-xs font-medium text-accent-primary hover:bg-accent-primary/10 disabled:opacity-50"
+                  disabled={replayFailed.isPending}
+                  onClick={() => {
+                    if (!window.confirm(
+                      "Replay all failed deliveries in this workspace? This includes all pages and ignores the current filters."
+                    )) return;
+                    replayFailed.mutate(activeWorkspace.id, {
+                      onSuccess: ({ accepted }) => toast.success(
+                        accepted ? `Scheduled ${accepted} for replay` : "No failed deliveries to replay"
+                      ),
+                    });
+                  }}
+                >
+                  {replayFailed.isPending ? "Scheduling…" : "Replay All Failed"}
+                </button>
+              )}
 
             {/* Event Name Filter */}
             <div className="flex min-w-[200px] flex-1 items-center gap-2 rounded-[7px] border border-[#242429] bg-[#18181B] px-2.5 py-1.5 focus-within:border-accent-primary">

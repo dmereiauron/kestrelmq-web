@@ -1,5 +1,6 @@
 "use client";
 
+import { replayFailedDeliveries } from "@kestrelmq/api-client";
 import { keepPreviousData, queryOptions } from "@tanstack/react-query";
 import type { AnalyticsWindow, SendEventInput } from "@kestrelmq/api-client";
 import { kestrelKeys, type DeliveryListFilters } from "./keys";
@@ -113,6 +114,14 @@ export function useSendTestEvent() {
   return useKestrelMutation({
     mutationFn: (input: SendEventInput) => kestrel.events.send(input),
     instance: "/v1/events",
+    invalidates: useDeliveryInvalidations(),
+  });
+}
+
+export function useReplayFailed() {
+  return useKestrelMutation({
+    mutationFn: replayFailedDeliveries,
+    instance: "/v1/deliveries/replay-failed",
     invalidates: useDeliveryInvalidations(),
   });
 }
