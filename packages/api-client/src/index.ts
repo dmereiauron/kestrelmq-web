@@ -693,6 +693,7 @@ export function normalizeProblemError(
 }
 
 interface RestRequestOptions {
+  viaDashboard?: boolean;
   method?: "GET" | "POST" | "PATCH" | "PUT" | "DELETE";
   path: string;
   body?: unknown;
@@ -764,7 +765,9 @@ async function restRequest<T>(options: RestRequestOptions): Promise<T> {
       instance: `/v1${options.path}`,
     });
   }
-  const baseUrl = isCloudApi ? getApiV1BaseUrl(cloudApiUrl) : getApiV1BaseUrl();
+  const baseUrl = options.viaDashboard
+    ? "/api/v1"
+    : isCloudApi ? getApiV1BaseUrl(cloudApiUrl) : getApiV1BaseUrl();
   const normalizedPath = options.path.startsWith("/")
     ? options.path
     : `/${options.path}`;
@@ -4545,5 +4548,15 @@ export async function sendTestAlert(scope: AlertScope): Promise<void> {
   await restRequest<{ queued: boolean }>({
     ...alertRequestTarget(scope, "/test", "/alerts/test"),
     method: "POST",
+  });
+}
+
+export function replayFailedDeliveries(workspaceId: string) {
+  return restRequest<{ accepted: number }>({
+    method: "POST",
+    path: "/deliveries/replay-failed",
+    viaDashboard: true,
+    workspaceId,
+    body: {},
   });
 }
