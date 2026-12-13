@@ -199,6 +199,7 @@ export function MaskedJsonViewer({
       });
       window.setTimeout(() => setCopied(false), 1800);
     } catch {
+      setCopied(false);
       toast.error("Failed to copy payload");
     }
   }, [rawCopyText, title]);
@@ -220,16 +221,16 @@ export function MaskedJsonViewer({
             type="button"
             onClick={handleCopy}
             aria-label={`Copy ${title}`}
-            className="inline-flex size-6 items-center justify-center rounded-[5px] text-text-muted transition-colors hover:bg-bg-hover hover:text-text-primary focus-visible:ring-2 focus-visible:ring-ring outline-none"
+            className="inline-flex h-6 min-w-6 shrink-0 items-center justify-center rounded-[5px] text-text-muted transition-colors hover:bg-bg-hover hover:text-text-primary focus-visible:ring-2 focus-visible:ring-ring outline-none"
           >
             {copied ? (
-              <Check className="size-3.5 text-dot-ok" />
+              <span role="status" className="text-xs text-dot-ok">Copied!</span>
             ) : (
               <Copy className="size-3.5" />
             )}
           </button>
         </div>
-        <HighlightedJson value={data} compactLine={inline} />
+        <HighlightedJson value={data} compactLine={inline} className="whitespace-pre-wrap wrap-anywhere" />
       </div>
     );
   }
@@ -264,7 +265,7 @@ export function MaskedJsonViewer({
           {copied ? (
             <>
               <Check className="size-3 text-dot-ok" />
-              <span className="text-dot-ok">Copied</span>
+              <span className="text-dot-ok">Copied!</span>
             </>
           ) : (
             <>

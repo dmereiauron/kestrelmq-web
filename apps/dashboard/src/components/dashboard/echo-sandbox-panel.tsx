@@ -1,7 +1,8 @@
 "use client";
 
+import { CopyValue } from "@/components/dashboard/copy-value";
 import * as React from "react";
-import { Check, ChevronDown, Copy, FlaskConical, Loader2, Send } from "lucide-react";
+import { ChevronDown, FlaskConical, Loader2, Send } from "lucide-react";
 import { toast } from "sonner";
 import { cn } from "@kestrelmq/ui/lib/utils";
 import {
@@ -66,32 +67,6 @@ export function useCreateEchoSandbox() {
     [create, workspaceId]
   );
   return { createSandbox, isCreating: create.isPending };
-}
-
-function CopyButton({ value, label }: { value: string; label: string }) {
-  const [copied, setCopied] = React.useState(false);
-  return (
-    <button
-      type="button"
-      aria-label={label}
-      onClick={async () => {
-        try {
-          await navigator.clipboard.writeText(value);
-          setCopied(true);
-          setTimeout(() => setCopied(false), 1500);
-        } catch {
-          toast.error("Could not copy to clipboard");
-        }
-      }}
-      className="inline-flex size-7 shrink-0 items-center justify-center rounded-[6px] border border-[#242429] bg-[#18181B] text-text-muted transition-colors hover:text-text-primary"
-    >
-      {copied ? (
-        <Check className="size-3.5 text-state-success" />
-      ) : (
-        <Copy className="size-3.5" />
-      )}
-    </button>
-  );
 }
 
 function RequestRow({ req }: { req: SandboxRequestItem }) {
@@ -258,7 +233,7 @@ export function EchoSandboxPanel({ className }: { className?: string }) {
           <code className="min-w-0 flex-1 truncate rounded-[7px] border border-[#242429] bg-[#18181B] px-3 py-1.5 font-mono text-[11.5px] text-text-primary">
             {displayUrl}
           </code>
-          <CopyButton value={displayUrl} label="Copy sandbox URL" />
+          <CopyValue value={displayUrl} label="Copy sandbox URL" />
         </div>
       )}
 

@@ -1,10 +1,9 @@
 "use client";
 
+import { CopyValue } from "@/components/dashboard/copy-value";
 import * as React from "react";
 import {
   Ban,
-  Check,
-  Copy,
   Loader2,
   RotateCcw,
   ShieldCheck,
@@ -160,8 +159,6 @@ export function DeliveryInspector({
   onOpenChange,
 }: DeliveryInspectorProps) {
   const isMobile = useIsMobileViewport();
-  const [copiedId, setCopiedId] = React.useState(false);
-
   // Polls every 4s while the inspector is open so status transitions
   // (PENDING -> PROCESSING -> RETRYING -> DELIVERED / FAILED) appear without a manual refresh.
   const detailQuery = useDeliveryDetail(deliveryId, open);
@@ -173,17 +170,6 @@ export function DeliveryInspector({
   // A failed background poll must not replace an already-rendered delivery.
   const error = detail ? null : detailQuery.problemError;
   const isActing = replayDelivery.isPending || cancelDelivery.isPending;
-
-  async function handleCopyId(id: string) {
-    try {
-      await navigator.clipboard.writeText(id);
-      setCopiedId(true);
-      toast.success("Delivery ID copied");
-      window.setTimeout(() => setCopiedId(false), 1600);
-    } catch {
-      toast.error("Failed to copy ID");
-    }
-  }
 
   function handleReplay() {
     if (!detail) return;
@@ -258,7 +244,7 @@ export function DeliveryInspector({
         )}
 
         {/* Inspector Header */}
-        <div className="flex flex-col gap-2.5 border-b border-[#242429] px-4 py-3.5">
+        <div className="flex min-w-0 flex-col gap-2.5 wrap-anywhere border-b border-[#242429] px-4 py-3.5">
           <div className="flex items-center gap-2.5">
             <span className="flex-1 font-sans text-[13.5px] font-semibold text-text-primary">
               Delivery Inspector
@@ -293,18 +279,7 @@ export function DeliveryInspector({
               <span className="truncate font-mono text-[10.5px] text-text-secondary">
                 {deliveryId}
               </span>
-              <button
-                type="button"
-                onClick={() => void handleCopyId(deliveryId)}
-                aria-label="Copy delivery ID"
-                className="inline-flex size-6 shrink-0 items-center justify-center rounded-[5px] text-text-muted transition-colors hover:bg-[#101012] hover:text-text-primary"
-              >
-                {copiedId ? (
-                  <Check className="size-3.5 text-dot-ok" />
-                ) : (
-                  <Copy className="size-3.5" />
-                )}
-              </button>
+              <CopyValue key={deliveryId} value={deliveryId} label="Copy delivery ID" />
             </div>
           )}
 
@@ -329,7 +304,7 @@ export function DeliveryInspector({
         </div>
 
         {/* Scrollable Inspector Body */}
-        <div className="flex flex-1 flex-col gap-4 overflow-y-auto p-4">
+        <div className="flex min-h-0 min-w-0 flex-1 flex-col gap-4 overflow-y-auto wrap-anywhere p-4">
           {isLoading ? (
             <div className="flex items-center justify-center gap-2 py-16 font-mono text-xs text-text-muted">
               <Loader2 className="size-4 animate-spin text-accent-primary" />

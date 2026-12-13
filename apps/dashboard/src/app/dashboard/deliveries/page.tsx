@@ -1,5 +1,6 @@
 "use client";
 
+import { CopyValue } from "@/components/dashboard/copy-value";
 import * as React from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
@@ -387,7 +388,7 @@ export default function DeliveriesPage() {
     Boolean(integrationIdFilter);
 
   return (
-    <div className="flex flex-col gap-5">
+    <div className="flex min-w-0 flex-col gap-5">
       {/* Page Context Bar + Analytics Window Switcher */}
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex flex-col gap-0.5">
@@ -543,7 +544,7 @@ export default function DeliveriesPage() {
                 placeholder="Filter by eventName (e.g. order.paid)…"
                 value={eventNameFilter}
                 onChange={(e) => handleEventSearchChange(e.target.value)}
-                className="w-full bg-transparent font-mono text-xs text-text-primary placeholder:font-sans placeholder:text-text-muted focus:outline-none"
+                className="min-w-0 w-full bg-transparent font-mono text-xs text-text-primary placeholder:font-sans placeholder:text-text-muted focus:outline-none"
               />
             </div>
 
@@ -686,12 +687,13 @@ export default function DeliveriesPage() {
 
                         <TableCell className="px-4 py-3">
                           <div className="flex flex-col gap-0.5">
-                            <span className="font-mono text-xs text-text-primary">
+                            <span className="max-w-52 truncate font-mono text-xs text-text-primary">
                               {item.event.eventName}
                             </span>
-                            <span className="font-mono text-[10px] text-text-muted">
+                            <div className="flex items-center gap-1 font-mono text-[10px] text-text-muted">
                               {item.id.slice(0, 14)}…
-                            </span>
+                              <CopyValue value={item.id} label="Copy delivery ID" />
+                            </div>
                           </div>
                         </TableCell>
 
@@ -795,12 +797,13 @@ export default function DeliveriesPage() {
                       />
                     </div>
 
-                    <span className="truncate font-mono text-[10px] text-text-muted">
-                      {item.id}
-                    </span>
+                    <div className="flex items-center gap-1 font-mono text-[10px] text-text-muted">
+                      <span className="wrap-anywhere">{item.id}</span>
+                      <CopyValue value={item.id} label="Copy delivery ID" />
+                    </div>
 
                     <div className="flex flex-wrap items-center justify-between gap-2 pt-0.5">
-                      <div className="flex items-center gap-2">
+                      <div className="flex min-w-0 flex-wrap items-center gap-2 wrap-anywhere">
                         <ChannelBadge
                           channel={channel}
                           label={item.integration?.name}

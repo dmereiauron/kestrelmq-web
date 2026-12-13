@@ -531,7 +531,7 @@ export function DashboardSidebarContent({
   }
 
   return (
-    <div className="flex h-full flex-col bg-[#101012] text-text-primary">
+    <div className="flex h-full min-w-0 flex-col overflow-y-auto wrap-anywhere bg-[#101012] text-text-primary">
       {/* Brand Logo */}
       <div className="flex items-center justify-between px-[18px] pt-[18px] pb-3.5">
         <KestrelLogo
